@@ -1,0 +1,782 @@
+// ============================================================
+//  MokeeWork – couche "API"
+//  Aujourd'hui : tout est enregistré dans le navigateur (db.js).
+//  Demain : remplace le corps de chaque fonction par un fetch() vers
+//  ton serveur (même nom, mêmes paramètres, même résultat).
+//  Toutes les fonctions sont async pour que ce changement soit transparent.
+// ============================================================
+import { modifier, getDB, uid, JOUR } from './db'
+import { trouverArtisan, trouverEmploi } from './selectors'
+import { TARIFS, DEMO_MODE, DUREE_PREMIUM_JOURS, DUREE_OFFRE_JOURS } from '../config'
+import { norm } from '../lib/utils'
+import { taux, formatMontant } from '../lib/monnaie'
+
+const meme = (a, b) => String(a) === String(b)
+const pause = (ms = 250) => new Promise((r) => setTimeout(r, ms))
+const erreur = (m) => { throw new Error(m) }
+
+function moiOuErreur(d) {
+  const u = d.users.find((x) => x.id === d.session && !x.banni)
+  if (!u) erreur('Connecte-toi pour continuer.')
+  return u
+}
+
+function notifier(d, userId, type, titre, texte, lien) {
+  if (!userId) return
+  // L'utilisateur a désactivé ce type de notification dans ses paramètres
+  const u = d.users.find((x) => x.id === userId)
+  if (u?.preferences?.notifs?.[type] === false) return
+  d.notifications.unshift({ id: uid('n'), userId, type, titre, texte, lien, lu: false, at: Date.now() })
+  d.notifications = d.notifications.slice(0, 300)
+}
+
+// "0812345678", "+243 81 234 5678", "812345678" -> "243812345678"
+export function normaliserTel(t = '') {
+  let n = String(t).replace(/\D/g, '')
+  if (n.startsWith('00')) n = n.slice(2)
+  if (n.startsWith('0')) n = '243' + n.slice(1)
+  if (n.length === 9) n = '243' + n
+  return n
+}
+export const telValide = (t) => /^243[89]\d{8}$/.test(normaliserTel(t))
+export const afficherTel = (t) => {
+  const n = normaliserTel(t)
+  return n.length === 12 ? `+${n.slice(0, 3)} ${n.slice(3, 5)} ${n.slice(5, 8)} ${n.slice(8)}` : t
+}
+
+// ======================= COMPTE =======================
+
+// En production : ton serveur envoie le code par WhatsApp (API WhatsApp Business) ou SMS.
+export async function envoyerOTP(telephone) {
+  const tel = normaliserTel(telephone)
+  if (!telValide(tel)) erreur('Numéro invalide. Exemple : 081 234 5678')
+  const code = String(Math.floor(100000 + Math.random() * 900000))
+  modifier((d) => { d.otp = { telephone: tel, code, expire: Date.now() + 5 * 60000, essais: 0 } })
+  await pause(600)
+  return { telephone: tel, codeDemo: code } // codeDemo n'existera plus quand le serveur enverra le vrai code
+}
+
+export async function verifierOTP(telephone, code) {
+  const tel = normaliserTel(telephone)
+  await pause(400)
+  const r = modifier((d) => {
+    const o = d.otp
+    if (!o || o.telephone !== tel) erreur('Demande un nouveau code.')
+    if (Date.now() > o.expire) erreur('Code expiré. Demande un nouveau code.')
+    if (o.essais >= 5) erreur('Trop d’essais. Demande un nouveau code.')
+    // on enregistre l'essai raté avant de signaler l'erreur
+    if (o.code !== String(code).trim()) { o.essais += 1; return { faux: true } }
+    d.otp = { ...o, valide: true }
+    const u = d.users.find((x) => x.telephone === tel)
+    if (u?.banni) erreur('Ce compte a été suspendu. Contacte contact@mokeework.com.')
+    if (u) { d.session = u.id; d.otp = null; d.connexionEnCours = null; return { nouveau: false, user: u } }
+    d.connexionEnCours = { via: 'whatsapp', telephone: tel }
+    return { nouveau: true }
+  })
+  if (r.faux) erreur('Code incorrect. Vérifie et réessaie.')
+  return r
+}
+
+// ---------- Connexion par e-mail + mot de passe MokeeWork ----------
+// Le mot de passe n'est jamais gardé en clair : seulement son empreinte (SHA-256 + sel).
+// En production, ces deux fonctions appelleront le serveur (qui utilisera bcrypt).
+const emailValide = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e).trim())
+async function empreinte(sel, mdp) {
+  const texte = `${sel}:${mdp}`
+  if (globalThis.crypto?.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texte))
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+  }
+  let h = 2166136261
+  for (const c of texte) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+  return 'f' + (h >>> 0).toString(16)
+}
+
+export async function creerCompteEmail({ email, motDePasse, confirmation }) {
+  const e = String(email || '').trim().toLowerCase()
+  if (!emailValide(e)) erreur('Adresse e-mail invalide.')
+  if (!motDePasse || motDePasse.length < 8) erreur('Le mot de passe doit avoir au moins 8 caractères.')
+  if (confirmation !== undefined && confirmation !== motDePasse) erreur('Les deux mots de passe ne sont pas identiques.')
+  if (getDB().users.some((u) => u.email && u.email.toLowerCase() === e)) erreur('Un compte existe déjà avec cet e-mail. Connecte-toi.')
+  const sel = uid('s')
+  const hash = await empreinte(sel, motDePasse)
+  await pause(300)
+  modifier((d) => { d.connexionEnCours = { via: 'email', email: e, mdpSel: sel, mdpHash: hash } })
+  return { nouveau: true }
+}
+
+export async function connexionEmail({ email, motDePasse }) {
+  const e = String(email || '').trim().toLowerCase()
+  if (!emailValide(e)) erreur('Adresse e-mail invalide.')
+  if (!motDePasse) erreur('Écris ton mot de passe.')
+  const u = getDB().users.find((x) => x.email && x.email.toLowerCase() === e)
+  await pause(400)
+  if (!u) erreur('Aucun compte avec cet e-mail. Crée un compte.')
+  if (!u.mdpHash) erreur('Ce compte utilise Google. Appuie sur « Continuer avec Google ».')
+  if ((await empreinte(u.mdpSel, motDePasse)) !== u.mdpHash) erreur('Mot de passe incorrect.')
+  if (u.banni) erreur('Ce compte a été suspendu. Contacte contact@mokeework.com.')
+  modifier((d) => { d.session = u.id; d.connexionEnCours = null })
+  return { nouveau: false, user: u }
+}
+
+// ---------- Connexion Google ----------
+// profil = { sub, email, nom, photo } lu dans le jeton Google.
+// ATTENTION : en production, le serveur doit vérifier la signature du jeton Google.
+export async function connexionGoogle(profil) {
+  await pause(300)
+  return modifier((d) => {
+    if (!profil?.email) erreur('Connexion Google impossible. Réessaie.')
+    const u = d.users.find((x) => (profil.sub && x.googleSub === profil.sub) || (x.email && x.email.toLowerCase() === profil.email.toLowerCase()))
+    if (u?.banni) erreur('Ce compte a été suspendu. Contacte contact@mokeework.com.')
+    if (u) {
+      if (!u.googleSub) u.googleSub = profil.sub
+      if (!u.photo && profil.photo) u.photo = profil.photo
+      d.session = u.id; d.connexionEnCours = null
+      return { nouveau: false, user: u }
+    }
+    d.connexionEnCours = { via: 'google', sub: profil.sub, email: profil.email, nom: profil.nom, photo: profil.photo || null }
+    return { nouveau: true }
+  })
+}
+
+export async function annulerConnexion() {
+  modifier((d) => { d.connexionEnCours = null; d.otp = null })
+}
+
+// ---------- Espaces ----------
+// candidat = « Trouver un emploi », client = « Trouver un artisan »,
+// artisan / entreprise = « Proposer mes services / Recruter »
+export const ESPACES = {
+  candidat: 'Trouver un emploi',
+  client: 'Trouver un artisan',
+  artisan: 'Espace artisan',
+  entreprise: 'Espace entreprise',
+}
+
+// L'utilisateur a-t-il déjà rempli ce qu'il faut pour cet espace ?
+export function espaceComplet(u, espace) {
+  if (!u) return false
+  if (espace === 'candidat') return Boolean(u.identite?.dateNaissance && u.adresse?.avenue)
+  if (espace === 'client') return Boolean(u.adresse?.avenue)
+  if (espace === 'artisan') return Boolean(u.artisanId)
+  if (espace === 'entreprise') return Boolean(u.entreprise)
+  return false
+}
+
+function age(dateNaissance) {
+  const n = new Date(dateNaissance), a = new Date()
+  let x = a.getFullYear() - n.getFullYear()
+  if (a < new Date(a.getFullYear(), n.getMonth(), n.getDate())) x -= 1
+  return x
+}
+
+// Crée le compte (première fois) ou complète / change l'espace d'un compte existant
+export async function rejoindreEspace(espace, infos = {}) {
+  await pause()
+  return modifier((d) => {
+    if (!ESPACES[espace]) erreur('Espace inconnu.')
+    let u = d.users.find((x) => x.id === d.session && !x.banni)
+    const c = d.connexionEnCours || (d.otp?.valide ? { via: 'whatsapp', telephone: d.otp.telephone } : null)
+    if (!u && !c) erreur('Connecte-toi d’abord.')
+
+    // Téléphone WhatsApp : déjà vérifié par code, ou saisi (connexion Google)
+    let telephone = u?.telephone || c?.telephone
+    if (!telephone) {
+      telephone = normaliserTel(infos.telephone)
+      if (!telValide(telephone)) erreur('Numéro WhatsApp invalide. Exemple : 081 234 5678')
+      if (d.users.some((x) => x.telephone === telephone)) erreur('Ce numéro WhatsApp est déjà utilisé par un autre compte.')
+    }
+    const commune = infos.commune || u?.quartier
+    if (!commune) erreur('Choisis ta commune.')
+    const adresse = { quartier: (infos.quartierAdresse ?? u?.adresse?.quartier ?? '').trim(), avenue: (infos.avenue ?? u?.adresse?.avenue ?? '').trim(), numero: (infos.numero ?? u?.adresse?.numero ?? '').trim() }
+
+    let nom = (infos.nom || u?.nom || c?.nom || '').trim()
+    if (espace === 'candidat') {
+      const i = { nom: (infos.nomFamille || '').trim(), postnom: (infos.postnom || '').trim(), prenom: (infos.prenom || '').trim(), sexe: infos.sexe, dateNaissance: infos.dateNaissance, lieuNaissance: (infos.lieuNaissance || '').trim(), nationalite: (infos.nationalite || '').trim(), etatCivil: infos.etatCivil || '' }
+      if (!i.nom || !i.prenom) erreur('Écris ton nom et ton prénom.')
+      if (!i.sexe) erreur('Choisis ton sexe.')
+      if (!i.dateNaissance) erreur('Indique ta date de naissance.')
+      if (age(i.dateNaissance) < 16) erreur('Il faut avoir au moins 16 ans pour chercher un emploi sur MokeeWork.')
+      if (!i.lieuNaissance) erreur('Indique ton lieu de naissance.')
+      if (!i.nationalite) erreur('Indique ta nationalité.')
+      if (!adresse.quartier || !adresse.avenue) erreur('Complète ton adresse : quartier et avenue.')
+      infos.identite = i
+      nom = [i.prenom, i.nom, i.postnom].filter(Boolean).join(' ')
+    }
+    if (espace === 'client' && (!adresse.quartier || !adresse.avenue)) erreur('Complète ton adresse : quartier et avenue.')
+    if (!nom || nom.length < 3) erreur('Écris ton nom complet.')
+    if (espace === 'entreprise' && !(infos.entreprise || u?.entreprise)) erreur('Écris le nom de ton entreprise.')
+    if (espace === 'artisan' && !u?.artisanId && !infos.metier) erreur('Choisis ton métier.')
+    if (espace === 'artisan' && !u?.artisanId) {
+      const pb = problemeRealisations(infos.realisations || [])
+      if (pb) erreur(pb)
+    }
+
+    const nouveau = !u
+    if (nouveau) {
+      u = { id: uid('u'), telephone, email: c?.email || '', googleSub: c?.sub || null, photo: c?.photo || null, createdAt: Date.now() }
+      if (c?.mdpHash) { u.mdpHash = c.mdpHash; u.mdpSel = c.mdpSel }
+      d.users.push(u)
+    }
+    Object.assign(u, { nom, quartier: commune, adresse, role: espace, espace })
+    if (infos.photo) u.photo = infos.photo
+    if (infos.description !== undefined && infos.description !== '') u.description = infos.description
+    if (u.description === undefined) u.description = ''
+    if (infos.email) u.email = infos.email
+    if (infos.identite) u.identite = infos.identite
+    if (espace === 'entreprise' && infos.entreprise) u.entreprise = infos.entreprise.trim()
+    if (espace === 'artisan' && !u.artisanId) {
+      const artisanId = uid('a')
+      d.artisansCustom.push(nouvelArtisan(artisanId, u, infos))
+      u.artisanId = artisanId
+    }
+    d.session = u.id
+    d.connexionEnCours = null
+    d.otp = null
+    if (nouveau) {
+      notifier(d, u.id, 'bienvenue', 'Bienvenue sur MokeeWork !', espace === 'artisan'
+        ? 'Ton profil est en ligne en version Gratuite. Passe Premium pour apparaître en haut.'
+        : espace === 'candidat' ? 'Ton profil est prêt. Postule aux offres en 1 clic.' : 'Ton compte est prêt.', espace === 'artisan' ? '/compte' : '/')
+    }
+    return u
+  })
+}
+
+// Changer d'espace sans rien remplir (quand l'espace est déjà complet)
+export async function changerEspace(espace) {
+  return modifier((d) => {
+    const u = moiOuErreur(d)
+    if (!espaceComplet(u, espace)) erreur('Complète d’abord ton profil pour cet espace.')
+    u.role = espace; u.espace = espace
+    return u
+  })
+}
+
+// Ancienne inscription (formulaire de /connexion) : passe par rejoindreEspace
+export async function inscrire(infos) {
+  return rejoindreEspace(infos.role, { ...infos, commune: infos.quartier, avenue: infos.avenue || '-', quartierAdresse: infos.quartierAdresse || infos.quartier })
+}
+
+function nouvelArtisan(id, user, i) {
+  const devise = i.devise === 'USD' ? 'USD' : 'CDF'
+  const prix = Math.max(devise === 'USD' ? 1 : 1000, Number(i.prix) || (devise === 'USD' ? 5 : 10000))
+  return {
+    devise,
+    id, custom: true, nom: user.nom, prenom: user.nom.split(' ')[0], metier: i.metier, quartier: user.quartier,
+    experience: Number(i.experience) || 0, note: 0, avis: 0, prix, unite: 'intervention', disponible: true,
+    telephone: user.telephone, photo: null, photoData: i.photo || null, pieceIdentite: i.pieceIdentite || null,
+    langues: ['Français', 'Lingala'], description: i.description || '',
+    services: i.services?.length ? i.services : [{ nom: `Intervention ${i.metier.toLowerCase()}`, prix }],
+    galerie: [], galerieData: [], commentaires: [], createdAt: Date.now(),
+    realisations: i.realisations || [], zones: i.zones || [user.quartier], horaires: i.horaires || '',
+  }
+}
+
+// Mêmes règles que dans le formulaire (3 à 8 photos, une photo au travail, une description chacune)
+function problemeRealisations(liste) {
+  if (liste.length < 3) return 'Ajoute au moins 3 photos de tes réalisations (5 conseillées).'
+  if (liste.length > 8) return '8 photos de réalisations au maximum.'
+  if (!liste.some((r) => r.auTravail)) return 'Ajoute une photo de toi en train de travailler (obligatoire).'
+  if (liste.some((r) => !r.legende?.trim())) return 'Écris une petite description sous chaque photo.'
+  return null
+}
+
+export async function deconnexion() {
+  modifier((d) => { d.session = null })
+}
+
+export async function majProfil(patch) {
+  await pause()
+  return modifier((d) => {
+    const u = moiOuErreur(d)
+    if (patch.nom !== undefined && patch.nom.trim().length < 3) erreur('Écris ton nom complet.')
+    if (patch.telephone !== undefined) {
+      patch.telephone = normaliserTel(patch.telephone)
+      if (!telValide(patch.telephone)) erreur('Numéro WhatsApp invalide. Exemple : 081 234 5678')
+      if (d.users.some((x) => x.id !== u.id && x.telephone === patch.telephone)) erreur('Ce numéro est déjà utilisé par un autre compte.')
+    }
+    if (patch.email) {
+      patch.email = patch.email.trim().toLowerCase()
+      if (!emailValide(patch.email)) erreur('Adresse e-mail invalide.')
+      if (d.users.some((x) => x.id !== u.id && x.email?.toLowerCase() === patch.email)) erreur('Cette adresse e-mail est déjà utilisée par un autre compte.')
+    }
+    Object.assign(u, patch)
+    const aCustom = d.artisansCustom.find((x) => meme(x.id, u.artisanId))
+    if (aCustom && patch.telephone) aCustom.telephone = patch.telephone
+    // Les infos artisan publiques suivent le profil
+    const a = d.artisansCustom.find((x) => meme(x.id, u.artisanId))
+    if (a) {
+      for (const k of ['nom', 'quartier', 'description']) if (patch[k] !== undefined) a[k] = patch[k]
+      if (patch.nom) a.prenom = patch.nom.split(' ')[0]
+      if (patch.photo !== undefined) a.photoData = patch.photo
+      for (const k of ['metier', 'prix', 'devise', 'experience', 'services', 'pieceIdentite', 'galerieData', 'realisations', 'zones', 'horaires', 'langues']) if (patch[k] !== undefined) a[k] = patch[k]
+    }
+    // Artisan d'exemple : ses infos de profil public sont gardées à part
+    if (u.artisanId && !a) {
+      const pr = {}
+      for (const k of ['realisations', 'zones', 'horaires', 'langues', 'services', 'description']) if (patch[k] !== undefined) pr[k] = patch[k]
+      if (Object.keys(pr).length) {
+        const cur = d.artisanPatch[u.artisanId] || {}
+        d.artisanPatch[u.artisanId] = { ...cur, profil: { ...(cur.profil || {}), ...pr } }
+      }
+    }
+    if (patch.realisations !== undefined) {
+      const pb = problemeRealisations(patch.realisations)
+      if (pb) erreur(pb)
+    }
+    if (u.artisanId && patch.disponible !== undefined) {
+      d.artisanPatch[u.artisanId] = { ...(d.artisanPatch[u.artisanId] || {}), disponible: patch.disponible }
+    }
+    return u
+  })
+}
+
+export async function supprimerCompte() {
+  await pause()
+  modifier((d) => {
+    const u = moiOuErreur(d)
+    d.users = d.users.filter((x) => x.id !== u.id)
+    if (u.artisanId) d.artisansCustom = d.artisansCustom.filter((a) => !meme(a.id, u.artisanId))
+    if (u.role === 'entreprise') d.emploisCustom = d.emploisCustom.filter((e) => e.entrepriseUserId !== u.id)
+    delete d.favoris[u.id]; delete d.favorisEmplois[u.id]; delete d.blocages[u.id]
+    d.notifications = d.notifications.filter((n) => n.userId !== u.id)
+    d.alertes = d.alertes.filter((a) => a.userId !== u.id)
+    d.candidatures = d.candidatures.filter((c) => c.userId !== u.id)
+    d.session = null
+  })
+}
+
+// ======================= DEMANDES / COMMANDES =======================
+
+export async function creerDemande(f) {
+  await pause()
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const a = trouverArtisan(d, f.artisanId)
+    if (!a || a.banni) erreur('Cet artisan n’est plus disponible.')
+    if (a.userId === moi.id) erreur('Tu ne peux pas te faire une demande à toi-même.')
+    if (!f.service) erreur('Dis-nous ce que tu veux faire faire.')
+    if (!f.quartier) erreur('Choisis le quartier.')
+    if (!f.date) erreur('Choisis une date.')
+    const now = Date.now()
+    const dem = {
+      id: uid('d'), numero: `MW-${String(d.demandes.length + 1001)}`, clientId: moi.id, clientNom: moi.nom, clientTel: moi.telephone,
+      artisanId: a.id, artisanUserId: a.userId, artisanNom: a.nom, metier: a.metier,
+      service: f.service, details: f.details || '', quartier: f.quartier, adresse: f.adresse || '',
+      date: f.date, creneau: f.creneau || '', budget: Number(f.budget) || null, devise: f.devise === 'USD' ? 'USD' : (f.devise || a.devise || 'CDF'), photo: f.photo || null,
+      statut: 'en_attente', prixConvenu: null, motif: '', avisLaisse: false,
+      historique: [{ statut: 'en_attente', at: now, par: moi.id }], createdAt: now,
+    }
+    d.demandes.unshift(dem)
+    notifier(d, a.userId, 'demande', 'Nouvelle demande', `${moi.nom} : ${f.service} à ${f.quartier}`, `/demandes/${dem.id}`)
+    return dem
+  })
+}
+
+// Qui peut faire quoi
+const TRANSITIONS = {
+  artisan: { en_attente: ['acceptee', 'refusee'], acceptee: ['en_cours', 'annulee'], en_cours: ['terminee'] },
+  client: { en_attente: ['annulee'], acceptee: ['annulee'] },
+}
+
+export async function changerStatutDemande(id, statut, extra = {}) {
+  await pause()
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const dem = d.demandes.find((x) => x.id === id) || erreur('Demande introuvable.')
+    const role = dem.artisanUserId === moi.id ? 'artisan' : dem.clientId === moi.id ? 'client' : null
+    if (!role) erreur('Cette demande ne te concerne pas.')
+    if (!TRANSITIONS[role][dem.statut]?.includes(statut)) erreur('Action impossible à cette étape.')
+    if (statut === 'acceptee' && extra.prix) dem.prixConvenu = Math.max(0, Number(extra.prix))
+    if (statut === 'terminee' && extra.prix) dem.prixConvenu = Math.max(0, Number(extra.prix))
+    if (statut === 'terminee' && !dem.prixConvenu) dem.prixConvenu = dem.budget || 0
+    if (extra.motif) dem.motif = extra.motif
+    dem.statut = statut
+    dem.historique.push({ statut, at: Date.now(), par: moi.id, motif: extra.motif || '' })
+    const autre = role === 'artisan' ? dem.clientId : dem.artisanUserId
+    const textes = {
+      acceptee: `${dem.artisanNom} a accepté ta demande « ${dem.service} ».`,
+      refusee: `${dem.artisanNom} ne peut pas prendre ta demande.`,
+      en_cours: `${dem.artisanNom} a commencé le travail.`,
+      terminee: `Travail terminé ! Laisse un avis à ${dem.artisanNom}.`,
+      annulee: `La demande « ${dem.service} » a été annulée.`,
+    }
+    notifier(d, autre, 'demande', 'Demande mise à jour', textes[statut], `/demandes/${dem.id}`)
+    return dem
+  })
+}
+
+// ======================= AVIS =======================
+
+export async function laisserAvis(demandeId, { note, texte, photo }) {
+  await pause()
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const dem = d.demandes.find((x) => x.id === demandeId)
+    // Règle : on ne peut noter qu'après une commande terminée avec cet artisan
+    if (!dem || dem.clientId !== moi.id) erreur('Tu peux noter uniquement un artisan avec qui tu as fait une commande.')
+    if (dem.statut !== 'terminee') erreur('Tu pourras noter quand le travail sera terminé.')
+    if (dem.avisLaisse) erreur('Tu as déjà laissé un avis pour cette commande.')
+    const n = Math.round(Number(note))
+    if (!(n >= 1 && n <= 5)) erreur('Choisis une note de 1 à 5 étoiles.')
+    if (!texte || texte.trim().length < 5) erreur('Écris quelques mots sur le travail.')
+    d.avis.push({ id: uid('r'), artisanId: dem.artisanId, demandeId, userId: moi.id, nom: moi.nom, note: n, texte: texte.trim(), photo: photo || null, at: Date.now() })
+    dem.avisLaisse = true
+    notifier(d, dem.artisanUserId, 'avis', `Nouvel avis ${'★'.repeat(n)}`, `${moi.nom} : « ${texte.trim().slice(0, 80)} »`, '/compte')
+  })
+}
+
+// ======================= FAVORIS =======================
+
+export async function basculerFavori(artisanId) {
+  return modifier((d) => {
+    const k = d.session || 'invite'
+    const l = d.favoris[k] || []
+    d.favoris[k] = l.some((x) => meme(x, artisanId)) ? l.filter((x) => !meme(x, artisanId)) : [artisanId, ...l]
+    return d.favoris[k].some((x) => meme(x, artisanId))
+  })
+}
+export async function basculerFavoriEmploi(emploiId) {
+  return modifier((d) => {
+    const k = d.session || 'invite'
+    const l = d.favorisEmplois[k] || []
+    d.favorisEmplois[k] = l.some((x) => meme(x, emploiId)) ? l.filter((x) => !meme(x, emploiId)) : [emploiId, ...l]
+    return d.favorisEmplois[k].some((x) => meme(x, emploiId))
+  })
+}
+
+// ======================= CHAT =======================
+
+export async function ouvrirConversation(artisanId) {
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const a = trouverArtisan(d, artisanId) || erreur('Artisan introuvable.')
+    if (a.userId === moi.id) erreur('C’est ton propre profil.')
+    if ((d.blocages[moi.id] || []).some((x) => meme(x, artisanId))) erreur('Tu as bloqué cet artisan. Débloque-le pour discuter.')
+    let c = d.conversations.find((x) => x.clientId === moi.id && meme(x.artisanId, artisanId))
+    if (!c) {
+      c = { id: uid('c'), clientId: moi.id, clientNom: moi.nom, artisanId: a.id, artisanUserId: a.userId, artisanNom: a.nom, updatedAt: Date.now() }
+      d.conversations.unshift(c)
+    }
+    return c.id
+  })
+}
+
+export async function envoyerMessage(convId, { texte = '', photo = null }) {
+  if (!texte.trim() && !photo) return
+  const res = modifier((d) => {
+    const moi = moiOuErreur(d)
+    const c = d.conversations.find((x) => x.id === convId) || erreur('Conversation introuvable.')
+    if (c.clientId !== moi.id && c.artisanUserId !== moi.id) erreur('Accès refusé.')
+    if ((d.blocages[c.clientId] || []).some((x) => meme(x, c.artisanId))) erreur('Conversation bloquée.')
+    d.messages.push({ id: uid('m'), convId, from: moi.id, texte: texte.trim().slice(0, 2000), photo, at: Date.now(), vu: false })
+    c.updatedAt = Date.now()
+    const dest = moi.id === c.clientId ? c.artisanUserId : c.clientId
+    notifier(d, dest, 'message', `Message de ${moi.nom}`, texte.trim().slice(0, 80) || '📷 Photo', `/messages/${convId}`)
+    return { dest, from: moi.id }
+  })
+  // Mode démo uniquement : les comptes d'exemple répondent automatiquement une fois
+  if (DEMO_MODE) {
+    const d = getDB()
+    const destUser = d.users.find((u) => u.id === res.dest)
+    const dejaRepondu = d.messages.some((m) => m.convId === convId && m.from === res.dest)
+    if (destUser?.demo && !dejaRepondu) {
+      setTimeout(() => modifier((x) => {
+        x.messages.forEach((m) => { if (m.convId === convId && m.from !== res.dest) m.vu = true })
+        x.messages.push({ id: uid('m'), convId, from: res.dest, texte: `Bonjour, merci pour votre message ! Je suis ${destUser.nom.split(' ')[0]}. Dites-moi le quartier et le moment qui vous arrange, je vous donne le prix.`, photo: null, at: Date.now(), vu: false })
+        const c = x.conversations.find((k) => k.id === convId); if (c) c.updatedAt = Date.now()
+        notifier(x, res.from, 'message', `Message de ${destUser.nom}`, 'Bonjour, merci pour votre message !', `/messages/${convId}`)
+      }), 2500)
+    }
+  }
+}
+
+export async function marquerVu(convId) {
+  const d = getDB()
+  if (!d.messages.some((m) => m.convId === convId && m.from !== d.session && !m.vu)) return
+  modifier((x) => { x.messages.forEach((m) => { if (m.convId === convId && m.from !== x.session) m.vu = true }) })
+}
+
+// ======================= PAIEMENTS =======================
+
+// Montant à payer dans la devise choisie (tarifs en USD, équivalent CDF au taux du jour)
+export function montantPour(objet, devise = 'USD') {
+  const usd = objet === 'abonnement' ? TARIFS.artisanMensuel : TARIFS.offreEmploi
+  if (devise === 'USD') return usd
+  return Math.round((usd * taux(getDB())) / 50) * 50
+}
+
+export async function creerPaiement({ objet, refId, methode, numero, devise = 'USD' }) {
+  await pause(500)
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    if (!['mokeepay', 'orange', 'airtel', 'especes'].includes(methode)) erreur('Choisis un moyen de paiement.')
+    if (methode !== 'especes' && !telValide(numero)) erreur('Numéro Mobile Money invalide.')
+    if (objet === 'abonnement' && !meme(moi.artisanId, refId)) erreur('Abonnement réservé à ton profil artisan.')
+    if (objet === 'offre') {
+      const e = d.emploisCustom.find((x) => meme(x.id, refId))
+      if (!e || e.entrepriseUserId !== moi.id) erreur('Offre introuvable.')
+    }
+    const p = {
+      id: uid('p'), reference: `PAY-${Date.now().toString(36).toUpperCase().slice(-6)}`, userId: moi.id, userNom: moi.nom,
+      objet, refId, montant: montantPour(objet, devise), devise: devise === 'CDF' ? 'CDF' : 'USD', methode, numero: methode === 'especes' ? '' : normaliserTel(numero),
+      statut: 'en_attente', at: Date.now(), confirmeLe: null, recu: null,
+    }
+    d.paiements.unshift(p)
+    return p
+  })
+}
+
+// En production : appelée par le serveur quand l'opérateur confirme (callback), ou par l'admin.
+export async function confirmerPaiement(paiementId) {
+  await pause(300)
+  return modifier((d) => {
+    const p = d.paiements.find((x) => x.id === paiementId) || erreur('Paiement introuvable.')
+    if (p.statut === 'confirme') return p
+    p.statut = 'confirme'
+    p.confirmeLe = Date.now()
+    p.recu = `MW-${new Date().getFullYear()}-${String(d.paiements.filter((x) => x.recu).length + 1).padStart(5, '0')}`
+    if (p.objet === 'abonnement') {
+      const patch = d.artisanPatch[p.refId] || {}
+      const depart = Math.max(Date.now(), patch.premiumJusquau || 0)
+      d.artisanPatch[p.refId] = { ...patch, premiumJusquau: depart + DUREE_PREMIUM_JOURS * JOUR }
+      notifier(d, p.userId, 'paiement', 'Paiement confirmé ✔', `Ton profil est Premium jusqu’au ${new Date(depart + DUREE_PREMIUM_JOURS * JOUR).toLocaleDateString('fr-FR')}.`, '/paiements')
+    } else {
+      const e = d.emploisCustom.find((x) => meme(x.id, p.refId))
+      if (e) {
+        e.statut = 'publiee'; e.publieLe = Date.now(); e.expireLe = Date.now() + DUREE_OFFRE_JOURS * JOUR
+        notifier(d, p.userId, 'paiement', 'Paiement confirmé ✔', `Ton offre « ${e.titre} » est en ligne pour ${DUREE_OFFRE_JOURS} jours.`, '/compte')
+        declencherAlertes(d, e)
+      }
+    }
+    return p
+  })
+}
+
+export async function refuserPaiement(paiementId) {
+  return modifier((d) => {
+    const p = d.paiements.find((x) => x.id === paiementId)
+    if (!p || p.statut !== 'en_attente') return
+    p.statut = 'refuse'
+    notifier(d, p.userId, 'paiement', 'Paiement non reçu', `Nous n’avons pas reçu le paiement ${p.reference}. Contacte-nous si tu as payé.`, '/paiements')
+  })
+}
+
+// ======================= EMPLOIS =======================
+
+export async function creerOffre(f) {
+  await pause()
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    if (moi.role !== 'entreprise') erreur('Seul un compte entreprise peut publier une offre.')
+    const e = {
+      id: uid('e'), custom: true, titre: f.poste.trim(), entreprise: moi.entreprise, entrepriseUserId: moi.id,
+      couleur: '#0B2545', domaine: f.domaine || 'Autre', type: f.type_contrat, experience: Number(f.experience) || 0,
+      quartier: f.quartier, lieu: f.lieu || f.quartier, salaire: Number(f.salaire), devise: f.devise === 'USD' ? 'USD' : 'CDF', periode: f.periode || 'mois',
+      description: f.description, competences: (f.competences || '').split(',').map((x) => x.trim()).filter(Boolean),
+      email: f.email, telephone: f.telephone, statut: 'attente_paiement', createdAt: Date.now(), publieLe: null, expireLe: null,
+    }
+    d.emploisCustom.unshift(e)
+    return e
+  })
+}
+
+export async function postuler(emploiId, f) {
+  await pause()
+  return modifier((d) => {
+    const moi = d.users.find((x) => x.id === d.session) || null
+    const e = trouverEmploi(d, emploiId) || erreur('Offre introuvable.')
+    if (d.candidatures.some((c) => meme(c.emploiId, emploiId) && (moi ? c.userId === moi.id : c.userId === null && c.telephone === normaliserTel(f.telephone))))
+      erreur('Tu as déjà postulé à cette offre.')
+    const now = Date.now()
+    const c = {
+      id: uid('k'), emploiId: e.id, titre: e.titre, entreprise: e.entreprise, userId: moi?.id || null,
+      nom: f.nom, telephone: normaliserTel(f.telephone), quartier: f.quartier || moi?.quartier || '', email: f.email || '',
+      experience: f.experience || '', disponibilite: f.disponibilite || '', message: f.message || '',
+      cvNom: f.cvNom || '', statut: 'en_attente', vueLe: null, contrat: null, historique: [{ statut: 'en_attente', at: now }], at: now,
+    }
+    d.candidatures.unshift(c)
+    notifier(d, e.entrepriseUserId, 'candidature', 'Nouvelle candidature', `${f.nom} a postulé : ${e.titre}`, '/compte')
+    return c
+  })
+}
+
+// Parcours entreprise : En attente -> Retenu(e) -> Engagé(e)   (ou Non retenu(e))
+const TRANSITIONS_CANDIDATURE = {
+  en_attente: ['acceptee', 'refusee'],
+  acceptee: ['engage', 'refusee'],
+  refusee: ['acceptee'],
+  engage: [],
+}
+
+export async function changerStatutCandidature(id, statut, contrat = null) {
+  await pause()
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const c = d.candidatures.find((x) => x.id === id) || erreur('Candidature introuvable.')
+    const e = trouverEmploi(d, c.emploiId)
+    if (!e || e.entrepriseUserId !== moi.id) erreur('Cette candidature ne te concerne pas.')
+    if (!TRANSITIONS_CANDIDATURE[c.statut]?.includes(statut)) erreur('Action impossible à cette étape.')
+    const now = Date.now()
+    if (statut === 'engage') {
+      if (!contrat?.typeContrat || !contrat?.salaire || !contrat?.dateDebut) erreur('Précise le type de contrat, le salaire et la date de début.')
+      c.contrat = {
+        typeContrat: contrat.typeContrat, duree: contrat.duree || '', salaire: Number(contrat.salaire), devise: contrat.devise === 'USD' ? 'USD' : 'CDF', periode: contrat.periode || 'mois',
+        dateDebut: contrat.dateDebut, lieu: contrat.lieu || e.lieu || e.quartier, horaires: contrat.horaires || '', message: (contrat.message || '').trim(),
+        confirmeLe: now,
+      }
+    }
+    c.statut = statut
+    c.historique = [...(c.historique || [{ statut: 'en_attente', at: c.at }]), { statut, at: now }]
+    const salaireTxt = c.contrat ? `${formatMontant(c.contrat.salaire, c.contrat.devise)} / ${c.contrat.periode}` : ''
+    const textes = {
+      acceptee: ['Bonne nouvelle ! Ta candidature est retenue', `${e.entreprise} a retenu ta candidature « ${e.titre} ». Garde ton téléphone allumé : le recruteur va t'appeler. Attends ensuite leur confirmation finale sur MokeeWork.`],
+      engage: ['🎉 Félicitations, tu es engagé(e) !', `${e.entreprise} t'engage comme « ${e.titre} ». Contrat ${c.contrat?.typeContrat}${c.contrat?.duree ? ` de ${c.contrat.duree}` : ''}, salaire ${salaireTxt}, début le ${c.contrat ? new Date(c.contrat.dateDebut).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''}. Ouvre ton tableau de bord pour tous les détails.`],
+      refusee: ['Réponse à ta candidature', `${e.entreprise} n’a pas retenu ta candidature « ${e.titre} ». Ne te décourage pas, d’autres offres t’attendent !`],
+    }
+    notifier(d, c.userId, 'candidature', textes[statut][0], textes[statut][1], '/compte')
+    return c
+  })
+}
+
+// L'entreprise a ouvert le dossier : le badge "Nouveau" disparaît
+export async function marquerCandidatureVue(id) {
+  const c = getDB().candidatures.find((x) => x.id === id)
+  if (c && !c.vueLe) modifier((d) => { const x = d.candidatures.find((k) => k.id === id); if (x) x.vueLe = Date.now() })
+}
+
+export async function creerAlerte(criteres) {
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const cle = JSON.stringify(criteres)
+    if (d.alertes.some((a) => a.userId === moi.id && JSON.stringify(a.criteres) === cle)) erreur('Cette alerte existe déjà.')
+    d.alertes.unshift({ id: uid('al'), userId: moi.id, criteres, at: Date.now() })
+    notifier(d, moi.id, 'alerte', 'Alerte créée', 'On te préviendra dès qu’une offre correspond.', '/compte')
+  })
+}
+export async function supprimerAlerte(id) {
+  modifier((d) => { d.alertes = d.alertes.filter((a) => a.id !== id || a.userId !== d.session) })
+}
+
+export function offreCorrespond(e, c) {
+  if (c.domaine && e.domaine !== c.domaine) return false
+  if (c.type && e.type !== c.type) return false
+  if (c.quartier && e.quartier !== c.quartier) return false
+  if (c.q && !norm([e.titre, e.description, e.domaine].join(' ')).includes(norm(c.q))) return false
+  return true
+}
+function declencherAlertes(d, e) {
+  d.alertes.filter((a) => offreCorrespond(e, a.criteres)).forEach((a) =>
+    notifier(d, a.userId, 'alerte', 'Nouvelle offre pour toi', `${e.titre} – ${e.entreprise} (${e.quartier})`, '/emplois'))
+}
+
+// ======================= CONFIANCE =======================
+
+export async function signaler({ cible, cibleId, raison, details }) {
+  await pause()
+  modifier((d) => {
+    if (!raison) erreur('Choisis une raison.')
+    d.signalements.unshift({ id: uid('s'), cible, cibleId, raison, details: details || '', userId: d.session, statut: 'nouveau', at: Date.now() })
+  })
+}
+
+export async function basculerBlocage(artisanId) {
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const l = d.blocages[moi.id] || []
+    const bloque = l.some((x) => meme(x, artisanId))
+    d.blocages[moi.id] = bloque ? l.filter((x) => !meme(x, artisanId)) : [...l, artisanId]
+    return !bloque
+  })
+}
+
+// ======================= NOTIFICATIONS / POSITION / RECHERCHE =======================
+
+export async function marquerNotifsLues() {
+  modifier((d) => { d.notifications.forEach((n) => { if (n.userId === d.session) n.lu = true }) })
+}
+export async function marquerNotifLue(id) {
+  modifier((d) => { const n = d.notifications.find((x) => x.id === id); if (n) n.lu = true })
+}
+export async function definirPosition(coords, source) {
+  modifier((d) => { d.position = coords ? { lat: coords[0], lng: coords[1], source, at: Date.now() } : null })
+}
+export function sauverRecherche(type, chaine) {
+  const d = getDB()
+  const k = type === 'emplois' ? 'rechercheEmplois' : 'rechercheArtisans'
+  if (d[k] !== chaine) modifier((x) => { x[k] = chaine })
+}
+
+// ======================= ADMIN =======================
+
+export async function adminVerifierArtisan(artisanId, valeur) {
+  modifier((d) => {
+    d.artisanPatch[artisanId] = { ...(d.artisanPatch[artisanId] || {}), verifieAdmin: valeur }
+    const a = trouverArtisan(d, artisanId)
+    if (a?.userId && valeur) notifier(d, a.userId, 'verification', 'Profil vérifié ✔', 'Ton badge vert « Vérifié » est maintenant visible.', '/compte')
+  })
+}
+export async function adminBannirUtilisateur(userId, valeur) {
+  modifier((d) => {
+    const u = d.users.find((x) => x.id === userId)
+    if (!u) return
+    u.banni = valeur
+    if (u.artisanId) d.artisanPatch[u.artisanId] = { ...(d.artisanPatch[u.artisanId] || {}), banni: valeur }
+    if (valeur && d.session === userId) d.session = null
+  })
+}
+export async function adminTraiterSignalement(id) {
+  modifier((d) => { const s = d.signalements.find((x) => x.id === id); if (s) s.statut = 'traite' })
+}
+
+// ======================= DEVISE =======================
+export async function definirDevise(devise) {
+  modifier((d) => { d.devise = devise === 'USD' ? 'USD' : 'CDF' })
+}
+export async function adminDefinirTaux(t) {
+  const n = Number(String(t).replace(',', '.'))
+  if (!(n >= 500 && n <= 20000)) throw new Error('Taux invalide (exemple : 2300).')
+  modifier((d) => { d.parametres = { ...(d.parametres || {}), tauxUSD: Math.round(n * 100) / 100, majLe: Date.now() } })
+}
+
+// ======================= PROFIL : mot de passe et préférences =======================
+export async function changerMotDePasse({ ancien, nouveau, confirmation }) {
+  const u = getDB().users.find((x) => x.id === getDB().session)
+  if (!u) erreur('Connecte-toi pour continuer.')
+  if (u.mdpHash && (await empreinte(u.mdpSel, ancien || '')) !== u.mdpHash) erreur('Mot de passe actuel incorrect.')
+  if (!nouveau || nouveau.length < 8) erreur('Le nouveau mot de passe doit avoir au moins 8 caractères.')
+  if (nouveau !== confirmation) erreur('Les deux mots de passe ne sont pas identiques.')
+  const sel = uid('s')
+  const hash = await empreinte(sel, nouveau)
+  modifier((d) => { const x = d.users.find((k) => k.id === u.id); x.mdpSel = sel; x.mdpHash = hash })
+}
+
+export const TYPES_NOTIFS = {
+  demande: 'Demandes et commandes', message: 'Nouveaux messages', candidature: 'Candidatures',
+  paiement: 'Paiements et reçus', alerte: 'Alertes emploi', avis: 'Avis reçus',
+}
+export async function majPreferences(prefs) {
+  modifier((d) => { const u = moiOuErreur(d); u.preferences = { ...(u.preferences || {}), ...prefs } })
+}
+
+// Admin : retirer une photo de réalisation refusée
+export async function adminRetirerRealisation(artisanId, realId) {
+  modifier((d) => {
+    const a = d.artisansCustom.find((x) => meme(x.id, artisanId))
+    if (a) a.realisations = (a.realisations || []).filter((r) => r.id !== realId)
+    const p = d.artisanPatch[artisanId]
+    if (p?.profil?.realisations) p.profil.realisations = p.profil.realisations.filter((r) => r.id !== realId)
+    const u = d.users.find((x) => meme(x.artisanId, artisanId))
+    notifier(d, u?.id, 'verification', 'Une photo a été retirée', 'Une de tes photos de réalisations ne respectait pas les règles (floue ou hors sujet). Ajoute une meilleure photo dans ton profil.', '/compte?onglet=realisations')
+  })
+}
+
+// Admin : badge « Entreprise vérifiée »
+export async function adminVerifierEntreprise(userId, valeur) {
+  modifier((d) => {
+    const u = d.users.find((x) => x.id === userId)
+    if (!u) return
+    u.entrepriseVerifiee = valeur
+    if (valeur) notifier(d, u.id, 'verification', 'Entreprise vérifiée ✔', 'Le badge « Entreprise vérifiée » apparaît maintenant sur tes offres.', '/compte')
+  })
+}

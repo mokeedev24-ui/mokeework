@@ -1,0 +1,123 @@
+import { useEffect } from 'react'
+import { Routes, Route, useLocation, Navigate, matchPath } from 'react-router-dom'
+import { EnteteAccueil, BarreRetour, SuiviNavigation } from './components/Navigation'
+import { Bienvenue, ChoixEspace, EspacePro, FormulaireEspace, HorsEspace } from './pages/Bienvenue'
+import { useDB, useMoi } from './services/db'
+import Footer from './components/Footer'
+import DemoBanner from './components/DemoBanner'
+import Home from './pages/Home'
+import Artisans from './pages/Artisans'
+import ArtisanProfile from './pages/ArtisanProfile'
+import Emplois from './pages/Emplois'
+import Publier from './pages/Publier'
+import Contact from './pages/Contact'
+import { APropos, MentionsLegales, CGV, Confidentialite, PolitiqueUtilisation } from './pages/Legal'
+import Aide from './pages/Aide'
+import Parametres from './pages/Parametres'
+import NotFound from './pages/NotFound'
+import Compte from './pages/Compte'
+import { NouvelleDemande, DemandeDetail } from './pages/Demande'
+import { MessagesListe, Conversation } from './pages/Messages'
+import { Paiement, MesPaiements } from './pages/Paiement'
+import Favoris from './pages/Favoris'
+import Notifications from './pages/Notifications'
+import Securite from './pages/Securite'
+import Admin from './pages/Admin'
+import Candidature from './pages/Candidature'
+import { Protege, ToastHost } from './components/ui'
+
+const TITRES = {
+  '/': 'MokeeWork – Trouve un artisan. Trouve un emploi. En RDC.',
+  '/artisans': 'Artisans vérifiés à Kinshasa – MokeeWork',
+  '/emplois': "Offres d'emploi à Kinshasa – MokeeWork",
+  '/publier': 'Publier sur MokeeWork',
+  '/contact': 'Contact – MokeeWork',
+  '/connexion': 'Connexion – MokeeWork',
+  '/compte': 'Mon tableau de bord – MokeeWork',
+  '/favoris': 'Mes favoris – MokeeWork',
+  '/messages': 'Messages – MokeeWork',
+  '/paiements': 'Mes paiements – MokeeWork',
+  '/securite': 'Comment éviter les arnaques – MokeeWork',
+  '/bienvenue': 'Bienvenue sur MokeeWork',
+  '/espace': 'Choisis ton espace – MokeeWork',
+}
+
+// Pages visibles sans être connecté (le reste passe d'abord par le pré-site)
+const PUBLIQUES = ['/bienvenue', '/connexion', '/espace', '/espace/:type', '/mentions-legales', '/cgv', '/confidentialite', '/politique-utilisation', '/aide', '/contact', '/a-propos', '/securite', '/admin']
+const PRE_SITE = ['/bienvenue', '/espace', '/espace/:type']
+const correspond = (liste, p) => liste.some((m) => matchPath(m, p))
+
+// Une page réservée à certains espaces
+function PourEspace({ interdit, children }) {
+  const moi = useMoi()
+  if (moi && moi.role === interdit) return <HorsEspace pour={interdit === 'candidat' ? 'client' : 'candidat'} />
+  return children
+}
+
+export default function App() {
+  const location = useLocation()
+  const { pathname } = location
+  useEffect(() => {
+    if (location.hash) { setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' }), 150); return }
+    window.scrollTo(0, 0)
+    document.title = TITRES[pathname] || 'MokeeWork'
+  }, [pathname])
+
+  const moi = useMoi()
+  const db = useDB()
+  // Pré-site : il faut d'abord se connecter (Google ou WhatsApp) puis choisir son espace
+  if (!moi && !correspond(PUBLIQUES, pathname)) {
+    if (db.connexionEnCours) return <Navigate to="/espace" replace />
+    return <Navigate to={`/bienvenue?suite=${encodeURIComponent(pathname + location.search)}`} replace />
+  }
+  const accueil = pathname === '/'
+  const preSite = correspond(PRE_SITE, pathname) && !moi
+  const bienvenue = pathname === '/bienvenue'
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <SuiviNavigation />
+      {(accueil || bienvenue) && <DemoBanner />}
+      {accueil ? <EnteteAccueil /> : !bienvenue && <BarreRetour />}
+      <main className="flex-1">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/bienvenue" element={<Bienvenue />} />
+          <Route path="/espace" element={<ChoixEspace />} />
+          <Route path="/espace/pro" element={<EspacePro />} />
+          <Route path="/espace/:type" element={<FormulaireEspace />} />
+          <Route path="/artisans" element={<PourEspace interdit="candidat"><Artisans /></PourEspace>} />
+          <Route path="/artisan/:id" element={<PourEspace interdit="candidat"><ArtisanProfile /></PourEspace>} />
+          <Route path="/emplois" element={<PourEspace interdit="client"><Emplois /></PourEspace>} />
+          <Route path="/publier" element={<Publier />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/a-propos" element={<APropos />} />
+          <Route path="/mentions-legales" element={<MentionsLegales />} />
+          <Route path="/cgv" element={<CGV />} />
+          <Route path="/confidentialite" element={<Confidentialite />} />
+          <Route path="/politique-utilisation" element={<PolitiqueUtilisation />} />
+          <Route path="/aide" element={<Aide />} />
+          <Route path="/parametres" element={<Protege><Parametres /></Protege>} />
+          {/* La connexion WhatsApp est remplacée par e-mail + Google sur /bienvenue */}
+          <Route path="/connexion" element={<Navigate to="/bienvenue" replace />} />
+          <Route path="/compte" element={<Protege><Compte /></Protege>} />
+          <Route path="/demande" element={<Protege><PourEspace interdit="candidat"><NouvelleDemande /></PourEspace></Protege>} />
+          <Route path="/demandes/:id" element={<Protege><DemandeDetail /></Protege>} />
+          <Route path="/messages" element={<Protege><MessagesListe /></Protege>} />
+          <Route path="/messages/:id" element={<Protege><Conversation /></Protege>} />
+          <Route path="/paiement" element={<Protege roles={['artisan', 'entreprise']}><Paiement /></Protege>} />
+          <Route path="/paiements" element={<Protege><MesPaiements /></Protege>} />
+          <Route path="/favoris" element={<Favoris />} />
+          <Route path="/notifications" element={<Protege><Notifications /></Protege>} />
+          <Route path="/securite" element={<Securite />} />
+          <Route path="/admin" element={<Admin />} />
+          <Route path="/candidature/:id" element={<Protege roles={['entreprise']}><Candidature /></Protege>} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </main>
+      {/* Le pied de page est masqué seulement dans une conversation (plein écran) */}
+      {!/^\/messages\/.+/.test(pathname) && !bienvenue && !preSite && <Footer />}
+      <ToastHost />
+    </div>
+  )
+}

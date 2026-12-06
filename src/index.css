@@ -1,0 +1,32 @@
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/inter/wght.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
+  body { @apply font-sans text-night antialiased; }
+  input, select, textarea { font-size: 16px; }
+}
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-[15px] font-bold transition active:scale-[.98] focus:outline-none focus-visible:ring-4 disabled:opacity-60 disabled:cursor-not-allowed; }
+  .btn-cta { @apply btn bg-cta text-white hover:bg-cta-600 focus-visible:ring-cta/30 shadow-sm shadow-cta/30; }
+  .btn-wa { @apply btn bg-wa text-white hover:brightness-95 focus-visible:ring-wa/30; }
+  .btn-ghost { @apply btn bg-white text-night ring-1 ring-slate-200 hover:bg-slate-50 focus-visible:ring-night/20; }
+  .card { @apply rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5; }
+  .field { @apply w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-night placeholder:text-slate-400 outline-none transition focus:border-night-600 focus:ring-4 focus:ring-night/10; }
+  .label { @apply mb-1.5 block text-sm font-semibold text-night; }
+  .container-x { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold; }
+}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* Impression d'un reçu de paiement : seul le reçu est imprimé */
+@media print {
+  body * { visibility: hidden !important; }
+  #recu, #recu * { visibility: visible !important; }
+  #recu { position: absolute; inset: 0 auto auto 0; width: 100%; }
+}

@@ -1,0 +1,30 @@
+# MokeeWork – configuration Apache (Hostinger)
+Options -MultiViews
+RewriteEngine On
+
+# Le lecteur de CV (pdf.js) utilise des fichiers .mjs
+AddType application/javascript .mjs
+
+# Forcer HTTPS
+RewriteCond %{HTTPS} off
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Les fichiers et dossiers existants (assets, api/) sont servis tels quels
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Toutes les autres routes (/artisans, /emplois, /artisan/3…) -> application React
+RewriteRule ^ index.html [L]
+
+# Cache long pour les fichiers versionnés
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType image/svg+xml "access plus 1 month"
+</IfModule>
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json image/svg+xml
+</IfModule>

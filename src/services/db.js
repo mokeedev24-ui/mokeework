@@ -1,0 +1,192 @@
+// ============================================================
+//  MokeeWork – base de données locale (localStorage)
+//  Toutes les pages lisent les données via useDB() et les modifient
+//  UNIQUEMENT via src/services/api.js. Le jour où le serveur existe,
+//  on remplace le contenu de api.js par des appels fetch() : les pages
+//  ne changent pas.
+// ============================================================
+import { useSyncExternalStore } from 'react'
+import { ARTISANS } from '../data/artisans'
+import { EMPLOIS } from '../data/emplois'
+
+const KEY = 'mokeework_db_v1'
+const JOUR = 86400000
+
+const vide = () => ({
+  version: 1,
+  session: null, // id de l'utilisateur connecté
+  users: [], // { id, role: client|artisan|entreprise, telephone, nom, quartier, photo, description, artisanId, entreprise, banni, createdAt }
+  otp: null, // { telephone, code, expire }
+  artisansCustom: [], // profils créés par les artisans inscrits
+  artisanPatch: {}, // { [artisanId]: { premiumJusquau, verifieAdmin, banni, disponible } }
+  emploisCustom: [], // offres publiées par les entreprises inscrites
+  emploiPatch: {}, // { [emploiId]: { statut, expireLe } }
+  demandes: [], // commandes client -> artisan
+  avis: [], // avis laissés après une demande terminée
+  conversations: [], // { id, clientId, artisanUserId, artisanId, updatedAt }
+  messages: [], // { id, convId, from, texte, photo, at, vu }
+  favoris: {}, // { [userId|'invite']: [artisanId] }
+  favorisEmplois: {}, // { [userId|'invite']: [emploiId] }
+  candidatures: [], // { id, emploiId, userId, nom, telephone, quartier, email, experience, disponibilite, message, cvNom, cvUrl, statut: en_attente|acceptee|refusee|engage, vueLe, contrat, historique, at }
+  paiements: [], // { id, userId, objet, refId, montant, methode, numero, statut, at, confirmeLe, recu }
+  notifications: [], // { id, userId, type, titre, texte, lien, lu, at }
+  alertes: [], // { id, userId, criteres, at }
+  signalements: [], // { id, cible, cibleId, raison, details, userId, statut, at }
+  blocages: {}, // { [userId]: [artisanId] }
+  position: null, // { lat, lng, source, at }
+  rechercheArtisans: '',
+  devise: 'CDF', // devise d'affichage choisie sur cet appareil (CDF | USD)
+  parametres: { tauxUSD: 2300 }, // réglé par l'admin
+  connexionEnCours: null, // { via: 'google'|'whatsapp', email, nom, photo, sub, telephone }
+  rechercheEmplois: '',
+})
+
+// ---------- Données de départ (comptes de démonstration) ----------
+function seed() {
+  const db = vide()
+  const now = Date.now()
+  ARTISANS.forEach((a) => {
+    db.users.push({
+      id: `u_art_${a.id}`, role: 'artisan', telephone: a.telephone, nom: a.nom, quartier: a.quartier,
+      photo: null, description: a.description, artisanId: a.id, demo: true, createdAt: now - 200 * JOUR,
+    })
+  })
+  // 5 artisans ont déjà payé leur abonnement Premium
+  ;[1, 2, 3, 6, 10].forEach((id, i) => { db.artisanPatch[id] = { premiumJusquau: now + (12 + i * 3) * JOUR } })
+
+  const entreprises = [...new Set(EMPLOIS.map((e) => e.entreprise))]
+  entreprises.forEach((nom, i) => {
+    const e = EMPLOIS.find((x) => x.entreprise === nom)
+    db.users.push({
+      id: `u_ent_${i + 1}`, role: 'entreprise', telephone: `2438200000${String(i + 1).padStart(2, '0')}`,
+      nom, entreprise: nom, quartier: e.quartier, photo: null,
+      description: `${nom}, entreprise basée à ${e.quartier}, Kinshasa.`, demo: true, createdAt: now - 120 * JOUR,
+    })
+  })
+  db.users.push({
+    id: 'u_cli_1', role: 'client', telephone: '243830000001', nom: 'Annie Kabongo', quartier: 'Limete',
+    photo: null, description: '', demo: true, createdAt: now - 60 * JOUR,
+  })
+  // Deux commandes d'exemple pour que les tableaux de bord ne soient pas vides
+  const dem = (id, artisan, service, statut, joursAvant, extra = {}) => {
+    const at = now - joursAvant * JOUR
+    const hist = ['en_attente', 'acceptee', 'en_cours', 'terminee']
+    const etapes = hist.slice(0, hist.indexOf(statut) + 1)
+    return {
+      id, numero: `MW-${1000 + db.demandes.length + 1}`, clientId: 'u_cli_1', clientNom: 'Annie Kabongo', clientTel: '243830000001',
+      artisanId: artisan.id, artisanUserId: `u_art_${artisan.id}`, artisanNom: artisan.nom, metier: artisan.metier,
+      details: '', quartier: 'Limete', adresse: '7e rue, près de l’école', date: new Date(at + JOUR).toISOString().slice(0, 10),
+      creneau: 'Matin', photo: null, statut, motif: '', avisLaisse: false, prixConvenu: null, budget: null,
+      historique: etapes.map((s, i) => ({ statut: s, at: at + i * 3600000, par: i === 0 ? 'u_cli_1' : `u_art_${artisan.id}` })),
+      createdAt: at, service, ...extra,
+    }
+  }
+  db.demandes.push(dem('d_demo1', ARTISANS[0], 'Réparation de fuite (robinet, tuyau)', 'terminee', 6, { budget: 25000, prixConvenu: 25000 }))
+  db.demandes.push(dem('d_demo2', ARTISANS[2], 'Installation onduleur + batteries', 'en_attente', 0, { budget: 90000, details: 'Onduleur 1500 W déjà acheté, il faut juste la pose.' }))
+  return migrer(db)
+}
+
+// Mises à jour de la base sans perdre les données déjà enregistrées
+function migrer(db) {
+  if ((db.version || 1) < 2) {
+    // v2 : candidatures d'exemple (avec CV) pour tester la vérification des candidats
+    const now = Date.now()
+    if (!db.users.some((u) => u.id === 'u_cand_1')) {
+      db.users.push({ id: 'u_cand_1', role: 'client', telephone: '243840000011', nom: 'Merveille Kanku Tshala', quartier: 'Kalamu', photo: null, description: 'Vendeuse – caissière, 3 ans d’expérience.', demo: true, createdAt: now - 30 * JOUR })
+    }
+    if (!db.candidatures.some((c) => c.id === 'k_demo1')) {
+      db.candidatures.push(
+        { id: 'k_demo1', emploiId: 2, titre: 'Vendeur(se) en boutique', entreprise: 'Kin Market Express', userId: 'u_cand_1', nom: 'Merveille Kanku Tshala', telephone: '243840000011', quartier: 'Kalamu', email: '', experience: '3 ans', disponibilite: 'Immédiatement', message: "Bonjour, j'ai 3 ans d'expérience comme caissière dans un supermarché de Kalamu. Je maîtrise la caisse et le Mobile Money. Je suis disponible tout de suite.", cvNom: 'cv-merveille-kanku.pdf', cvUrl: 'demo/cv-merveille-kanku.pdf', statut: 'en_attente', at: now - 5 * 3600000, historique: [{ statut: 'en_attente', at: now - 5 * 3600000 }] },
+        { id: 'k_demo2', emploiId: 2, titre: 'Vendeur(se) en boutique', entreprise: 'Kin Market Express', userId: null, nom: 'Glody Mutombo Ilunga', telephone: '243850000012', quartier: 'Lingwala', email: '', experience: '1 an', disponibilite: 'Dans 1 semaine', message: "Je suis motivé et ponctuel. J'ai travaillé dans un dépôt de boissons à Lingwala.", cvNom: 'cv-glody-mutombo.pdf', cvUrl: 'demo/cv-glody-mutombo.pdf', statut: 'en_attente', at: now - 26 * 3600000, historique: [{ statut: 'en_attente', at: now - 26 * 3600000 }] },
+      )
+    }
+    db.version = 2
+  }
+  if (db.version < 3) {
+    // v3 : devise + taux, espaces (candidat = cherche un emploi), candidate d'exemple dans le bon espace
+    db.devise = db.devise || 'CDF'
+    db.parametres = db.parametres || { tauxUSD: 2300 }
+    const m = db.users.find((u) => u.id === 'u_cand_1')
+    if (m && m.role === 'client') m.role = 'candidat'
+    db.users.forEach((u) => { if (!u.espace) u.espace = u.role })
+    db.version = 3
+  }
+  if (db.version < 4) {
+    // v4 : comptes pour les nouveaux profils d'artisans d'exemple
+    ARTISANS.forEach((a) => {
+      if (!db.users.some((u) => String(u.artisanId) === String(a.id))) {
+        db.users.push({ id: `u_art_${a.id}`, role: 'artisan', espace: 'artisan', telephone: a.telephone, nom: a.nom, quartier: a.quartier, photo: null, description: a.description, artisanId: a.id, demo: true, createdAt: Date.now() - 100 * JOUR })
+      }
+    })
+    db.version = 4
+  }
+  if (db.version < 5) {
+    // v5 : connexion par e-mail. Comptes d'exemple : mot de passe « Demo2026 »
+    const demo = { u_cli_1: 'annie', u_cand_1: 'merveille', u_art_1: 'jeanpierre', u_art_3: 'patrick', u_ent_2: 'kinmarket', u_ent_1: 'congodigital' }
+    Object.entries(demo).forEach(([id, nom]) => {
+      const u = db.users.find((x) => x.id === id)
+      if (u && !u.email) Object.assign(u, { email: `${nom}@demo.mokeework.com`, mdpSel: 'mw-demo', mdpHash: 'f1b1c6d2e4fbb88d1b200224e26168a1d216a36641bdab3c7452885d298f0b26' })
+    })
+    db.version = 5
+  }
+  if (db.version < 6) {
+    // v6 : le site passe en .com
+    db.users.forEach((u) => { if (u.email?.endsWith('@demo.mokeework.cd')) u.email = u.email.replace(/\.cd$/, '.com') })
+    db.version = 6
+  }
+  return db
+}
+
+function charger() {
+  try {
+    const brut = localStorage.getItem(KEY)
+    if (brut) return migrer({ ...vide(), ...JSON.parse(brut) })
+  } catch { /* stockage indisponible : on repart de zéro */ }
+  return seed()
+}
+
+let db = charger()
+const abonnes = new Set()
+
+function sauver() {
+  try { localStorage.setItem(KEY, JSON.stringify(db)) }
+  catch { console.warn('MokeeWork : stockage local plein ou indisponible') }
+}
+sauver()
+
+export const getDB = () => db
+
+// Modifie la base : fn reçoit une copie modifiable
+export function modifier(fn) {
+  const copie = structuredClone(db)
+  const r = fn(copie)
+  db = copie
+  sauver()
+  abonnes.forEach((l) => l())
+  return r
+}
+
+const subscribe = (l) => { abonnes.add(l); return () => abonnes.delete(l) }
+
+// Synchronise entre plusieurs onglets ouverts
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY && e.newValue) { try { db = { ...vide(), ...JSON.parse(e.newValue) }; abonnes.forEach((l) => l()) } catch { /* ignore */ } }
+  })
+}
+
+export function useDB() {
+  return useSyncExternalStore(subscribe, getDB, getDB)
+}
+
+export const useMoi = () => {
+  const d = useDB()
+  return d.users.find((u) => u.id === d.session && !u.banni) || null
+}
+
+export function reinitialiser() {
+  db = seed(); sauver(); abonnes.forEach((l) => l())
+}
+
+export const uid = (p = 'id') => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+export { JOUR }

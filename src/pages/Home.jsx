@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Search, MapPin, ArrowRight, BadgeCheck, Tags, ShieldCheck, Hammer, Briefcase, CheckCircle2, Wrench, Zap, Car, Scissors, Ruler, BrickWall, Smartphone, PaintRoller, Sparkles, Camera, Music, Truck, Flame, Snowflake, Shirt, Grid3x3, KeyRound, Laptop, ChefHat, Baby, Brush, Square, Refrigerator, Trees, PackageOpen, Flower2, Lightbulb } from 'lucide-react'
+import { Search, MapPin, ArrowRight, BadgeCheck, Tags, ShieldCheck, Hammer, Briefcase, CheckCircle2, Wrench, Zap, Car, Scissors, Ruler, BrickWall, Smartphone, PaintRoller, Sparkles, Camera, Music, Truck, Flame, Snowflake, Shirt, Grid3x3, KeyRound, Laptop, ChefHat, Baby, Brush, Square, Refrigerator, Trees, PackageOpen, Flower2, Lightbulb, GraduationCap } from 'lucide-react'
 import ArtisanCard from '../components/ArtisanCard'
 import JobCard from '../components/JobCard'
 import ApplyModal from '../components/ApplyModal'
@@ -13,6 +13,9 @@ import { useDB, useMoi } from '../services/db'
 import { artisansVisibles, emploisPublies, entreprisePublique } from '../services/selectors'
 import { ImageStockee } from '../components/Realisations'
 import { CompanyLogo } from '../components/JobCard'
+import { CarteFormation } from './Formations'
+import { formationsVisibles, etatFormation } from '../services/selectors'
+import { DOMAINES_FORMATION } from '../data/formations'
 import { useMonnaie } from '../lib/monnaie'
 import { TARIFS } from '../config'
 
@@ -25,11 +28,13 @@ export default function Home() {
     .sort((a, b) => Number(b.premium) - Number(a.premium) || b.note - a.note || b.avis - a.avis).slice(0, 6)
   const dernieres = emploisPublies(db).sort((a, b) => a.joursDepuis - b.joursDepuis).slice(0, 6)
   // Chaque espace ne voit que ce qui le concerne : candidat = offres, client = artisans, pros = tout
-  const voitArtisans = moi?.role !== 'candidat'
-  const voitEmplois = moi?.role !== 'client'
+  const voitArtisans = !['candidat', 'apprenant', 'formateur'].includes(moi?.role)
+  const voitEmplois = !['client', 'formateur'].includes(moi?.role)
+  const espaceFormation = ['apprenant', 'formateur'].includes(moi?.role)
   return (
     <>
       <Hero voitArtisans={voitArtisans} />
+      {espaceFormation && <SectionFormations db={db} />}
       {voitArtisans && <Section
         titre="Artisans populaires"
         sousTitre="Les mieux notés par les Congolais cette semaine"
@@ -51,6 +56,7 @@ export default function Home() {
         </div>
       </Section>}
 
+      {!espaceFormation && <SectionFormations db={db} />}
       {voitArtisans && <GrilleMetiers artisans={artisansVisibles(db, moi?.id)} />}
       {voitEmplois && <EntreprisesQuiRecrutent db={db} offres={emploisPublies(db)} />}
       <CommentCaMarche />
@@ -295,6 +301,38 @@ function Conseils({ voitArtisans, voitEmplois }) {
           ))}
         </div>
         <Link to="/aide" className="mt-5 inline-flex items-center gap-1 font-bold text-cta">Toutes les questions fréquentes <ArrowRight className="h-4 w-4" /></Link>
+      </div>
+    </section>
+  )
+}
+
+// ---------- Formations gratuites ----------
+function SectionFormations({ db }) {
+  const liste = formationsVisibles(db).filter((f) => etatFormation(db, f).ouverte).sort((a, b) => a.dateDebut.localeCompare(b.dateDebut)).slice(0, 8)
+  if (!liste.length) return null
+  return (
+    <section className="relative overflow-hidden bg-gradient-to-b from-violet-50 to-white py-14 sm:py-20">
+      <div className="container-x">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <span className="chip bg-violet-600 text-white"><GraduationCap className="h-3.5 w-3.5" /> Formation</span>
+            <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-night sm:text-3xl">Apprends un métier, gratuitement</h2>
+            <p className="mt-1 text-slate-600">Des centres de formation de toute la RDC. Inscription gratuite en 1 minute.</p>
+          </div>
+          <Link to="/formations" className="hidden items-center gap-1 font-bold text-cta sm:inline-flex">Toutes les formations <ArrowRight className="h-4 w-4" /></Link>
+        </div>
+        <div className="no-scrollbar -mx-4 mt-5 flex gap-2 overflow-x-auto px-4">
+          {DOMAINES_FORMATION.filter((d) => d.nom !== 'Autre').map((d) => (
+            <Link key={d.nom} to={`/formations?domaine=${encodeURIComponent(d.nom)}`} className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-bold text-night shadow-sm ring-1 ring-slate-200"><d.icon className="h-4 w-4 text-violet-600" />{d.nom}</Link>
+          ))}
+        </div>
+        <div className="no-scrollbar -mx-4 mt-5 flex snap-x gap-4 overflow-x-auto px-4 pb-3">
+          {liste.map((f) => <div key={f.id} className="w-[82%] max-w-[330px] shrink-0 snap-start"><CarteFormation f={f} /></div>)}
+        </div>
+        <div className="mt-4 grid gap-2 sm:flex">
+          <Link to="/formations" className="btn-cta">Voir toutes les formations</Link>
+          <Link to="/espace/formation" className="btn-ghost">Je suis formateur : publier une formation</Link>
+        </div>
       </div>
     </section>
   )

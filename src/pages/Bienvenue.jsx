@@ -4,6 +4,8 @@
 //  3) /espace/:type : formulaire du profil
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { GraduationCap } from 'lucide-react'
+import { ChampsApprenant, ChampsFormateur } from './EspaceFormation'
 import { Briefcase, Hammer, Building2, Loader2, ShieldCheck, Eye, EyeOff, TrendingUp, Users, Check, Camera, UserRound, ChevronRight, ArrowLeft } from 'lucide-react'
 import Logo from '../components/Logo'
 import { WhatsAppIcon } from '../components/Icons'
@@ -38,7 +40,9 @@ export function Bienvenue() {
 
   async function soumettre(ev) {
     ev.preventDefault()
-    const f = Object.fromEntries(new FormData(ev.currentTarget))
+    const fd = new FormData(ev.currentTarget)
+    const f = Object.fromEntries(fd)
+    f.interets = fd.getAll('interets'); f.domainesFormation = fd.getAll('domainesFormation')
     setErreur(''); setCharge(true)
     try {
       const r = mode === 'connexion' ? await connexionEmail(f) : await creerCompteEmail(f)
@@ -174,6 +178,7 @@ const BLOCS = [
   { id: 'candidat', titre: 'Trouver un emploi', texte: 'Je cherche du travail. Je veux voir les offres et postuler.', icon: Briefcase, couleur: 'bg-brand' },
   { id: 'client', titre: 'Trouver un artisan', texte: "J'ai besoin d'un service : plombier, électricien, coiffeuse…", icon: Hammer, couleur: 'bg-cta' },
   { id: 'pro', titre: 'Proposer mes services / Recruter', texte: 'Je suis artisan ou une entreprise. Je veux publier.', icon: Building2, couleur: 'bg-amber-500' },
+  { id: 'formation', titre: 'Formation', texte: 'Me former gratuitement, ou proposer une formation dans mon domaine.', icon: GraduationCap, couleur: 'bg-violet-600' },
 ]
 
 export function ChoixEspace() {
@@ -185,6 +190,7 @@ export function ChoixEspace() {
 
   async function choisir(id) {
     if (id === 'pro') return nav('/espace/pro')
+    if (id === 'formation') return nav('/espace/formation')
     if (moi && espaceComplet(moi, id)) {
       await changerEspace(id)
       toast(`Tu es dans l'espace « ${ESPACES[id]} »`)
@@ -204,7 +210,7 @@ export function ChoixEspace() {
       </div>
       <div className="container-x -mt-10 max-w-xl space-y-3">
         {BLOCS.map(({ id, titre, texte, icon: Icon, couleur }) => {
-          const actif = moi && (id === moi.role || (id === 'pro' && ['artisan', 'entreprise'].includes(moi.role)))
+          const actif = moi && (id === moi.role || (id === 'pro' && ['artisan', 'entreprise'].includes(moi.role)) || (id === 'formation' && ['apprenant', 'formateur'].includes(moi.role)))
           return (
             <button key={id} onClick={() => choisir(id)} className={`card flex w-full items-center gap-4 p-5 text-left transition hover:-translate-y-0.5 ${actif ? 'ring-2 ring-night' : ''}`}>
               <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-white ${couleur}`}><Icon className="h-7 w-7" /></span>
@@ -271,8 +277,8 @@ function CartePro({ icon: Icon, titre, prix, periode, points, bouton, onClick })
 }
 
 // ======================= 3. Formulaires de profil =======================
-const TYPES = { emploi: 'candidat', client: 'client', artisan: 'artisan', entreprise: 'entreprise' }
-const SUITE = { candidat: '/emplois', client: '/artisans', artisan: '/compte', entreprise: '/publier?onglet=entreprise' }
+const TYPES = { emploi: 'candidat', client: 'client', artisan: 'artisan', entreprise: 'entreprise', apprenant: 'apprenant', formateur: 'formateur' }
+const SUITE = { candidat: '/emplois', client: '/artisans', artisan: '/compte', entreprise: '/publier?onglet=entreprise', apprenant: '/formations', formateur: '/formations/publier' }
 
 export function FormulaireEspace() {
   const { type } = useParams()
@@ -294,12 +300,14 @@ export function FormulaireEspace() {
   const telConnu = moi?.telephone || c?.telephone
   const id = moi?.identite || {}
   const adr = moi?.adresse || {}
-  const titres = { candidat: 'Ton profil de candidat', client: 'Ton profil', artisan: 'Ton profil artisan', entreprise: 'Ton entreprise' }
+  const titres = { candidat: 'Ton profil de candidat', client: 'Ton profil', artisan: 'Ton profil artisan', entreprise: 'Ton entreprise', apprenant: 'Ton profil d’apprenant', formateur: 'Ton centre de formation' }
   const intro = {
     candidat: "Remplis tes informations comme sur ta carte d'électeur ou ton passeport. Ton CV, tu l'enverras en postulant à une offre.",
     client: 'Ton adresse aide les artisans à savoir où intervenir.',
     artisan: 'Les clients de ta commune te trouveront et te contacteront sur WhatsApp.',
     entreprise: 'Ces informations apparaissent sur tes offres d’emploi.',
+    apprenant: 'Gratuit. Inscris-toi ensuite aux formations en 1 minute.',
+    formateur: 'Ces informations apparaissent sur tes formations. Les apprenants s’inscrivent gratuitement.',
   }
 
   async function lire(e, set, max) {
@@ -338,7 +346,7 @@ export function FormulaireEspace() {
       <form onSubmit={soumettre} className="container-x -mt-10 max-w-2xl space-y-4" noValidate={false}>
         <ErrorBox message={erreur} />
 
-        <Section titre={espace === 'entreprise' ? 'Logo' : 'Photo'}>
+        <Section titre={espace === 'entreprise' ? 'Logo' : espace === 'formateur' ? 'Logo du centre (ou ta photo)' : 'Photo'}>
           <label className="flex cursor-pointer items-center gap-4">
             <Avatar photo={photo} nom={moi?.nom || c?.nom || '?'} className="h-16 w-16 text-lg" />
             <span className="btn-ghost !py-2 text-sm"><Camera className="h-4 w-4" /> {photo ? 'Changer' : 'Ajouter'} {espace === 'entreprise' ? 'le logo' : 'ma photo'}</span>
@@ -374,6 +382,19 @@ export function FormulaireEspace() {
             <Field label="Nom de l'entreprise"><input name="entreprise" required defaultValue={moi?.entreprise || ''} className="field" placeholder="Ex : Kin Market Express" autoComplete="organization" /></Field>
             <Field label="Nom du recruteur"><input name="nom" required minLength={3} defaultValue={moi?.nom || c?.nom || ''} className="field" /></Field>
             <Field label="Présentation"><textarea name="description" required minLength={20} rows={3} defaultValue={moi?.description || ''} className="field resize-none" placeholder="Activité, nombre d'employés, adresse du siège…" /></Field>
+          </Section>
+        )}
+
+        {espace === 'formateur' && (
+          <Section titre="Ton centre">
+            <ChampsFormateur moi={moi} />
+          </Section>
+        )}
+
+        {espace === 'apprenant' && (
+          <Section titre="Toi">
+            <Field label="Nom complet"><input name="nom" required minLength={3} defaultValue={moi?.nom || c?.nom || ''} className="field" autoComplete="name" /></Field>
+            <ChampsApprenant moi={moi} />
           </Section>
         )}
 
@@ -449,7 +470,7 @@ export function FormulaireEspace() {
         </Section>
 
         <button disabled={envoi} className="btn-cta w-full !py-4 text-base">{envoi && <Loader2 className="h-5 w-5 animate-spin" />} {moi ? 'Enregistrer et continuer' : 'Créer mon profil'}</button>
-        <button type="button" onClick={() => nav(espace === 'artisan' || espace === 'entreprise' ? '/espace/pro' : '/espace')} className="flex w-full items-center justify-center gap-1 py-2 text-sm font-semibold text-slate-600"><ArrowLeft className="h-4 w-4" /> Choisir un autre espace</button>
+        <button type="button" onClick={() => nav(espace === 'artisan' || espace === 'entreprise' ? '/espace/pro' : ['apprenant', 'formateur'].includes(espace) ? '/espace/formation' : '/espace')} className="flex w-full items-center justify-center gap-1 py-2 text-sm font-semibold text-slate-600"><ArrowLeft className="h-4 w-4" /> Choisir un autre espace</button>
       </form>
     </section>
   )

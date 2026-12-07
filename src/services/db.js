@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from 'react'
 import { ARTISANS } from '../data/artisans'
 import { EMPLOIS } from '../data/emplois'
+import { FORMATEURS_DEMO, formationsDemo } from '../data/formations'
 
 const KEY = 'mokeework_db_v1'
 const JOUR = 86400000
@@ -39,6 +40,8 @@ const vide = () => ({
   parametres: { tauxUSD: 2300 }, // réglé par l'admin
   connexionEnCours: null, // { via: 'google'|'whatsapp', email, nom, photo, sub, telephone }
   rechercheEmplois: '',
+  formations: [], // formations publiées par les formateurs (+ exemples)
+  inscriptionsFormation: [], // { id, formationId, userId, nom, telephone, commune, niveau, motivation, statut: inscrit|confirme|refuse|annule, numero, at }
 })
 
 // ---------- Données de départ (comptes de démonstration) ----------
@@ -133,6 +136,21 @@ function migrer(db) {
     // v6 : le site passe en .com
     db.users.forEach((u) => { if (u.email?.endsWith('@demo.mokeework.cd')) u.email = u.email.replace(/\.cd$/, '.com') })
     db.version = 6
+  }
+  if (db.version < 7) {
+    // v7 : bloc Formation (centres de formation et formations d'exemple)
+    db.formations = db.formations || []
+    db.inscriptionsFormation = db.inscriptionsFormation || []
+    const now = Date.now()
+    FORMATEURS_DEMO.forEach((f) => {
+      if (!db.users.some((u) => u.id === f.id)) {
+        db.users.push({ id: f.id, role: 'formateur', espace: 'formateur', telephone: f.telephone, email: f.email, mdpSel: 'mw-demo', mdpHash: 'f1b1c6d2e4fbb88d1b200224e26168a1d216a36641bdab3c7452885d298f0b26',
+          nom: f.nom, quartier: f.quartier, photo: null, description: f.description, demo: true, createdAt: now - 150 * JOUR,
+          formateur: { organisme: f.organisme, domaines: f.domaines, ville: f.ville || 'Kinshasa', annees: f.annees } })
+      }
+    })
+    formationsDemo(now).forEach((f) => { if (!db.formations.some((x) => x.id === f.id)) db.formations.push(f) })
+    db.version = 7
   }
   return db
 }

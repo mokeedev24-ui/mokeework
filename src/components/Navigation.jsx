@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate, useNavigationType, matchPath } from 'react-router-dom'
-import { Menu, X, ArrowLeft, Plus, LayoutDashboard, Briefcase, Hammer, Bell, MessageCircle, Heart, Wallet, ShieldCheck, Repeat, LogOut, Home, LogIn, Coins, ClipboardList, FileText, BellRing, Images, Crown, Eye, Users, Settings, LifeBuoy, Info, Headset, Share2, ScrollText, Search, Wrench, CalendarDays, BarChart3 } from 'lucide-react'
+import { Menu, X, ArrowLeft, Plus, LayoutDashboard, Briefcase, Hammer, Bell, MessageCircle, Heart, Wallet, ShieldCheck, Repeat, LogOut, Home, LogIn, Coins, ClipboardList, FileText, BellRing, Images, Crown, Eye, Users, Settings, LifeBuoy, Info, Headset, Share2, ScrollText, Search, Wrench, CalendarDays, BarChart3, GraduationCap, Ticket } from 'lucide-react'
 import { waLink } from '../lib/utils'
 import { SITE } from '../config'
 import Logo from './Logo'
@@ -42,6 +42,8 @@ function parent(pathname, search) {
   const regles = [
     ['/artisan/:id', '/artisans'],
     ['/offre/:id', '/emplois'],
+    ['/formation/:id', '/formations'],
+    ['/formations/publier', '/compte?onglet=formations'],
     ['/entreprise/:id', '/emplois'],
     ['/demande', q.get('artisan') ? `/artisan/${q.get('artisan')}` : '/artisans'],
     ['/demandes/:id', '/compte'],
@@ -86,6 +88,7 @@ const TITRES = [
   ['/espace', 'Choisir mon espace'], ['/espace/:type', 'Mon profil'],
   ['/aide', 'Aide'], ['/parametres', 'Paramètres'], ['/politique-utilisation', "Politique d'utilisation"],
   ['/offre/:id', "Offre d'emploi"], ['/entreprise/:id', 'Entreprise'],
+  ['/formations', 'Formations'], ['/formations/publier', 'Publier une formation'], ['/formation/:id', 'Formation'], ['/espace/formation', 'Formation'],
 ]
 const titrePour = (p) => TITRES.find(([m]) => matchPath(m, p))?.[1] || 'MokeeWork'
 
@@ -105,12 +108,13 @@ function BoutonMenu({ onClick }) {
 // ---------------- En-tête de l'accueil ----------------
 export function EnteteAccueil() {
   const [ouvert, setOuvert] = useState(false)
+  const moiEntete = useMoi()
   return (
     <header className="sticky top-0 z-40 bg-night/95 backdrop-blur supports-[backdrop-filter]:bg-night/85">
       <div className="container-x flex h-16 items-center justify-between gap-2">
         <Link to="/" aria-label="MokeeWork, accueil"><Logo /></Link>
         <div className="flex items-center gap-1.5">
-          <Link to="/publier" className="btn-cta !px-4 !py-2.5 text-sm"><Plus className="h-4 w-4" /> Publier</Link>
+          <Link to={moiEntete?.role === 'formateur' ? '/formations/publier' : '/publier'} className="btn-cta !px-4 !py-2.5 text-sm"><Plus className="h-4 w-4" /> Publier</Link>
           <BoutonMenu onClick={() => setOuvert(true)} />
         </div>
       </div>
@@ -199,6 +203,20 @@ function MenuContenu({ onClose, mode = 'general' }) {
     admin: [
       { to: '/admin', label: 'Espace administrateur', icon: ShieldCheck },
     ],
+    apprenant: [
+      { to: '/formations', label: 'Toutes les formations', icon: GraduationCap },
+      { to: '/compte?onglet=mesformations', label: 'Mes inscriptions', icon: Ticket },
+      { to: '/compte?onglet=pourmoi', label: 'Formations pour moi', icon: Search },
+      { to: '/compte?onglet=interets', label: 'Mes centres d’intérêt', icon: Heart },
+      { to: '/emplois', label: "Offres d'emploi", icon: Briefcase },
+    ],
+    formateur: [
+      { to: '/compte?onglet=formations', label: 'Mes formations', icon: GraduationCap },
+      { to: '/compte?onglet=inscrits', label: 'Inscrits', icon: Users },
+      { to: '/formations/publier', label: 'Publier une formation', icon: Plus },
+      { to: '/formations', label: 'Toutes les formations', icon: Search },
+      { to: '/paiements', label: 'Mes paiements et reçus', icon: Wallet },
+    ],
     entreprise: [
       { to: '/compte?onglet=tableau', label: 'Tableau de bord', icon: LayoutDashboard },
       { to: '/compte?onglet=offres', label: 'Mes offres', icon: Briefcase },
@@ -213,7 +231,7 @@ function MenuContenu({ onClose, mode = 'general' }) {
     ],
   }
   const groupesTous = [
-    { titre: null, liens: [{ to: '/', label: 'Accueil', icon: Home }, moi ? { to: '/compte', label: 'Mon profil', icon: LayoutDashboard } : { to: '/bienvenue', label: 'Se connecter', icon: LogIn }] },
+    { titre: null, liens: [{ to: '/', label: 'Accueil', icon: Home }, moi ? { to: '/compte', label: 'Mon profil', icon: LayoutDashboard } : { to: '/bienvenue', label: 'Se connecter', icon: LogIn }, { to: '/formations', label: 'Formations gratuites', icon: GraduationCap }] },
     moi && { titre: ESPACES[role] || 'Administration', liens: parEspace[role] || [] },
     moi && { titre: 'Mon compte', liens: [
       { to: '/notifications', label: 'Notifications', icon: Bell, n: nNotifs },
@@ -286,7 +304,7 @@ function MenuContenu({ onClose, mode = 'general' }) {
           </li>
         </ul>
         <div className="border-t border-slate-100 p-3">
-          <Link to="/publier" className="btn-cta w-full"><Plus className="h-5 w-5" /> Publier</Link>
+          <Link to={moi?.role === 'formateur' ? '/formations/publier' : '/publier'} className="btn-cta w-full"><Plus className="h-5 w-5" /> Publier</Link>
           {moi && (
             <button onClick={async () => { await deconnexion(); onClose(); toast('Tu es déconnecté'); nav('/bienvenue', { replace: true }) }} className="btn-ghost mt-2 w-full"><LogOut className="h-5 w-5" /> Déconnexion</button>
           )}

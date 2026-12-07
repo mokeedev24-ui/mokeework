@@ -30,7 +30,7 @@ export function useOnglet(defaut, valides) {
 // ---------- Progression du profil ----------
 export function ProgressionProfil({ moi, artisan, ouvrir }) {
   const etapes = [
-    ['Photo de profil', Boolean(moi.photo), 'profil'],
+    ...(moi.role === 'formateur' ? [] : [['Photo de profil', Boolean(moi.photo), 'profil']]),
     ['Adresse complète', Boolean(moi.adresse?.avenue), 'profil'],
     ['E-mail', Boolean(moi.email), 'profil'],
     ['Description', Boolean(moi.description?.trim()), 'profil'],
@@ -46,6 +46,14 @@ export function ProgressionProfil({ moi, artisan, ouvrir }) {
     etapes.push(['Communes d’intervention', Boolean(artisan.zones?.length), 'profil'])
     etapes.push(['Horaires', Boolean(artisan.horaires), 'profil'])
     etapes.push(['Pièce d’identité', Boolean(artisan.documentsOk), 'profil'])
+  }
+  if (moi.role === 'apprenant') {
+    etapes.push(['Centres d’intérêt', Boolean(moi.apprenant?.interets?.length), 'interets'])
+    etapes.push(['Niveau d’études', Boolean(moi.apprenant?.niveau), 'interets'])
+  }
+  if (moi.role === 'formateur') {
+    etapes.push(['Domaines de formation', Boolean(moi.formateur?.domaines?.length), 'profil'])
+    etapes.push(['Logo du centre', Boolean(moi.photo), 'profil'])
   }
   if (moi.role === 'entreprise') {
     etapes.push(['Secteur d’activité', Boolean(moi.infosEntreprise?.secteur), 'profil'])

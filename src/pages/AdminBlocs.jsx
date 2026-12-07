@@ -4,14 +4,14 @@ import { Link } from 'react-router-dom'
 import { Search, Building2, Hammer, GraduationCap, Users, ClipboardList, BadgeCheck, Ban, Trash2, Eye, ChevronDown, ChevronUp, UserPlus, KeyRound, Loader2, Phone, Mail, ShieldAlert } from 'lucide-react'
 import { Badge, Modal, Vide, toast, dateHeure, dateCourte } from '../components/ui'
 import { useDB } from '../services/db'
-import { STATUTS_CANDIDATURE, tousLesEmplois, entreprisePublique } from '../services/selectors'
-import { afficherTel, adminBannirUtilisateur, adminSupprimerUtilisateur, adminVerifierEntreprise, adminRetirerOffre, adminSupprimerCandidature, adminActiverAdmin, estEmailAdmin } from '../services/api'
+import { STATUTS_CANDIDATURE, tousLesEmplois, entreprisePublique, etatFormation, STATUTS_FORMATION, STATUTS_INSCRIPTION } from '../services/selectors'
+import { afficherTel, adminBannirUtilisateur, adminSupprimerUtilisateur, adminVerifierEntreprise, adminRetirerOffre, adminSupprimerCandidature, adminActiverAdmin, estEmailAdmin, adminRetirerFormation, adminSupprimerInscription } from '../services/api'
 import { norm } from '../lib/utils'
 import { ADMINS } from '../config'
 
 const JOUR = 86400000
-const ROLES = { client: 'Cherche un artisan', candidat: 'Candidat', artisan: 'Artisan', entreprise: 'Entreprise', admin: 'Administrateur' }
-const COULEURS_ROLE = { client: 'bg-sky-50 text-sky-700', candidat: 'bg-violet-50 text-violet-700', artisan: 'bg-amber-50 text-amber-800', entreprise: 'bg-night/5 text-night', admin: 'bg-brand-50 text-brand-600' }
+const ROLES = { client: 'Cherche un artisan', candidat: 'Candidat', artisan: 'Artisan', entreprise: 'Entreprise', apprenant: 'Apprenant', formateur: 'Formateur', admin: 'Administrateur' }
+const COULEURS_ROLE = { client: 'bg-sky-50 text-sky-700', candidat: 'bg-violet-50 text-violet-700', artisan: 'bg-amber-50 text-amber-800', entreprise: 'bg-night/5 text-night', apprenant: 'bg-pink-50 text-pink-700', formateur: 'bg-teal-50 text-teal-700', admin: 'bg-brand-50 text-brand-600' }
 
 function Recherche({ q, setQ, placeholder }) {
   return <label className="flex items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200 sm:max-w-sm"><Search className="h-4 w-4 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className="h-11 w-full bg-transparent outline-none" /></label>
@@ -72,12 +72,13 @@ export function Inscriptions({ ouvrir }) {
     { id: 'entreprises', icon: Building2, label: 'Entreprises', v: vrais.filter((u) => u.role === 'entreprise').length, sous: `${offres.filter((e) => e.statut === 'publiee').length} offres en ligne` },
     { id: 'artisans', icon: Hammer, label: 'Artisans', v: vrais.filter((u) => u.role === 'artisan').length, sous: `${db.demandes.length} demandes de travaux` },
     { id: 'candidats', icon: GraduationCap, label: 'Candidats', v: vrais.filter((u) => u.role === 'candidat').length, sous: 'cherchent un emploi' },
+    { id: 'formations', icon: GraduationCap, label: 'Formations', v: (db.formations || []).filter((f) => f.statut === 'publiee').length, sous: `${vrais.filter((u) => u.role === 'formateur').length} formateurs · ${(db.inscriptionsFormation || []).length} inscrits` },
     { id: 'candidatures', icon: ClipboardList, label: 'Candidatures', v: db.candidatures.length, sous: `${db.candidatures.filter((c) => c.statut === 'engage').length} engagés` },
     { id: 'users', icon: Users, label: 'Utilisateurs', v: vrais.length, sous: `${vrais.filter((u) => u.banni).length} suspendus` },
   ]
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {blocs.map((b) => (
           <button key={b.id} onClick={() => ouvrir(b.id)} className="card p-4 text-left transition hover:ring-2 hover:ring-cta/40">
             <b.icon className="h-5 w-5 text-cta" /><p className="mt-2 text-2xl font-extrabold">{b.v}</p><p className="text-sm font-bold">{b.label}</p><p className="text-xs text-slate-600">{b.sous}</p>
@@ -277,5 +278,74 @@ export function ActivationAdmin() {
       <button disabled={envoi} className="btn-cta w-full">{envoi && <Loader2 className="h-5 w-5 animate-spin" />} Activer la connexion</button>
       <p className="text-xs text-slate-500">Ensuite, connecte-toi avec cette adresse et ce mot de passe sur la page de connexion, onglet « E-mail ».</p>
     </form>
+  )
+}
+
+// ---------- 6. Suivre les formations ----------
+export function BlocFormations() {
+  const db = useDB()
+  const [vue, setVue] = useState('formations')
+  const [q, setQ] = useState('')
+  const formations = (db.formations || []).filter((f) => !q || norm(`${f.titre} ${f.organisme} ${f.domaine} ${f.commune} ${f.ville}`).includes(norm(q)))
+  const formateurs = db.users.filter((u) => u.role === 'formateur' && (!q || norm(`${u.nom} ${u.formateur?.organisme || ''} ${u.telephone} ${u.email}`).includes(norm(q))))
+  const inscriptions = (db.inscriptionsFormation || []).filter((i) => !q || norm(`${i.nom} ${i.titre} ${i.organisme} ${i.telephone}`).includes(norm(q)))
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-white p-1.5 ring-1 ring-slate-200">
+        {[['formations', `Formations (${(db.formations || []).length})`], ['formateurs', `Formateurs (${db.users.filter((u) => u.role === 'formateur').length})`], ['inscrits', `Inscriptions (${(db.inscriptionsFormation || []).length})`]].map(([k, l]) => (
+          <button key={k} onClick={() => setVue(k)} className={`rounded-xl px-2 py-2 text-xs font-bold sm:text-sm ${vue === k ? 'bg-night text-white' : 'text-slate-600'}`}>{l}</button>
+        ))}
+      </div>
+      <Recherche q={q} setQ={setQ} placeholder="Titre, centre, nom, commune…" />
+      {vue === 'formations' && (!formations.length ? <Vide titre="Aucune formation" /> : (
+        <ul className="space-y-2">
+          {formations.map((f) => {
+            const et = etatFormation(db, f)
+            const n = (db.inscriptionsFormation || []).filter((i) => i.formationId === f.id && ['inscrit', 'confirme'].includes(i.statut)).length
+            return (
+              <li key={f.id} className={`card p-4 ${f.statut === 'retiree' ? 'opacity-70' : ''}`}>
+                <p className="font-bold">{f.titre}</p>
+                <p className="text-sm text-slate-600">{f.organisme} · {f.domaine} · {f.mode === 'en_ligne' ? 'En ligne' : `${f.commune}, ${f.ville}`}</p>
+                <p className="text-xs text-slate-600">Début {dateCourte(f.dateDebut)} · {f.places} places · {n} inscrit(s) MokeeWork · {et.restantes} libre(s)</p>
+                <div className="mt-1 flex flex-wrap gap-1"><Badge s={f.statut} map={STATUTS_FORMATION} /><span className={`chip ${et.cls}`}>{et.label}</span>{f.demo && <span className="chip bg-slate-100 text-slate-500">Exemple</span>}</div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link to={`/formation/${f.id}`} className="btn-ghost !px-3 !py-2 text-sm"><Eye className="h-4 w-4" /> Voir</Link>
+                  {f.statut === 'retiree'
+                    ? <button onClick={async () => { await adminRetirerFormation(f.id, false); toast('Formation remise en ligne') }} className="btn-ghost !px-3 !py-2 text-sm">Remettre en ligne</button>
+                    : <button onClick={async () => { await adminRetirerFormation(f.id, true); toast('Formation retirée, le formateur est prévenu') }} className="btn bg-rouge-50 !px-3 !py-2 text-sm text-rouge-700"><Ban className="h-4 w-4" /> Retirer</button>}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      ))}
+      {vue === 'formateurs' && (!formateurs.length ? <Vide titre="Aucun formateur inscrit" /> : (
+        <ul className="space-y-2">
+          {formateurs.map((u) => {
+            const leurs = (db.formations || []).filter((f) => f.formateurUserId === u.id)
+            return (
+              <li key={u.id} className={`card p-4 ${u.banni ? 'opacity-70' : ''}`}>
+                <p className="font-bold">{u.formateur?.organisme} {u.banni && <span className="chip bg-rouge text-white">Suspendu</span>}</p>
+                <p className="text-sm text-slate-600">Responsable : {u.nom} · {(u.formateur?.domaines || []).join(', ') || 'domaines ?'}</p>
+                <Contact u={u} />
+                <p className="mt-1 text-xs font-semibold text-slate-700">{leurs.filter((f) => f.statut === 'publiee').length} formation(s) en ligne · {leurs.length} au total</p>
+                <div className="mt-3 flex flex-wrap gap-2"><BoutonSuspendre u={u} /><BoutonSupprimer userId={u.id} nom={u.formateur?.organisme} /></div>
+              </li>
+            )
+          })}
+        </ul>
+      ))}
+      {vue === 'inscrits' && (!inscriptions.length ? <Vide titre="Aucune inscription" texte="Les inscriptions des apprenants apparaîtront ici." /> : (
+        <ul className="card divide-y divide-slate-100">
+          {inscriptions.map((i) => (
+            <li key={i.id} className="flex flex-wrap items-center gap-2 p-3">
+              <div className="min-w-0 flex-1"><p className="truncate font-semibold">{i.nom} → {i.organisme}</p><p className="text-xs text-slate-600">{i.titre} · {afficherTel(i.telephone)} · {dateHeure(i.at)} · {i.numero}</p></div>
+              <Badge s={i.statut} map={STATUTS_INSCRIPTION} />
+              <button onClick={async () => { await adminSupprimerInscription(i.id); toast('Inscription supprimée') }} className="grid h-9 w-9 place-items-center rounded-lg text-rouge hover:bg-rouge-50" aria-label="Supprimer l'inscription"><Trash2 className="h-4 w-4" /></button>
+            </li>
+          ))}
+        </ul>
+      ))}
+    </div>
   )
 }

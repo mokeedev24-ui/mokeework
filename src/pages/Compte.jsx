@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { ClipboardList, Heart, Briefcase, Wallet, Users, Star, Crown, BadgeCheck, LogOut, Trash2, Loader2, Plus, Check, X, BellRing, Eye, ShieldAlert, Camera, Phone, ScanSearch, PartyPopper, FileText } from 'lucide-react'
 import { Contrat } from './Candidature'
+import { BordFormateur, BordApprenant, InfosFormateur } from './EspaceFormation'
 import { Agenda, Devis, StatsArtisan, OutilsArtisan } from './EspaceArtisan'
 import { TableauEntreprise, SuiviCandidats, OutilsOffre, Talents, OutilsEntreprise } from './EspaceEntreprise'
 import { useOnglet, ProgressionProfil, CarteCoordonnees, ProfilPublicArtisan, OngletRealisations, ParcoursCandidat, InfosEntreprise } from './CompteExtras'
@@ -21,7 +22,7 @@ import { QUARTIERS, METIERS } from '../data/referentiels'
 export default function Compte() {
   const moi = useMoi()
   if (moi?.role === 'admin') return <Navigate to="/admin" replace />
-  const titres = { client: 'Espace « Trouver un artisan »', candidat: 'Espace « Trouver un emploi »', artisan: 'Espace artisan', entreprise: 'Espace entreprise' }
+  const titres = { client: 'Espace « Trouver un artisan »', candidat: 'Espace « Trouver un emploi »', artisan: 'Espace artisan', entreprise: 'Espace entreprise', apprenant: 'Espace « Me former »', formateur: 'Espace formateur' }
   return (
     <section className="min-h-[70vh] bg-slate-50 pb-16">
       <div className="bg-night pb-16 pt-8 text-white">
@@ -29,13 +30,13 @@ export default function Compte() {
           <Avatar user={moi} className="h-16 w-16 text-xl ring-4 ring-white/10" />
           <div className="min-w-0">
             <p className="text-sm text-slate-400">{titres[moi.role]}</p>
-            <h1 className="truncate text-2xl font-extrabold sm:text-3xl">{moi.entreprise || moi.nom}</h1>
+            <h1 className="truncate text-2xl font-extrabold sm:text-3xl">{moi.entreprise || (moi.role === 'formateur' && moi.formateur?.organisme) || moi.nom}</h1>
             <p className="text-sm text-slate-300">{afficherTel(moi.telephone)} · {moi.quartier}</p>
           </div>
         </div>
       </div>
       <div className="container-x -mt-10">
-        {moi.role === 'artisan' ? <BordArtisan /> : moi.role === 'entreprise' ? <BordEntreprise /> : moi.role === 'candidat' ? <BordCandidat /> : <BordClient />}
+        {moi.role === 'artisan' ? <BordArtisan /> : moi.role === 'entreprise' ? <BordEntreprise /> : moi.role === 'candidat' ? <BordCandidat /> : moi.role === 'formateur' ? <BordFormation type="formateur" /> : moi.role === 'apprenant' ? <BordFormation type="apprenant" /> : <BordClient />}
       </div>
     </section>
   )
@@ -159,6 +160,20 @@ function BordClient() {
       {onglet === 'candidatures' && <MesCandidatures />}
       {onglet === 'alertes' && <MesAlertes />}
       {onglet === 'profil' && <><EditionProfil /><CarteCoordonnees /></>}
+      <ProgressionProfil moi={moi} ouvrir={setOnglet} />
+      <LiensRapides />
+    </div>
+  )
+}
+
+// ================= FORMATION (formateur / apprenant) =================
+function BordFormation({ type }) {
+  const moi = useMoi()
+  const [onglet, setOnglet] = useOnglet(type === 'formateur' ? 'formations' : 'mesformations', type === 'formateur' ? ['formations', 'inscrits', 'profil'] : ['mesformations', 'pourmoi', 'interets', 'profil'])
+  const Profil = type === 'formateur' ? <><EditionProfil /><InfosFormateur /><CarteCoordonnees /></> : <><EditionProfil /><CarteCoordonnees /></>
+  return (
+    <div className="space-y-5">
+      {type === 'formateur' ? <BordFormateur onglet={onglet} setOnglet={setOnglet} Profil={Profil} /> : <BordApprenant onglet={onglet} setOnglet={setOnglet} Profil={Profil} />}
       <ProgressionProfil moi={moi} ouvrir={setOnglet} />
       <LiensRapides />
     </div>

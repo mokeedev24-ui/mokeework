@@ -6,7 +6,7 @@
 //  Toutes les fonctions sont async pour que ce changement soit transparent.
 // ============================================================
 import { modifier, getDB, uid, JOUR } from './db'
-import { trouverArtisan, trouverEmploi, tousLesEmplois } from './selectors'
+import { trouverArtisan, trouverEmploi, tousLesEmplois, trouverFormation, etatFormation } from './selectors'
 import { TARIFS, DEMO_MODE, DUREE_PREMIUM_JOURS, DUREE_OFFRE_JOURS, ADMINS } from '../config'
 import { norm } from '../lib/utils'
 import { taux, formatMontant } from '../lib/monnaie'
@@ -161,6 +161,8 @@ export const ESPACES = {
   client: 'Trouver un artisan',
   artisan: 'Espace artisan',
   entreprise: 'Espace entreprise',
+  apprenant: 'Me former',
+  formateur: 'Espace formateur',
 }
 
 // L'utilisateur a-t-il déjà rempli ce qu'il faut pour cet espace ?
@@ -170,6 +172,8 @@ export function espaceComplet(u, espace) {
   if (espace === 'client') return Boolean(u.adresse?.avenue)
   if (espace === 'artisan') return Boolean(u.artisanId)
   if (espace === 'entreprise') return Boolean(u.entreprise)
+  if (espace === 'apprenant') return Boolean(u.apprenant)
+  if (espace === 'formateur') return Boolean(u.formateur?.organisme)
   return false
 }
 
@@ -221,6 +225,8 @@ export async function rejoindreEspace(espace, infos = {}) {
       const pb = problemeRealisations(infos.realisations || [])
       if (pb) erreur(pb)
     }
+    if (espace === 'formateur' && !(infos.organisme || u?.formateur?.organisme)) erreur('Écris le nom de ton centre de formation (ou ton nom si tu formes seul).')
+    if (espace === 'formateur' && !u?.formateur && (!infos.description || infos.description.trim().length < 20)) erreur('Présente ton centre en quelques phrases (20 caractères minimum).')
     if (espace === 'entreprise' && !u?.entreprise) {
       if (!infos.photo) erreur('Ajoute le logo de ton entreprise (obligatoire).')
       const pe = infos.photosEntreprise || {}
@@ -241,6 +247,8 @@ export async function rejoindreEspace(espace, infos = {}) {
     if (infos.identite) u.identite = infos.identite
     if (espace === 'entreprise' && infos.entreprise) u.entreprise = infos.entreprise.trim()
     if (espace === 'entreprise' && infos.photosEntreprise) u.photosEntreprise = infos.photosEntreprise
+    if (espace === 'apprenant') u.apprenant = { niveau: infos.niveauEtudes || u.apprenant?.niveau || '', interets: infos.interets || u.apprenant?.interets || [] }
+    if (espace === 'formateur') u.formateur = { ...(u.formateur || {}), organisme: (infos.organisme || u.formateur?.organisme || '').trim(), domaines: infos.domainesFormation || u.formateur?.domaines || [], ville: infos.ville || u.formateur?.ville || 'Kinshasa', annees: Number(infos.annees) || u.formateur?.annees || 0, site: infos.site || u.formateur?.site || '' }
     if (espace === 'artisan' && !u.artisanId) {
       const artisanId = uid('a')
       d.artisansCustom.push(nouvelArtisan(artisanId, u, infos))
@@ -252,7 +260,9 @@ export async function rejoindreEspace(espace, infos = {}) {
     if (nouveau) {
       notifier(d, u.id, 'bienvenue', 'Bienvenue sur MokeeWork !', espace === 'artisan'
         ? 'Ton profil est en ligne en version Gratuite. Passe Premium pour apparaître en haut.'
-        : espace === 'candidat' ? 'Ton profil est prêt. Postule aux offres en 1 clic.' : 'Ton compte est prêt.', espace === 'artisan' ? '/compte' : '/')
+        : espace === 'candidat' ? 'Ton profil est prêt. Postule aux offres en 1 clic.'
+        : espace === 'apprenant' ? 'Découvre les formations près de chez toi. L’inscription est gratuite.'
+        : espace === 'formateur' ? 'Publie ta première formation : les apprenants s’inscrivent gratuitement.' : 'Ton compte est prêt.', espace === 'artisan' ? '/compte' : espace === 'apprenant' ? '/formations' : '/')
     }
     return u
   })
@@ -517,7 +527,7 @@ export async function marquerVu(convId) {
 
 // Montant à payer dans la devise choisie (tarifs en USD, équivalent CDF au taux du jour)
 export function montantPour(objet, devise = 'USD') {
-  const usd = objet === 'abonnement' ? TARIFS.artisanMensuel : TARIFS.offreEmploi
+  const usd = objet === 'abonnement' ? TARIFS.artisanMensuel : objet === 'formation' ? TARIFS.formation : TARIFS.offreEmploi
   if (devise === 'USD') return usd
   return Math.round((usd * taux(getDB())) / 50) * 50
 }
@@ -532,6 +542,10 @@ export async function creerPaiement({ objet, refId, methode, numero, devise = 'U
     if (objet === 'offre') {
       const e = d.emploisCustom.find((x) => meme(x.id, refId))
       if (!e || e.entrepriseUserId !== moi.id) erreur('Offre introuvable.')
+    }
+    if (objet === 'formation') {
+      const f = d.formations.find((x) => meme(x.id, refId))
+      if (!f || f.formateurUserId !== moi.id) erreur('Formation introuvable.')
     }
     const p = {
       id: uid('p'), reference: `PAY-${Date.now().toString(36).toUpperCase().slice(-6)}`, userId: moi.id, userNom: moi.nom,
@@ -557,6 +571,15 @@ export async function confirmerPaiement(paiementId) {
       const depart = Math.max(Date.now(), patch.premiumJusquau || 0)
       d.artisanPatch[p.refId] = { ...patch, premiumJusquau: depart + DUREE_PREMIUM_JOURS * JOUR }
       notifier(d, p.userId, 'paiement', 'Paiement confirmé ✔', `Ton profil est Premium jusqu’au ${new Date(depart + DUREE_PREMIUM_JOURS * JOUR).toLocaleDateString('fr-FR')}.`, '/paiements')
+    } else if (p.objet === 'formation') {
+      const f = d.formations.find((x) => meme(x.id, p.refId))
+      if (f) {
+        f.statut = 'publiee'; f.publieLe = Date.now(); f.expireLe = new Date((f.dateFin || f.dateDebut) + 'T23:59:00').getTime()
+        notifier(d, p.userId, 'paiement', 'Paiement confirmé ✔', `Ta formation « ${f.titre} » est en ligne. Les apprenants peuvent s’inscrire.`, '/compte?onglet=formations')
+        // Prévenir les apprenants intéressés par ce domaine
+        d.users.filter((u) => u.role === 'apprenant' && !u.banni && u.apprenant?.interets?.includes(f.domaine)).forEach((u) =>
+          notifier(d, u.id, 'formation', 'Nouvelle formation pour toi', `${f.titre} – ${f.organisme}, ${f.commune}. Inscription gratuite.`, `/formation/${f.id}`))
+      }
     } else {
       const e = d.emploisCustom.find((x) => meme(x.id, p.refId))
       if (e) {
@@ -777,7 +800,7 @@ export async function changerMotDePasse({ ancien, nouveau, confirmation }) {
 
 export const TYPES_NOTIFS = {
   demande: 'Demandes et commandes', message: 'Nouveaux messages', candidature: 'Candidatures',
-  paiement: 'Paiements et reçus', alerte: 'Alertes emploi', avis: 'Avis reçus',
+  paiement: 'Paiements et reçus', alerte: 'Alertes emploi', avis: 'Avis reçus', formation: 'Formations',
 }
 export async function majPreferences(prefs) {
   modifier((d) => { const u = moiOuErreur(d); u.preferences = { ...(u.preferences || {}), ...prefs } })
@@ -925,6 +948,8 @@ export async function adminSupprimerUtilisateur(userId) {
     // offres d'exemple de cette entreprise : retirées
     tousLesEmplois(d).filter((e) => e.entrepriseUserId === userId).forEach((e) => { d.emploiPatch[e.id] = { ...(d.emploiPatch[e.id] || {}), statut: 'retiree' } })
     d.candidatures = d.candidatures.filter((c) => c.userId !== userId && !offres.includes(String(c.emploiId)))
+    d.formations = (d.formations || []).filter((f) => f.formateurUserId !== userId)
+    d.inscriptionsFormation = (d.inscriptionsFormation || []).filter((i) => i.userId !== userId && i.formateurUserId !== userId)
     d.notifications = d.notifications.filter((n) => n.userId !== userId)
     d.conversations = d.conversations.filter((c) => c.clientId !== userId && c.artisanUserId !== userId)
     delete d.favoris[userId]; delete d.favorisEmplois[userId]; delete d.blocages[userId]
@@ -943,4 +968,143 @@ export async function adminRetirerOffre(emploiId, retirer = true) {
 }
 export async function adminSupprimerCandidature(id) {
   modifier((d) => { adminOuErreur(d); d.candidatures = d.candidatures.filter((c) => c.id !== id) })
+}
+
+// ======================= FORMATIONS =======================
+function verifierFormation(f) {
+  if (!f.titre?.trim() || f.titre.trim().length < 6) erreur('Écris le titre de la formation.')
+  if (!f.domaine) erreur('Choisis le domaine.')
+  if (!f.resume?.trim() || f.resume.trim().length < 15) erreur('Écris un résumé de la formation (une phrase).')
+  if (!f.description?.trim() || f.description.trim().length < 40) erreur('Décris la formation en quelques phrases (40 caractères minimum).')
+  if (!f.programme?.some((m) => m.titre?.trim())) erreur('Ajoute au moins une étape au programme.')
+  if (!f.dateDebut) erreur('Indique la date de début.')
+  if (f.dateFin && f.dateFin < f.dateDebut) erreur('La date de fin doit être après la date de début.')
+  if (!f.horaires?.trim()) erreur('Indique les jours et les heures.')
+  if (!(Number(f.places) > 0)) erreur('Indique le nombre de places.')
+  if (f.mode !== 'en_ligne' && (!f.commune?.trim() || !f.adresse?.trim())) erreur('Indique la commune et l’adresse complète du lieu de formation.')
+  if (!telValide(normaliserTel(f.telephone))) erreur('Numéro WhatsApp de contact invalide. Exemple : 081 234 5678')
+}
+const nettoyerFormation = (f) => ({
+  titre: f.titre.trim(), domaine: f.domaine, niveau: f.niveau || 'Tous niveaux', resume: f.resume.trim(), description: f.description.trim(),
+  programme: (f.programme || []).filter((m) => m.titre?.trim()).map((m) => ({ titre: m.titre.trim(), detail: (m.detail || '').trim() })),
+  prerequis: (f.prerequis || '').trim() || 'Aucun.', aApporter: (f.aApporter || '').trim(), publicCible: (f.publicCible || '').trim(),
+  dateDebut: f.dateDebut, dateFin: f.dateFin || f.dateDebut, horaires: f.horaires.trim(), dureeTexte: (f.dureeTexte || '').trim(),
+  mode: f.mode || 'presentiel', ville: f.ville || 'Kinshasa', commune: (f.commune || '').trim(), adresse: (f.adresse || '').trim(), repere: (f.repere || '').trim(), lienEnLigne: (f.lienEnLigne || '').trim(),
+  places: Math.max(1, Math.round(Number(f.places))), certificat: Boolean(f.certificat), certificatTexte: (f.certificatTexte || '').trim(), langue: (f.langue || 'Français').trim(),
+  telephone: normaliserTel(f.telephone), email: (f.email || '').trim(), photo: f.photo || null, photoCle: f.photoCle || null, photos: f.photos || {},
+})
+
+export async function publierFormation(f) {
+  await pause()
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    if (moi.role !== 'formateur') erreur('Passe dans l’espace formateur pour publier une formation.')
+    verifierFormation(f)
+    if (f.dateDebut < new Date().toISOString().slice(0, 10)) erreur('La date de début est déjà passée.')
+    const x = { id: uid('f'), formateurUserId: moi.id, organisme: moi.formateur.organisme, ...nettoyerFormation(f), statut: 'attente_paiement', createdAt: Date.now(), publieLe: null, expireLe: null, vues: 0 }
+    d.formations.unshift(x)
+    return x
+  })
+}
+export async function modifierFormation(id, f) {
+  await pause()
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const x = d.formations.find((y) => meme(y.id, id))
+    if (!x || x.formateurUserId !== moi.id) erreur('Formation introuvable.')
+    verifierFormation(f)
+    const ancienne = `${x.dateDebut} ${x.horaires} ${x.adresse}`
+    Object.assign(x, nettoyerFormation({ ...x, ...f }))
+    // Prévenir les inscrits si la date, l'heure ou le lieu changent
+    if (ancienne !== `${x.dateDebut} ${x.horaires} ${x.adresse}`) {
+      d.inscriptionsFormation.filter((i) => i.formationId === x.id && ['inscrit', 'confirme'].includes(i.statut)).forEach((i) =>
+        notifier(d, i.userId, 'formation', 'Changement dans ta formation', `« ${x.titre} » : début le ${new Date(x.dateDebut).toLocaleDateString('fr-FR')}, ${x.horaires}, ${x.adresse || 'en ligne'}.`, `/formation/${x.id}`))
+    }
+    return x
+  })
+}
+export async function changerStatutFormation(id, statut) {
+  modifier((d) => {
+    const moi = moiOuErreur(d)
+    const x = d.formations.find((y) => meme(y.id, id))
+    if (!x || x.formateurUserId !== moi.id) erreur('Formation introuvable.')
+    if (!['publiee', 'pause', 'cloturee'].includes(statut)) erreur('Action impossible.')
+    if (x.statut === 'retiree' || x.statut === 'attente_paiement') erreur('Cette formation ne peut pas être modifiée.')
+    x.statut = statut
+  })
+}
+export async function dupliquerFormation(id) {
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const x = d.formations.find((y) => meme(y.id, id))
+    if (!x || x.formateurUserId !== moi.id) erreur('Formation introuvable.')
+    const c = { ...structuredClone(x), id: uid('f'), titre: `${x.titre} (nouvelle session)`, statut: 'attente_paiement', createdAt: Date.now(), publieLe: null, expireLe: null, vues: 0, inscritsDemo: 0, demo: false }
+    d.formations.unshift(c)
+    return c
+  })
+}
+
+// Inscription d'un apprenant : GRATUITE
+export async function inscrireFormation(id, f) {
+  await pause()
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const x = trouverFormation(d, id) || erreur('Formation introuvable.')
+    if (x.formateurUserId === moi.id) erreur('Tu ne peux pas t’inscrire à ta propre formation.')
+    const et = etatFormation(d, x)
+    if (et.cle === 'complet') erreur('Désolé, il n’y a plus de place dans cette formation.')
+    if (!et.ouverte) erreur('Les inscriptions à cette formation sont fermées.')
+    if (d.inscriptionsFormation.some((i) => i.formationId === x.id && i.userId === moi.id && i.statut !== 'annule')) erreur('Tu es déjà inscrit(e) à cette formation.')
+    const telephone = normaliserTel(f.telephone || moi.telephone)
+    if (!telValide(telephone)) erreur('Numéro WhatsApp invalide. Exemple : 081 234 5678')
+    if (!f.nom?.trim() || f.nom.trim().length < 3) erreur('Écris ton nom complet.')
+    const n = d.inscriptionsFormation.length + 1
+    const i = {
+      id: uid('if'), numero: `FOR-${new Date().getFullYear()}-${String(n).padStart(5, '0')}`, formationId: x.id, titre: x.titre, organisme: x.organisme, formateurUserId: x.formateurUserId,
+      userId: moi.id, nom: f.nom.trim(), telephone, email: (f.email || moi.email || '').trim(), commune: f.commune || moi.quartier || '', niveau: f.niveau || moi.apprenant?.niveau || '',
+      motivation: (f.motivation || '').trim(), statut: 'inscrit', at: Date.now(), historique: [{ statut: 'inscrit', at: Date.now() }],
+    }
+    d.inscriptionsFormation.unshift(i)
+    notifier(d, x.formateurUserId, 'formation', 'Nouvelle inscription', `${i.nom} s’est inscrit(e) à « ${x.titre} ».`, '/compte?onglet=inscrits')
+    notifier(d, moi.id, 'formation', 'Inscription enregistrée ✔', `Tu es inscrit(e) à « ${x.titre} ». ${x.organisme} va confirmer ta place.`, `/formation/${x.id}`)
+    return i
+  })
+}
+export async function annulerInscriptionFormation(id) {
+  modifier((d) => {
+    const moi = moiOuErreur(d)
+    const i = d.inscriptionsFormation.find((y) => y.id === id && y.userId === moi.id) || erreur('Inscription introuvable.')
+    i.statut = 'annule'; i.historique.push({ statut: 'annule', at: Date.now() })
+    notifier(d, i.formateurUserId, 'formation', 'Inscription annulée', `${i.nom} a annulé son inscription à « ${i.titre} ». Une place est libérée.`, '/compte?onglet=inscrits')
+  })
+}
+// Le formateur confirme ou refuse une place
+export async function repondreInscription(id, statut, message = '') {
+  modifier((d) => {
+    const moi = moiOuErreur(d)
+    const i = d.inscriptionsFormation.find((y) => y.id === id && y.formateurUserId === moi.id) || erreur('Inscription introuvable.')
+    if (!['confirme', 'refuse', 'inscrit'].includes(statut)) erreur('Action impossible.')
+    i.statut = statut; i.reponse = message.trim(); i.historique.push({ statut, at: Date.now() })
+    if (statut === 'confirme') notifier(d, i.userId, 'formation', 'Ta place est confirmée 🎓', `${i.organisme} confirme ta place pour « ${i.titre} ».${i.reponse ? ` Message : ${i.reponse}` : ''}`, `/formation/${i.formationId}`)
+    if (statut === 'refuse') notifier(d, i.userId, 'formation', 'Inscription non retenue', `${i.organisme} n’a pas pu retenir ton inscription à « ${i.titre} ».${i.reponse ? ` Message : ${i.reponse}` : ''}`, '/formations')
+  })
+}
+export async function marquerPresence(id, present) {
+  modifier((d) => {
+    const moi = moiOuErreur(d)
+    const i = d.inscriptionsFormation.find((y) => y.id === id && y.formateurUserId === moi.id) || erreur('Inscription introuvable.')
+    i.present = present
+  })
+}
+export async function adminRetirerFormation(id, retirer = true) {
+  modifier((d) => {
+    adminOuErreur(d)
+    const x = d.formations.find((y) => meme(y.id, id))
+    if (!x) return
+    x.statut = retirer ? 'retiree' : 'publiee'
+    if (retirer) notifier(d, x.formateurUserId, 'verification', 'Formation retirée', `Ta formation « ${x.titre} » a été retirée par MokeeWork car elle ne respecte pas la politique d’utilisation.`, '/compte?onglet=formations')
+  })
+}
+export async function adminSupprimerInscription(id) {
+  modifier((d) => { adminOuErreur(d); d.inscriptionsFormation = d.inscriptionsFormation.filter((i) => i.id !== id) })
 }

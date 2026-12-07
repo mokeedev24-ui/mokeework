@@ -19,6 +19,7 @@ export default function Footer() {
             <li><Link className="hover:text-white" to="/a-propos">À propos</Link></li>
             <li><Link className="hover:text-white" to="/artisans">Trouver un artisan</Link></li>
             <li><Link className="hover:text-white" to="/emplois">Trouver un emploi</Link></li>
+            <li><Link className="hover:text-white" to="/formations">Formations gratuites</Link></li>
             <li><Link className="hover:text-white" to="/publier">Publier une annonce</Link></li>
           </ul>
         </div>

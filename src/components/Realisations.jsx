@@ -124,7 +124,7 @@ export function EditeurRealisations({ valeur, onChange, metier }) {
 }
 
 // ---------- Photos obligatoires d'une entreprise (façade, avenue, intérieur, équipe) ----------
-export function EditeurPhotosEntreprise({ valeur, onChange, types }) {
+export function EditeurPhotosEntreprise({ valeur, onChange, types, intro }) {
   const [enCours, setEnCours] = useState(null)
   const [message, setMessage] = useState(null)
   const photos = valeur || {}
@@ -144,7 +144,7 @@ export function EditeurPhotosEntreprise({ valeur, onChange, types }) {
   }
   return (
     <div className="space-y-3">
-      <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-900">Ces 4 photos sont <b>obligatoires</b> : elles prouvent aux candidats que ton entreprise existe vraiment.</p>
+      <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-900">{intro || <>Ces 4 photos sont <b>obligatoires</b> : elles prouvent aux candidats que ton entreprise existe vraiment.</>}</p>
       <ul className="grid grid-cols-2 gap-3">
         {types.map((t) => (
           <li key={t.cle}>

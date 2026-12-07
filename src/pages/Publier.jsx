@@ -4,7 +4,7 @@ import { useMoi } from '../services/db'
 import { creerOffre, majProfil } from '../services/api'
 import { compresserImage } from '../lib/image'
 import { useMonnaie, formatMontant } from '../lib/monnaie'
-import { Hammer, Building2, Loader2, TrendingUp, Users, Check, Smartphone } from 'lucide-react'
+import { Hammer, Building2, Loader2, TrendingUp, Users, Check, Smartphone, GraduationCap, ChevronRight } from 'lucide-react'
 import { Field, FileField, SuccessBox, ErrorBox } from '../components/FormBits'
 import { METIERS, QUARTIERS, DOMAINES, TYPES_CONTRAT } from '../data/referentiels'
 import { envoyerFormulaire } from '../lib/submit'
@@ -33,6 +33,9 @@ export default function Publier() {
             <Onglet actif={onglet === 'entreprise'} onClick={() => choisir('entreprise')} icon={Building2}>Je suis entreprise, je recrute</Onglet>
           </div>
 
+          <Link to="/espace/formation" className="mt-3 flex items-center gap-3 rounded-2xl bg-violet-50 p-3 text-sm text-violet-900 ring-1 ring-violet-200">
+            <GraduationCap className="h-6 w-6 shrink-0" /><span className="flex-1"><b className="block">Tu es formateur ou centre de formation ?</b>Publie ta formation : les apprenants s'inscrivent gratuitement.</span><ChevronRight className="h-5 w-5 shrink-0" />
+          </Link>
           <BandeauCompte onglet={onglet} />
 
           <div className="card mt-5 p-5 sm:p-8">

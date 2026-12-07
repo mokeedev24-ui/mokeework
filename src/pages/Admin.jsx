@@ -12,7 +12,7 @@ import { adminDefinirTaux, adminRetirerRealisation, adminVerifierEntreprise } fr
 import { ImageStockee } from '../components/Realisations'
 import { DEMO_MODE } from '../config'
 import { estAdmin, deconnexion } from '../services/api'
-import { BoutonSupprimer, BlocEntreprises, BlocCandidats, BlocCandidatures, BlocUtilisateurs, ActivationAdmin, Inscriptions } from './AdminBlocs'
+import { BoutonSupprimer, BlocFormations, BlocEntreprises, BlocCandidats, BlocCandidatures, BlocUtilisateurs, ActivationAdmin, Inscriptions } from './AdminBlocs'
 
 // Espace administrateur : réservé aux comptes administrateurs (connexion Google ou e-mail + mot de passe)
 export default function Admin() {
@@ -75,6 +75,7 @@ function Tableau() {
           { id: 'artisans', label: 'Suivre les artisans', n: enAttenteVerif.length },
           { id: 'candidats', label: 'Suivre les candidats' },
           { id: 'candidatures', label: 'Voir les candidatures' },
+          { id: 'formations', label: 'Suivre les formations' },
           { id: 'users', label: 'Gérer les utilisateurs' },
           { id: 'paiements', label: 'Paiements', n: paiementsAttente.length },
           { id: 'signalements', label: 'Signalements', n: signalNouveaux.length },
@@ -89,6 +90,7 @@ function Tableau() {
         {onglet === 'entreprises' && <BlocEntreprises />}
         {onglet === 'candidats' && <BlocCandidats />}
         {onglet === 'candidatures' && <BlocCandidatures />}
+        {onglet === 'formations' && <BlocFormations />}
         {onglet === 'users' && <BlocUtilisateurs />}
         {onglet === 'artisans' && (
           <ul className="space-y-2">
@@ -122,7 +124,7 @@ function Tableau() {
             {db.paiements.map((p) => (
               <li key={p.id} className="card flex flex-wrap items-center gap-3 p-4">
                 <div className="min-w-0 flex-1">
-                  <p className="font-bold">{formatMontant(p.montant, p.devise || 'CDF')} · {p.objet === 'abonnement' ? 'Premium artisan' : 'Offre d’emploi'}</p>
+                  <p className="font-bold">{formatMontant(p.montant, p.devise || 'CDF')} · {p.objet === 'abonnement' ? 'Premium artisan' : p.objet === 'formation' ? 'Formation' : 'Offre d’emploi'}</p>
                   <p className="text-xs text-slate-600">{p.userNom} · {METHODES[p.methode]}{p.numero && ` (${afficherTel(p.numero)})`} · {p.reference} · {dateHeure(p.at)}</p>
                   <div className="mt-1"><Badge s={p.statut} map={STATUTS_PAIEMENT} /></div>
                 </div>

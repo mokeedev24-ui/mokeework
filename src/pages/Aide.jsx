@@ -1,7 +1,7 @@
 // Aide et questions fréquentes + comment ça marche + support
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, Hammer, Briefcase, Building2, ChevronDown, LifeBuoy, Mail } from 'lucide-react'
+import { Search, Hammer, Briefcase, Building2, ChevronDown, LifeBuoy, Mail, GraduationCap } from 'lucide-react'
 import { WhatsAppIcon } from '../components/Icons'
 import { SITE, TARIFS } from '../config'
 import { waLink, norm } from '../lib/utils'
@@ -10,6 +10,7 @@ import { formatMontant } from '../lib/monnaie'
 const PARCOURS = [
   { icon: Hammer, titre: 'Vous cherchez un artisan', etapes: ['Choisissez l’espace « Trouver un artisan »', 'Cherchez par métier, nom ou commune et comparez les profils, réalisations et avis', 'Envoyez une demande ou écrivez sur WhatsApp, puis notez l’artisan après le travail'] },
   { icon: Briefcase, titre: 'Vous cherchez un emploi', etapes: ['Choisissez « Trouver un emploi » et complétez votre profil', 'Postulez en 1 clic avec votre CV', 'Suivez la réponse : retenu(e), puis engagé(e) avec votre contrat'] },
+  { icon: GraduationCap, titre: 'Vous voulez vous former ou former', etapes: ['Choisissez le bloc « Formation » : « Je veux me former » (gratuit) ou « Je propose une formation »', 'Apprenants : choisissez une formation, regardez le programme, la date et l’adresse, puis inscrivez-vous gratuitement', 'Formateurs : publiez votre formation (location de l’espace), puis confirmez les places des inscrits'] },
   { icon: Building2, titre: 'Vous êtes artisan ou entreprise', etapes: ['Choisissez « Proposer mes services / Recruter »', 'Publiez votre profil avec vos réalisations, ou votre offre d’emploi', 'Recevez des clients ou des candidats et gérez tout depuis votre profil'] },
 ]
 
@@ -23,6 +24,11 @@ const FAQ = [
     ['Comment choisir un bon artisan ?', 'Regardez le badge vert « Vérifié », ses réalisations en photo, sa note et les avis. Les avis viennent uniquement de clients qui ont terminé une commande.'],
     ['Comment se passe le paiement de l’artisan ?', 'Vous payez l’artisan directement, au prix convenu dans la demande. MokeeWork ne prend aucune commission. Ne payez jamais tout d’avance.'],
     ['Que faire en cas de problème ?', 'Signalez le profil depuis sa page, puis contactez notre support. Notre équipe étudie chaque signalement.'],
+  ]],
+  ['Formations', [
+    ['L’inscription à une formation est-elle payante ?', 'Non. Sur MokeeWork, l’inscription est gratuite pour les apprenants. Si quelqu’un vous demande de l’argent pour vous inscrire, signalez-le à contact@mokeework.com.'],
+    ['Comment savoir si ma place est confirmée ?', 'Après votre inscription, le centre confirme votre place. Vous recevez une notification et le statut « Place confirmée » apparaît dans Mon profil > Mes formations.'],
+    ['Je suis formateur : combien coûte la publication ?', `La location de l’espace coûte ${formatMontant(TARIFS.formation, 'USD')} par formation, payée par Mobile Money. Votre formation reste en ligne jusqu’à sa date de fin.`],
   ]],
   ['Chercheurs d’emploi', [
     ['Dois-je payer pour postuler ?', 'Jamais. Si quelqu’un vous demande de l’argent pour un emploi, c’est une arnaque : signalez-la.'],

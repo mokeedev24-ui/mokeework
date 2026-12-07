@@ -25,6 +25,8 @@ import Securite from './pages/Securite'
 import Admin from './pages/Admin'
 import Candidature from './pages/Candidature'
 import { Offre, PageEntreprise } from './pages/Offre'
+import { Formations, FormationDetail, PublierFormation } from './pages/Formations'
+import { ChoixFormation } from './pages/EspaceFormation'
 import { Protege, ToastHost } from './components/ui'
 
 const TITRES = {
@@ -86,6 +88,10 @@ export default function App() {
           <Route path="/bienvenue" element={<Bienvenue />} />
           <Route path="/espace" element={<ChoixEspace />} />
           <Route path="/espace/pro" element={<EspacePro />} />
+          <Route path="/espace/formation" element={<ChoixFormation />} />
+          <Route path="/formations" element={<Formations />} />
+          <Route path="/formations/publier" element={<PublierFormation />} />
+          <Route path="/formation/:id" element={<FormationDetail />} />
           <Route path="/espace/:type" element={<FormulaireEspace />} />
           <Route path="/artisans" element={<PourEspace interdit="candidat"><Artisans /></PourEspace>} />
           <Route path="/artisan/:id" element={<PourEspace interdit="candidat"><ArtisanProfile /></PourEspace>} />
@@ -108,7 +114,7 @@ export default function App() {
           <Route path="/demandes/:id" element={<Protege><DemandeDetail /></Protege>} />
           <Route path="/messages" element={<Protege><MessagesListe /></Protege>} />
           <Route path="/messages/:id" element={<Protege><Conversation /></Protege>} />
-          <Route path="/paiement" element={<Protege roles={['artisan', 'entreprise']}><Paiement /></Protege>} />
+          <Route path="/paiement" element={<Protege roles={['artisan', 'entreprise', 'formateur']}><Paiement /></Protege>} />
           <Route path="/paiements" element={<Protege><MesPaiements /></Protege>} />
           <Route path="/favoris" element={<Favoris />} />
           <Route path="/notifications" element={<Protege><Notifications /></Protege>} />

@@ -28,6 +28,7 @@ export const PAIEMENT = {
 export const TARIFS = {
   artisanMensuel: 5, // USD / mois
   offreEmploi: 10, // USD / offre
+  formation: 10, // USD / formation publiée (location de l'espace formation). Gratuit pour les apprenants.
   devise: 'USD',
 }
 

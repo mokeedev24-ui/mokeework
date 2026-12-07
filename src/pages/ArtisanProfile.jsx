@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, BadgeCheck, MapPin, Briefcase, Phone, Languages, X, ChevronLeft, ChevronRight, Share2, ClipboardList, MessageCircle, Star, ShieldAlert, HardHat, Clock, Navigation } from 'lucide-react'
 import { ImageStockee } from '../components/Realisations'
@@ -9,7 +9,7 @@ import { PremiumBadge, toast, dateCourte } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
 import { trouverArtisan, artisansVisibles, positionReference, distanceArtisan } from '../services/selectors'
 import { formatKm } from '../services/geo'
-import { ouvrirConversation } from '../services/api'
+import { ouvrirConversation, compter } from '../services/api'
 import Img from '../components/Img'
 import Stars from '../components/Stars'
 import ArtisanCard from '../components/ArtisanCard'
@@ -27,6 +27,8 @@ export default function ArtisanProfile() {
   const a = trouverArtisan(db, id)
   const [zoom, setZoom] = useState(null)
   const { fmt } = useMonnaie()
+  const aId = a?.id
+  useEffect(() => { if (aId != null && String(moi?.artisanId) !== String(aId)) compter('vuesArtisan', aId) }, [aId]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!a || a.banni) return <NotFound />
   if (moi && (db.blocages[moi.id] || []).some((x) => String(x) === String(a.id))) {
     return (
@@ -53,7 +55,6 @@ export default function ArtisanProfile() {
   }
   const demander = () => nav(moi ? `/demande?artisan=${a.id}` : `/bienvenue?suite=${encodeURIComponent(`/demande?artisan=${a.id}`)}`)
 
-  const similaires = artisansVisibles(db, moi?.id).filter((x) => x.id !== a.id && (x.metier === a.metier || x.quartier === a.quartier)).slice(0, 3)
   const partage = waLink('', `Regarde ce ${a.metier.toLowerCase()} sur MokeeWork : ${a.nom} – https://${SITE.domaine}/artisan/${a.id}`)
 
   return (
@@ -80,12 +81,13 @@ export default function ArtisanProfile() {
                 {a.horaires && <li className="inline-flex items-center gap-1.5"><Clock className="h-4 w-4 text-brand" />{a.horaires}</li>}
                 {a.zones?.length > 0 && <li className="inline-flex items-center gap-1.5"><Navigation className="h-4 w-4 text-brand" />Se déplace à : {a.zones.join(', ')}</li>}
               </ul>
+              {a.promo?.texte && <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-rouge px-3 py-1.5 text-sm font-bold text-white">Promotion : {a.promo.texte}</p>}
               <p className={`mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold ${a.disponible ? 'bg-brand/15 text-brand' : 'bg-white/10 text-slate-300'}`}>
                 <span className={`h-2 w-2 rounded-full ${a.disponible ? 'bg-brand' : 'bg-slate-400'}`} />
                 {a.disponible ? "Disponible aujourd'hui" : 'Disponible sur rendez-vous'}
               </p>
               <div className="mt-6 hidden gap-3 md:flex">
-                <a href={waArtisan(a)} target="_blank" rel="noopener noreferrer" className="btn-cta !px-7 !py-4 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
+                <a href={waArtisan(a)} onClick={() => compter('clicsWa', a.id)} target="_blank" rel="noopener noreferrer" className="btn-cta !px-7 !py-4 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
                 <a href={telLink(a.telephone)} className="btn !bg-white/10 !py-4 text-white ring-1 ring-white/20 hover:!bg-white/15"><Phone className="h-5 w-5" /> Appeler</a>
               </div>
               {!monProfil && (
@@ -180,7 +182,7 @@ export default function ArtisanProfile() {
               <p className="text-sm text-slate-600">À partir de</p>
               <p className="text-3xl font-extrabold">{fmt(a.prix, a.devise)}</p>
               <p className="text-sm text-slate-600">par {a.unite}</p>
-              <a href={waArtisan(a)} target="_blank" rel="noopener noreferrer" className="btn-cta mt-4 w-full !py-4 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
+              <a href={waArtisan(a)} onClick={() => compter('clicsWa', a.id)} target="_blank" rel="noopener noreferrer" className="btn-cta mt-4 w-full !py-4 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
               <a href={telLink(a.telephone)} className="btn-ghost mt-2 w-full"><Phone className="h-5 w-5" /> Appeler</a>
               <a href={partage} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center justify-center gap-1.5 py-2 text-sm font-semibold text-slate-600 hover:text-night"><Share2 className="h-4 w-4" /> Partager ce profil</a>
               {!monProfil && (
@@ -202,14 +204,6 @@ export default function ArtisanProfile() {
           </aside>
         </div>
 
-        {similaires.length > 0 && (
-          <div className="container-x mt-12">
-            <h2 className="mb-5 text-2xl font-extrabold tracking-tight">Artisans similaires</h2>
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {similaires.map((x) => <ArtisanCard key={x.id} a={x} />)}
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Barre d'action fixe sur mobile */}
@@ -217,7 +211,7 @@ export default function ArtisanProfile() {
         <div className="grid grid-cols-[auto_auto_1fr] gap-2">
           <a href={telLink(a.telephone)} className="btn-ghost !px-4" aria-label="Appeler"><Phone className="h-5 w-5" /></a>
           {!monProfil && <button onClick={discuter} className="btn-ghost !px-4" aria-label="Discuter dans le chat"><MessageCircle className="h-5 w-5" /></button>}
-          <a href={waArtisan(a)} target="_blank" rel="noopener noreferrer" className="btn-cta !py-3.5 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
+          <a href={waArtisan(a)} onClick={() => compter('clicsWa', a.id)} target="_blank" rel="noopener noreferrer" className="btn-cta !py-3.5 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
         </div>
       </div>
 

@@ -51,8 +51,11 @@ export const DEMO_MODE = true
 // Code d'accès à la page cachée /admin.
 // ATTENTION : tant que les données sont locales, ce code ne protège que l'interface.
 // La vraie protection se fera côté serveur quand l'API sera branchée.
-export const ADMIN_PIN = '2026'
 
 // Durée d'un abonnement Premium artisan et d'une offre publiée (jours)
 export const DUREE_PREMIUM_JOURS = 30
 export const DUREE_OFFRE_JOURS = 30
+
+// Administrateurs du site (mêmes droits). Le 1er se connecte avec Google,
+// le 2e (boîte e-mail Hostinger) avec un mot de passe activé depuis /admin > Réglages.
+export const ADMINS = ['mokeedev24@gmail.com', 'contact@mokeework.com']

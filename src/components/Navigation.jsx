@@ -4,14 +4,14 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate, useNavigationType, matchPath } from 'react-router-dom'
-import { Menu, X, ArrowLeft, Plus, LayoutDashboard, Briefcase, Hammer, Bell, MessageCircle, Heart, Wallet, ShieldCheck, Repeat, LogOut, Home, LogIn, Coins, ClipboardList, FileText, BellRing, Images, Crown, Eye, Users, Settings, LifeBuoy, Info, Headset, Share2, ScrollText } from 'lucide-react'
+import { Menu, X, ArrowLeft, Plus, LayoutDashboard, Briefcase, Hammer, Bell, MessageCircle, Heart, Wallet, ShieldCheck, Repeat, LogOut, Home, LogIn, Coins, ClipboardList, FileText, BellRing, Images, Crown, Eye, Users, Settings, LifeBuoy, Info, Headset, Share2, ScrollText, Search, Wrench, CalendarDays, BarChart3 } from 'lucide-react'
 import { waLink } from '../lib/utils'
 import { SITE } from '../config'
 import Logo from './Logo'
 import { Avatar } from './ui'
 import { useDB, useMoi } from '../services/db'
 import { notifsNonLues, messagesNonLus } from '../services/selectors'
-import { deconnexion, definirDevise, ESPACES } from '../services/api'
+import { deconnexion, definirDevise, ESPACES, estAdmin } from '../services/api'
 import { toast } from './ui'
 
 // ---------------- Pile de navigation interne (pour un « Retour » qui ne tourne pas en rond) ----------------
@@ -41,6 +41,8 @@ function parent(pathname, search) {
   const q = new URLSearchParams(search)
   const regles = [
     ['/artisan/:id', '/artisans'],
+    ['/offre/:id', '/emplois'],
+    ['/entreprise/:id', '/emplois'],
     ['/demande', q.get('artisan') ? `/artisan/${q.get('artisan')}` : '/artisans'],
     ['/demandes/:id', '/compte'],
     ['/candidature/:id', '/compte?onglet=candidatures'],
@@ -83,6 +85,7 @@ const TITRES = [
   ['/securite', 'Éviter les arnaques'], ['/admin', 'Administration'], ['/candidature/:id', 'Vérifier le candidat'],
   ['/espace', 'Choisir mon espace'], ['/espace/:type', 'Mon profil'],
   ['/aide', 'Aide'], ['/parametres', 'Paramètres'], ['/politique-utilisation', "Politique d'utilisation"],
+  ['/offre/:id', "Offre d'emploi"], ['/entreprise/:id', 'Entreprise'],
 ]
 const titrePour = (p) => TITRES.find(([m]) => matchPath(m, p))?.[1] || 'MokeeWork'
 
@@ -111,7 +114,7 @@ export function EnteteAccueil() {
           <BoutonMenu onClick={() => setOuvert(true)} />
         </div>
       </div>
-      {ouvert && <MenuTiroir onClose={() => setOuvert(false)} />}
+      {ouvert && <MenuTiroir mode="general" onClose={() => setOuvert(false)} />}
     </header>
   )
 }
@@ -130,7 +133,7 @@ export function BarreRetour() {
         <p className="min-w-0 flex-1 truncate text-center text-base font-extrabold">{titrePour(loc.pathname)}</p>
         <BoutonMenu onClick={() => setOuvert(true)} />
       </div>
-      {ouvert && <MenuTiroir onClose={() => setOuvert(false)} />}
+      {ouvert && <MenuTiroir mode="perso" onClose={() => setOuvert(false)} />}
     </header>
   )
 }
@@ -141,7 +144,8 @@ function MenuTiroir(props) {
   return createPortal(<MenuContenu {...props} />, document.body)
 }
 
-function MenuContenu({ onClose }) {
+// mode « general » (accueil) : tout le site ; mode « perso » (dans les espaces) : seulement mes outils
+function MenuContenu({ onClose, mode = 'general' }) {
   const db = useDB()
   const moi = useMoi()
   const nav = useNavigate()
@@ -182,28 +186,41 @@ function MenuContenu({ onClose }) {
     artisan: [
       { to: '/compte?onglet=demandes', label: 'Demandes reçues', icon: ClipboardList, n: nDemandes },
       { to: '/compte?onglet=realisations', label: 'Mes réalisations', icon: Images },
+      { to: '/compte?onglet=agenda', label: 'Mon agenda', icon: CalendarDays },
+      { to: '/compte?onglet=devis', label: 'Devis et factures', icon: FileText },
+      { to: '/compte?onglet=stats', label: 'Mes statistiques', icon: BarChart3 },
+      { to: '/compte?onglet=outils', label: 'Mes outils', icon: Wrench },
       { to: '/paiement?objet=abonnement', label: 'Mon abonnement Premium', icon: Crown },
       { to: '/compte?onglet=gains', label: 'Mes gains', icon: Wallet },
       { to: moi?.artisanId ? `/artisan/${moi.artisanId}` : '/compte', label: 'Mon profil public', icon: Eye },
       { to: '/messages', label: 'Messages', icon: MessageCircle, n: nMsg },
       { to: '/emplois', label: "Offres d'emploi", icon: Briefcase },
     ],
+    admin: [
+      { to: '/admin', label: 'Espace administrateur', icon: ShieldCheck },
+    ],
     entreprise: [
+      { to: '/compte?onglet=tableau', label: 'Tableau de bord', icon: LayoutDashboard },
       { to: '/compte?onglet=offres', label: 'Mes offres', icon: Briefcase },
+      { to: '/compte?onglet=suivi', label: 'Suivi des candidats', icon: Users },
+      { to: '/compte?onglet=talents', label: 'Recherche de talents', icon: Search },
+      { to: '/compte?onglet=outils', label: 'Mes outils', icon: Wrench },
+      { to: moi ? `/entreprise/${moi.id}` : '/compte', label: 'Ma page entreprise', icon: Eye },
       { to: '/compte?onglet=candidatures', label: 'Candidatures reçues', icon: Users, n: nCand },
       { to: '/publier?onglet=entreprise', label: 'Publier une offre', icon: Plus },
       { to: '/paiements', label: 'Mes paiements et reçus', icon: Wallet },
       { to: '/artisans', label: 'Trouver un artisan', icon: Hammer },
     ],
   }
-  const groupes = [
+  const groupesTous = [
     { titre: null, liens: [{ to: '/', label: 'Accueil', icon: Home }, moi ? { to: '/compte', label: 'Mon profil', icon: LayoutDashboard } : { to: '/bienvenue', label: 'Se connecter', icon: LogIn }] },
-    moi && { titre: ESPACES[role], liens: parEspace[role] || [] },
+    moi && { titre: ESPACES[role] || 'Administration', liens: parEspace[role] || [] },
     moi && { titre: 'Mon compte', liens: [
       { to: '/notifications', label: 'Notifications', icon: Bell, n: nNotifs },
       !['client', 'candidat'].includes(role) && { to: '/favoris', label: 'Mes favoris', icon: Heart },
       { to: '/parametres', label: 'Paramètres du compte', icon: Settings },
-      { to: '/espace', label: "Changer d'espace", icon: Repeat },
+      role !== 'admin' && { to: '/espace', label: "Changer d'espace", icon: Repeat },
+      estAdmin(moi) && role !== 'admin' && { to: '/admin', label: 'Espace administrateur', icon: ShieldCheck },
     ].filter(Boolean) },
     { titre: 'Aide', liens: [
       { to: '/aide', label: 'Aide et questions fréquentes', icon: LifeBuoy },
@@ -214,6 +231,10 @@ function MenuContenu({ onClose }) {
       { to: '/politique-utilisation', label: "Politique d'utilisation", icon: ScrollText },
     ] },
   ].filter(Boolean)
+  // Dans un espace : seulement le menu personnel (+ accueil et déconnexion)
+  const groupes = mode === 'perso' && moi
+    ? [{ titre: null, liens: [{ to: '/', label: 'Accueil', icon: Home }, { to: '/compte', label: 'Mon espace', icon: LayoutDashboard }] }, ...groupesTous.slice(1, 3)]
+    : groupesTous
 
   return (
     <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label="Menu">
@@ -223,7 +244,7 @@ function MenuContenu({ onClose }) {
           {moi ? (
             <Link to="/compte" className="flex min-w-0 items-center gap-3">
               <Avatar user={moi} className="h-12 w-12 ring-2 ring-white/20" />
-              <span className="min-w-0"><b className="block truncate">{moi.entreprise || moi.nom}</b><span className="text-xs text-slate-300">{ESPACES[role]}</span></span>
+              <span className="min-w-0"><b className="block truncate">{moi.entreprise || moi.nom}</b><span className="text-xs text-slate-300">{ESPACES[role] || 'Administrateur'}</span></span>
             </Link>
           ) : <Logo />}
           <button onClick={onClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl hover:bg-white/10" aria-label="Fermer"><X className="h-6 w-6" /></button>

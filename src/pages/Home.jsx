@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Search, MapPin, ArrowRight, BadgeCheck, Tags, ShieldCheck, Hammer, Briefcase, CheckCircle2 } from 'lucide-react'
+import { Search, MapPin, ArrowRight, BadgeCheck, Tags, ShieldCheck, Hammer, Briefcase, CheckCircle2, Wrench, Zap, Car, Scissors, Ruler, BrickWall, Smartphone, PaintRoller, Sparkles, Camera, Music, Truck, Flame, Snowflake, Shirt, Grid3x3, KeyRound, Laptop, ChefHat, Baby, Brush, Square, Refrigerator, Trees, PackageOpen, Flower2, Lightbulb } from 'lucide-react'
 import ArtisanCard from '../components/ArtisanCard'
 import JobCard from '../components/JobCard'
 import ApplyModal from '../components/ApplyModal'
@@ -10,7 +10,9 @@ import { ARTISANS } from '../data/artisans'
 import { QUARTIERS, METIERS } from '../data/referentiels'
 
 import { useDB, useMoi } from '../services/db'
-import { artisansVisibles, emploisPublies } from '../services/selectors'
+import { artisansVisibles, emploisPublies, entreprisePublique } from '../services/selectors'
+import { ImageStockee } from '../components/Realisations'
+import { CompanyLogo } from '../components/JobCard'
 import { useMonnaie } from '../lib/monnaie'
 import { TARIFS } from '../config'
 
@@ -49,8 +51,11 @@ export default function Home() {
         </div>
       </Section>}
 
+      {voitArtisans && <GrilleMetiers artisans={artisansVisibles(db, moi?.id)} />}
+      {voitEmplois && <EntreprisesQuiRecrutent db={db} offres={emploisPublies(db)} />}
       <CommentCaMarche />
       <Pourquoi />
+      <Conseils voitArtisans={voitArtisans} voitEmplois={voitEmplois} />
       <AppelPublier />
       {job && <ApplyModal job={job} onClose={() => setJob(null)} />}
     </>
@@ -204,6 +209,92 @@ function AppelPublier() {
             <Link to="/publier?onglet=entreprise" className="btn !bg-white/10 !py-4 text-white ring-1 ring-white/20 hover:!bg-white/15">Publier une offre</Link>
           </div>
         </div>
+      </div>
+    </section>
+  )
+}
+
+// ---------- Tous les métiers ----------
+const ICONES_METIERS = { Plombier: Wrench, 'Électricien': Zap, 'Mécanicien': Car, Coiffeuse: Scissors, Menuisier: Ruler, 'Maçon': BrickWall, 'Réparateur téléphone': Smartphone, Peintre: PaintRoller, 'Femme de ménage': Sparkles, Photographe: Camera, DJ: Music, Chauffeur: Truck, Soudeur: Flame, Frigoriste: Snowflake, 'Couturière': Shirt, Carreleur: Grid3x3, Serrurier: KeyRound, Informaticien: Laptop, 'Cuisinier traiteur': ChefHat, Nounou: Baby, Maquilleuse: Brush, Vitrier: Square, 'Réparateur électroménager': Refrigerator, Jardinier: Trees, 'Déménageur': PackageOpen, 'Esthéticienne': Flower2 }
+function GrilleMetiers({ artisans }) {
+  const [tout, setTout] = useState(false)
+  const n = (m) => artisans.filter((a) => a.metier === m).length
+  const liste = [...METIERS].sort((a, b) => n(b) - n(a))
+  return (
+    <section className="bg-white py-14 sm:py-20">
+      <div className="container-x">
+        <h2 className="text-2xl font-extrabold tracking-tight text-night sm:text-3xl">Tous les métiers</h2>
+        <p className="mt-1 text-slate-600">Choisis un métier pour voir les artisans disponibles près de chez toi.</p>
+        <ul className="mt-6 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+          {(tout ? liste : liste.slice(0, 12)).map((m) => {
+            const Icon = ICONES_METIERS[m] || Hammer
+            return (
+              <li key={m}>
+                <Link to={`/artisans?metier=${encodeURIComponent(m)}`} className="flex h-full flex-col items-center gap-1.5 rounded-2xl bg-slate-50 p-3 text-center ring-1 ring-slate-200 transition hover:bg-cta/5 hover:ring-cta/40">
+                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-night text-white"><Icon className="h-5 w-5" /></span>
+                  <span className="text-[13px] font-bold leading-tight text-night">{m}</span>
+                  <span className="text-[11px] text-slate-500">{n(m)} artisan{n(m) > 1 ? 's' : ''}</span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+        {!tout && <button onClick={() => setTout(true)} className="btn-ghost mx-auto mt-5 flex">Voir les {METIERS.length} métiers</button>}
+      </div>
+    </section>
+  )
+}
+
+// ---------- Entreprises qui recrutent ----------
+function EntreprisesQuiRecrutent({ db, offres }) {
+  const ids = [...new Set(offres.map((e) => e.entrepriseUserId).filter(Boolean))]
+  const ents = ids.map((id) => entreprisePublique(db, id)).filter((x) => x && !x.banni && x.offresEnLigne.length)
+    .sort((a, b) => Number(b.verifiee) - Number(a.verifiee) || b.offresEnLigne.length - a.offresEnLigne.length).slice(0, 8)
+  if (!ents.length) return null
+  return (
+    <section className="bg-white py-14 sm:py-20">
+      <div className="container-x">
+        <h2 className="text-2xl font-extrabold tracking-tight text-night sm:text-3xl">Entreprises qui recrutent</h2>
+        <p className="mt-1 text-slate-600">Découvre leurs locaux, leur équipe et leurs offres avant de postuler.</p>
+        <div className="no-scrollbar -mx-4 mt-6 flex snap-x gap-4 overflow-x-auto px-4 pb-2">
+          {ents.map((x) => (
+            <Link key={x.id} to={`/entreprise/${x.id}`} className="card w-64 shrink-0 snap-start overflow-hidden">
+              <div className="relative">
+                {x.photos.facade ? <ImageStockee cle={x.photos.facade.cle} unsplash={x.photos.facade.unsplash} alt={`Façade de ${x.nom}`} w={500} className="aspect-[16/9] w-full" fallbackText={x.nom} /> : <div className="aspect-[16/9] w-full bg-night" />}
+                <span className="absolute -bottom-5 left-3 rounded-xl bg-white p-1 shadow"><CompanyLogo e={{ entreprise: x.nom, couleur: x.couleur }} logo={x.logo} size="h-10 w-10 text-sm" /></span>
+              </div>
+              <div className="p-4 pt-7">
+                <p className="flex items-center gap-1 font-extrabold text-night">{x.nom}{x.verifiee && <BadgeCheck className="h-4 w-4 text-brand" aria-label="Entreprise vérifiée" />}</p>
+                <p className="text-sm text-slate-600">{[x.secteur, x.quartier].filter(Boolean).join(' · ')}</p>
+                <p className="mt-2 text-sm font-bold text-cta">{x.offresEnLigne.length} offre{x.offresEnLigne.length > 1 ? 's' : ''} en ligne →</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+// ---------- Conseils ----------
+function Conseils({ voitArtisans, voitEmplois }) {
+  const items = [
+    voitArtisans && ['Avant d’engager un artisan', 'Regarde ses réalisations et ses avis, demande un devis écrit et ne paie jamais tout avant le travail.'],
+    voitArtisans && ['Le badge « Vérifié »', 'Il veut dire que MokeeWork a contrôlé la pièce d’identité de l’artisan. Préfère ces profils.'],
+    voitEmplois && ['Réussir sa candidature', 'Remplis ton parcours, ajoute ton CV et réponds vite sur WhatsApp quand une entreprise t’appelle.'],
+    voitEmplois && ['Attention aux arnaques', 'Une vraie entreprise ne demande jamais d’argent pour un emploi. Signale toute offre suspecte.'],
+    ['Payer en sécurité', 'Mobile Money (M-Pesa, Orange Money, Airtel Money) : garde toujours le reçu de ta transaction.'],
+  ].filter(Boolean)
+  return (
+    <section className="bg-slate-50 py-14 sm:py-20">
+      <div className="container-x">
+        <h2 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-night sm:text-3xl"><Lightbulb className="h-7 w-7 text-cta" /> Nos conseils</h2>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map(([t, x]) => (
+            <div key={t} className="card p-5"><p className="font-extrabold text-night">{t}</p><p className="mt-1 text-[15px] text-slate-700">{x}</p></div>
+          ))}
+        </div>
+        <Link to="/aide" className="mt-5 inline-flex items-center gap-1 font-bold text-cta">Toutes les questions fréquentes <ArrowRight className="h-4 w-4" /></Link>
       </div>
     </section>
   )

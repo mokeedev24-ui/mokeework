@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { MapPin, Clock, ChevronDown, CheckCircle2, GraduationCap, BadgeCheck } from 'lucide-react'
+import { MapPin, Clock, ChevronDown, ChevronRight, CheckCircle2, GraduationCap, BadgeCheck } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ImageStockee } from './Realisations'
 import FavButton from './FavButton'
 import { useDB, useMoi } from '../services/db'
-import { dejaPostule } from '../services/selectors'
+import { dejaPostule, entrepriseDeLOffre } from '../services/selectors'
 import { useMonnaie } from '../lib/monnaie'
 import { formatCDF, ilYA, initiales } from '../lib/utils'
 
@@ -13,7 +15,9 @@ const TYPE_STYLE = {
   Journalier: 'bg-amber-50 text-amber-700',
 }
 
-export function CompanyLogo({ e, size = 'h-12 w-12 text-base' }) {
+export function CompanyLogo({ e, size = 'h-12 w-12 text-base', logo }) {
+  // vrai logo de l'entreprise s'il existe, sinon ses initiales en couleur
+  if (logo) return <img src={logo} alt={`Logo ${e.entreprise}`} className={`shrink-0 rounded-xl bg-white object-cover ring-1 ring-slate-200 ${size}`} />
   return (
     <span className={`grid shrink-0 place-items-center rounded-xl font-extrabold text-white ${size}`} style={{ background: e.couleur }} aria-hidden="true">
       {initiales(e.entreprise)}
@@ -27,10 +31,18 @@ export default function JobCard({ e, onApply, detailed = false }) {
   const moi = useMoi()
   const postule = dejaPostule(db, e.id, moi?.id)
   const { fmt } = useMonnaie()
+  const ent = entrepriseDeLOffre(db, e)
+  const facade = ent?.photos?.facade
   return (
-    <article className="card flex flex-col p-4 sm:p-5">
+    <article className="card flex flex-col overflow-hidden">
+      {/* D'abord l'entreprise : sa façade et son logo, pour rassurer le candidat */}
+      <Link to={`/offre/${e.id}`} className="relative block" aria-label={`Voir l'offre ${e.titre}`}>
+        {facade ? <ImageStockee cle={facade.cle} unsplash={facade.unsplash} alt={`Façade de ${e.entreprise}`} w={700} className="aspect-[16/7] w-full" fallbackText={e.entreprise} />
+          : <div className="aspect-[16/7] w-full" style={{ background: e.couleur }} />}
+        <span className="absolute -bottom-6 left-4 rounded-2xl bg-white p-1 shadow-md"><CompanyLogo e={e} logo={ent?.logo} size="h-12 w-12 text-base" /></span>
+      </Link>
+      <div className="flex flex-1 flex-col p-4 pt-8 sm:p-5 sm:pt-8">
       <div className="flex items-start gap-3">
-        <CompanyLogo e={e} />
         <div className="min-w-0 flex-1">
           <h3 className="text-lg font-bold leading-snug">{e.titre}</h3>
           <p className="flex items-center gap-1 text-sm font-medium text-slate-600">{e.entreprise}
@@ -65,12 +77,13 @@ export default function JobCard({ e, onApply, detailed = false }) {
               </ul>
             </div>
           )}
-          <button onClick={() => setOpen(!open)} className="mt-2 inline-flex w-fit items-center gap-1 py-1 text-sm font-semibold text-night-600" aria-expanded={open}>
+          <button onClick={() => setOpen(!open)} className="mt-2 inline-flex w-fit items-center gap-1 py-1 text-sm font-semibold text-slate-600" aria-expanded={open}>
             {open ? 'Voir moins' : "Voir l'offre complète"} <ChevronDown className={`h-4 w-4 transition ${open ? 'rotate-180' : ''}`} />
           </button>
         </>
       )}
 
+      <Link to={`/offre/${e.id}`} className="mt-3 inline-flex w-fit items-center gap-1 py-1 text-sm font-bold text-cta">Voir l'offre et l'entreprise <ChevronRight className="h-4 w-4" /></Link>
       {postule ? (
         <button disabled className="btn mt-4 w-full cursor-default bg-brand-50 text-brand-600 ring-1 ring-brand/30 sm:mt-auto"><CheckCircle2 className="h-5 w-5" /> Déjà postulé</button>
       ) : (
@@ -78,6 +91,7 @@ export default function JobCard({ e, onApply, detailed = false }) {
           {detailed ? 'Postuler en 1 clic' : 'Postuler'}
         </button>
       )}
+      </div>
     </article>
   )
 }

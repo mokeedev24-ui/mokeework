@@ -1,20 +1,20 @@
 // Page "Vérifier un candidat" (réservée à l'entreprise qui a publié l'offre)
 import { useEffect, useState, lazy, Suspense } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { ArrowLeft, FileText, Phone, Check, X, Loader2, MapPin, Briefcase, CalendarClock, Mail, MessageSquareText, PartyPopper, ShieldCheck, UserCheck, RotateCcw, Eye } from 'lucide-react'
+import { ArrowLeft, FileText, Phone, Check, X, Loader2, MapPin, Briefcase, CalendarClock, Mail, MessageSquareText, PartyPopper, ShieldCheck, UserCheck, RotateCcw, Eye, CalendarPlus, Star } from 'lucide-react'
 import { Field, ErrorBox } from '../components/FormBits'
 import { WhatsAppIcon } from '../components/Icons'
 import { Badge, Modal, Avatar, toast, dateHeure, dateCourte } from '../components/ui'
 import NotFound from './NotFound'
 import { useDB, useMoi } from '../services/db'
 import { trouverEmploi, STATUTS_CANDIDATURE } from '../services/selectors'
-import { changerStatutCandidature, marquerCandidatureVue, afficherTel } from '../services/api'
+import { changerStatutCandidature, marquerCandidatureVue, afficherTel, majCandidatureEntreprise } from '../services/api'
 import { waLink, telLink } from '../lib/utils'
 import { formatMontant } from '../lib/monnaie'
 import { TYPES_CONTRAT } from '../data/referentiels'
 
 const LecteurCV = lazy(() => import('../components/LecteurCV'))
-const ETAPES = [['en_attente', 'Reçue'], ['acceptee', 'Retenu(e)'], ['engage', 'Engagé(e)']]
+const ETAPES = [['en_attente', 'Reçue'], ['acceptee', 'Retenu(e)'], ['entretien', 'Entretien'], ['engage', 'Engagé(e)']]
 
 export function texteContrat(c) {
   if (!c) return ''
@@ -28,6 +28,7 @@ export default function Candidature() {
   const [cvOuvert, setCvOuvert] = useState(false)
   const [engager, setEngager] = useState(false)
   const [refuser, setRefuser] = useState(false)
+  const [entretien, setEntretien] = useState(false)
   const [charge, setCharge] = useState(false)
   const c = db.candidatures.find((x) => x.id === id)
   const e = c ? trouverEmploi(db, c.emploiId) : null
@@ -44,7 +45,7 @@ export default function Candidature() {
     try {
       await changerStatutCandidature(c.id, statut, contrat)
       setEngager(false); setRefuser(false)
-      toast({ acceptee: `${prenom} est retenu(e) et a reçu une notification.`, engage: `${prenom} est engagé(e) ! La bonne nouvelle lui a été envoyée.`, refusee: `${prenom} a été prévenu(e).` }[statut])
+      toast({ entretien: `Entretien planifié : ${prenom} a reçu la date, l'heure et le lieu.`, acceptee: `${prenom} est retenu(e) et a reçu une notification.`, engage: `${prenom} est engagé(e) ! La bonne nouvelle lui a été envoyée.`, refusee: `${prenom} a été prévenu(e).` }[statut])
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (x) { toast(x.message, 'err') }
     setCharge(false)
@@ -53,6 +54,7 @@ export default function Candidature() {
   // Message WhatsApp adapté à l'étape
   const msgWa = {
     en_attente: `Bonjour ${prenom}, ici ${moi.entreprise}. Nous avons bien reçu votre candidature MokeeWork pour le poste « ${c.titre} ».`,
+    entretien: `Bonjour ${prenom}, ici ${moi.entreprise}. Nous confirmons votre entretien pour « ${c.titre} »${c.entretien ? ` le ${dateCourte(c.entretien.date)} à ${c.entretien.heure}, ${c.entretien.lieu}` : ''}. À bientôt.`,
     acceptee: `Bonjour ${prenom}, ici ${moi.entreprise}. Votre candidature pour « ${c.titre} » est retenue. Nous aimerions vous poser quelques questions. Nous allons ensuite vous confirmer : attendez notre retour sur MokeeWork.`,
     engage: `Bonjour ${prenom}, ici ${moi.entreprise}. Félicitations, vous êtes engagé(e) comme « ${c.titre} ». ${texteContrat(c.contrat)}. À bientôt !`,
     refusee: `Bonjour ${prenom}, ici ${moi.entreprise}, au sujet de votre candidature « ${c.titre} ».`,
@@ -82,7 +84,7 @@ export default function Candidature() {
               <button disabled={charge} onClick={() => faire('acceptee')} className="btn-ghost !py-2 text-sm"><RotateCcw className="h-4 w-4" /> Reconsidérer et retenir</button>
             </div>
           ) : (
-            <ol className="grid grid-cols-3 gap-1">
+            <ol className="grid grid-cols-4 gap-1">
               {ETAPES.map(([s, label], i) => (
                 <li key={s} className="text-center">
                   <span className={`mx-auto grid h-9 w-9 place-items-center rounded-full text-sm font-bold ${i <= idx ? 'bg-brand text-white' : 'bg-slate-100 text-slate-400'}`}>{i < idx || c.statut === 'engage' ? <Check className="h-4 w-4" /> : i + 1}</span>
@@ -114,6 +116,15 @@ export default function Candidature() {
           </div>
         )}
 
+        {/* Entretien prévu */}
+        {c.entretien && c.statut === 'entretien' && (
+          <div className="rounded-2xl bg-violet-50 p-5 text-violet-900 ring-1 ring-violet-200">
+            <p className="flex items-center gap-2 font-extrabold"><CalendarPlus className="h-5 w-5" /> Entretien prévu</p>
+            <p className="mt-1">{new Date(c.entretien.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à <b>{c.entretien.heure}</b> · {c.entretien.lieu}</p>
+            {c.entretien.message && <p className="mt-1 text-sm">« {c.entretien.message} »</p>}
+          </div>
+        )}
+
         {/* Actions principales */}
         <div className="card space-y-2 p-5">
           <button onClick={() => setCvOuvert(true)} className="btn w-full bg-night !py-4 text-base text-white hover:bg-night-800"><Eye className="h-5 w-5" /> Ouvrir le CV</button>
@@ -121,6 +132,15 @@ export default function Candidature() {
             <div className="grid grid-cols-2 gap-2">
               <button disabled={charge} onClick={() => faire('acceptee')} className="btn-cta"><UserCheck className="h-5 w-5" /> Retenir</button>
               <button onClick={() => setRefuser(true)} className="btn-ghost"><X className="h-5 w-5" /> Refuser</button>
+            </div>
+          )}
+          {['en_attente', 'acceptee', 'entretien'].includes(c.statut) && (
+            <button onClick={() => setEntretien(true)} className="btn w-full bg-violet-600 text-white hover:bg-violet-700"><CalendarPlus className="h-5 w-5" /> {c.statut === 'entretien' ? "Modifier l'entretien" : 'Planifier un entretien'}</button>
+          )}
+          {c.statut === 'entretien' && (
+            <div className="grid grid-cols-[1fr_auto] gap-2">
+              <button onClick={() => setEngager(true)} className="btn-cta !py-4 text-base"><PartyPopper className="h-5 w-5" /> Engager</button>
+              <button onClick={() => setRefuser(true)} className="btn-ghost">Ne pas retenir</button>
             </div>
           )}
           {c.statut === 'acceptee' && (
@@ -134,6 +154,8 @@ export default function Candidature() {
             <a href={telLink(c.telephone)} className="btn-ghost"><Phone className="h-5 w-5" /> Appeler</a>
           </div>
         </div>
+
+        <NotesPrivees c={c} />
 
         {/* Toutes les informations fournies */}
         <div className="card p-5">
@@ -184,6 +206,20 @@ export default function Candidature() {
         </Suspense>
       )}
       {engager && <ModalEngager c={c} e={e} charge={charge} onClose={() => setEngager(false)} onOk={(contrat) => faire('engage', contrat)} />}
+      {entretien && (
+        <Modal titre={`Entretien avec ${c.nom}`} onClose={() => setEntretien(false)}>
+          <form onSubmit={(ev) => { ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.currentTarget)); faire('entretien', f).then(() => setEntretien(false)) }} className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Date"><input name="date" type="date" required min={new Date().toISOString().slice(0, 10)} defaultValue={c.entretien?.date || ''} className="field" /></Field>
+              <Field label="Heure"><input name="heure" type="time" required defaultValue={c.entretien?.heure || '09:00'} className="field" /></Field>
+            </div>
+            <Field label="Lieu"><input name="lieu" required defaultValue={c.entretien?.lieu || e.lieu || e.quartier} className="field" /></Field>
+            <Field label="Message (facultatif)"><textarea name="message" rows={3} defaultValue={c.entretien?.message || ''} className="field resize-none" placeholder="Ex : Apportez votre carte d'électeur et vos diplômes." /></Field>
+            <p className="text-sm text-slate-600">{prenom} reçoit une notification avec ces informations.</p>
+            <button disabled={charge} className="btn w-full bg-violet-600 text-white hover:bg-violet-700"><CalendarPlus className="h-5 w-5" /> Envoyer l'invitation</button>
+          </form>
+        </Modal>
+      )}
       {refuser && (
         <Modal titre={`Ne pas retenir ${prenom} ?`} onClose={() => setRefuser(false)}>
           <p className="text-slate-600">{prenom} recevra un message poli lui disant que sa candidature n'est pas retenue. Tu pourras changer d'avis plus tard.</p>
@@ -324,6 +360,30 @@ function ProfilCandidat({ u }) {
           </ul>
         </div>
       )}
+    </div>
+  )
+}
+
+// Notes privées et étiquettes (jamais visibles par le candidat)
+const ETIQUETTES = ['Très bon profil', 'À rappeler', 'Expérimenté', 'Débutant', 'Disponible vite', 'Loin du lieu']
+function NotesPrivees({ c }) {
+  const [notes, setNotes] = useState(c.prive?.notes || '')
+  const tags = c.prive?.etiquettes || []
+  const maj = (patch) => majCandidatureEntreprise(c.id, patch).catch((x) => toast(x.message, 'err'))
+  return (
+    <div className="card space-y-3 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-lg font-extrabold">Mes notes privées</h2>
+        <button onClick={() => maj({ favori: !c.prive?.favori })} aria-pressed={Boolean(c.prive?.favori)} className={`chip !py-1.5 ${c.prive?.favori ? 'bg-amber-400 text-amber-950' : 'bg-slate-100 text-slate-700'}`}><Star className="h-3.5 w-3.5" /> {c.prive?.favori ? 'Favori' : 'Mettre en favori'}</button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {ETIQUETTES.map((t) => (
+          <button key={t} onClick={() => maj({ etiquettes: tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t] })} aria-pressed={tags.includes(t)}
+            className={`rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ${tags.includes(t) ? 'bg-night text-white ring-night' : 'bg-white text-slate-700 ring-slate-200'}`}>{t}</button>
+        ))}
+      </div>
+      <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (c.prive?.notes || '') && maj({ notes })} rows={3} className="field resize-none" placeholder="Ce que tu as retenu de l'appel ou de l'entretien…" />
+      <p className="text-xs text-slate-500">Visible seulement par ton entreprise. Enregistré automatiquement.</p>
     </div>
   )
 }

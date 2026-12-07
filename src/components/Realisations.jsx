@@ -122,3 +122,45 @@ export function EditeurRealisations({ valeur, onChange, metier }) {
     </div>
   )
 }
+
+// ---------- Photos obligatoires d'une entreprise (façade, avenue, intérieur, équipe) ----------
+export function EditeurPhotosEntreprise({ valeur, onChange, types }) {
+  const [enCours, setEnCours] = useState(null)
+  const [message, setMessage] = useState(null)
+  const photos = valeur || {}
+  async function choisir(e, cleType) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    setEnCours(cleType); setMessage(null)
+    try {
+      const r = await traiterPhoto(f)
+      const cle = uid('ent')
+      await saveImage(cle, r.dataUrl)
+      onChange({ ...photos, [cleType]: cle })
+      setMessage(r.douteuse ? { type: 'warn', texte: 'Photo un peu floue : améliorée automatiquement, mais une photo plus nette serait mieux.' } : { type: 'ok', texte: 'Photo améliorée automatiquement par MokeeWork.' })
+    } catch (x) { setMessage({ type: 'err', texte: x.message }) }
+    setEnCours(null)
+  }
+  return (
+    <div className="space-y-3">
+      <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-900">Ces 4 photos sont <b>obligatoires</b> : elles prouvent aux candidats que ton entreprise existe vraiment.</p>
+      <ul className="grid grid-cols-2 gap-3">
+        {types.map((t) => (
+          <li key={t.cle}>
+            <label className={`block cursor-pointer overflow-hidden rounded-xl ring-1 ${photos[t.cle] ? 'ring-brand' : 'ring-slate-200'}`}>
+              {photos[t.cle] ? <ImageStockee cle={photos[t.cle]} alt={t.label} className="aspect-[4/3] w-full" />
+                : <span className="grid aspect-[4/3] w-full place-items-center bg-slate-50 text-slate-400">{enCours === t.cle ? <Loader2 className="h-6 w-6 animate-spin" /> : <Camera className="h-7 w-7" />}</span>}
+              <span className="block p-2">
+                <b className="block text-sm">{t.label} {photos[t.cle] && '✔'}</b>
+                <span className="text-xs text-slate-600">{t.aide}</span>
+              </span>
+              <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={Boolean(enCours)} onChange={(e) => choisir(e, t.cle)} />
+            </label>
+          </li>
+        ))}
+      </ul>
+      {message && <p className={`rounded-xl p-3 text-sm ${message.type === 'err' ? 'bg-rouge-50 text-rouge-700' : message.type === 'warn' ? 'bg-amber-50 text-amber-900' : 'bg-brand-50 text-brand-600'}`}>{message.texte}</p>}
+    </div>
+  )
+}

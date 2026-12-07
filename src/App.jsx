@@ -24,6 +24,7 @@ import Notifications from './pages/Notifications'
 import Securite from './pages/Securite'
 import Admin from './pages/Admin'
 import Candidature from './pages/Candidature'
+import { Offre, PageEntreprise } from './pages/Offre'
 import { Protege, ToastHost } from './components/ui'
 
 const TITRES = {
@@ -89,6 +90,8 @@ export default function App() {
           <Route path="/artisans" element={<PourEspace interdit="candidat"><Artisans /></PourEspace>} />
           <Route path="/artisan/:id" element={<PourEspace interdit="candidat"><ArtisanProfile /></PourEspace>} />
           <Route path="/emplois" element={<PourEspace interdit="client"><Emplois /></PourEspace>} />
+          <Route path="/offre/:id" element={<PourEspace interdit="client"><Offre /></PourEspace>} />
+          <Route path="/entreprise/:id" element={<PageEntreprise />} />
           <Route path="/publier" element={<Publier />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/a-propos" element={<APropos />} />
@@ -116,7 +119,8 @@ export default function App() {
         </Routes>
       </main>
       {/* Le pied de page est masqué seulement dans une conversation (plein écran) */}
-      {!/^\/messages\/.+/.test(pathname) && !bienvenue && !preSite && <Footer />}
+      {/* Le bas de page (MokeeWork, Informations, Nous joindre) n'apparaît que sur l'accueil */}
+      {accueil && <Footer />}
       <ToastHost />
     </div>
   )

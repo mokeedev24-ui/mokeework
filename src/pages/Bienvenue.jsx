@@ -12,7 +12,8 @@ import { Avatar, Modal, toast } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
 import { connexionGoogle, connexionEmail, creerCompteEmail, rejoindreEspace, changerEspace, espaceComplet, annulerConnexion, afficherTel, ESPACES } from '../services/api'
 import { compresserImage } from '../lib/image'
-import { EditeurRealisations, problemeRealisations } from '../components/Realisations'
+import { EditeurRealisations, problemeRealisations, EditeurPhotosEntreprise } from '../components/Realisations'
+import { TYPES_PHOTOS_ENTREPRISE } from '../data/entreprises'
 import { useMonnaie } from '../lib/monnaie'
 import { QUARTIERS, METIERS } from '../data/referentiels'
 import { TARIFS, SITE } from '../config'
@@ -32,7 +33,7 @@ export function Bienvenue() {
   const [erreur, setErreur] = useState('')
   const [oubli, setOubli] = useState(false)
 
-  if (moi) return <Navigate to={suite} replace />
+  if (moi) return <Navigate to={moi.role === 'admin' && suite === '/' ? '/admin' : suite} replace />
   if (db.connexionEnCours) return <Navigate to="/espace" replace />
 
   async function soumettre(ev) {
@@ -41,7 +42,7 @@ export function Bienvenue() {
     setErreur(''); setCharge(true)
     try {
       const r = mode === 'connexion' ? await connexionEmail(f) : await creerCompteEmail(f)
-      nav(r.nouveau ? '/espace' : suite, { replace: true })
+      nav(r.admin ? '/admin' : r.nouveau ? '/espace' : suite, { replace: true })
     } catch (x) { setErreur(x.message) }
     setCharge(false)
   }
@@ -49,7 +50,7 @@ export function Bienvenue() {
     setErreur('')
     try {
       const r = await connexionGoogle(profil)
-      nav(r.nouveau ? '/espace' : suite, { replace: true })
+      nav(r.admin ? '/admin' : r.nouveau ? '/espace' : suite, { replace: true })
     } catch (x) { setErreur(x.message) }
   }
 
@@ -286,6 +287,7 @@ export function FormulaireEspace() {
   const [envoi, setEnvoi] = useState(false)
   const [metier, setMetier] = useState('')
   const [realisations, setRealisations] = useState([])
+  const [photosEnt, setPhotosEnt] = useState({})
   if (!espace) return <Navigate to="/espace" replace />
   if (!moi && !c) return <Navigate to="/bienvenue" replace />
 
@@ -311,9 +313,13 @@ export function FormulaireEspace() {
       const pb = problemeRealisations(realisations)
       if (pb) { setErreur(pb); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
     }
+    if (espace === 'entreprise' && !moi?.entreprise) {
+      const manque = !photo ? 'Ajoute le logo de ton entreprise (obligatoire).' : TYPES_PHOTOS_ENTREPRISE.some((t) => !photosEnt[t.cle]) ? 'Ajoute les 4 photos de ton entreprise : façade, avenue, intérieur et équipe au travail.' : null
+      if (manque) { setErreur(manque); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
+    }
     setErreur(''); setEnvoi(true)
     try {
-      await rejoindreEspace(espace, { ...f, photo, pieceIdentite: piece, realisations })
+      await rejoindreEspace(espace, { ...f, photo, pieceIdentite: piece, realisations, photosEntreprise: photosEnt })
       toast('Profil enregistré. Bienvenue !')
       nav(SUITE[espace], { replace: true })
     } catch (x) { setErreur(x.message); window.scrollTo({ top: 0, behavior: 'smooth' }) }
@@ -338,7 +344,7 @@ export function FormulaireEspace() {
             <span className="btn-ghost !py-2 text-sm"><Camera className="h-4 w-4" /> {photo ? 'Changer' : 'Ajouter'} {espace === 'entreprise' ? 'le logo' : 'ma photo'}</span>
             <input type="file" accept="image/*" className="sr-only" onChange={(e) => lire(e, setPhoto, 700)} />
           </label>
-          {espace !== 'artisan' && <p className="text-xs text-slate-600">Facultatif.</p>}
+          {espace === 'entreprise' ? <p className="text-xs font-semibold text-slate-600">Le logo est obligatoire.</p> : espace !== 'artisan' && <p className="text-xs text-slate-600">Facultatif.</p>}
         </Section>
 
         {espace === 'candidat' && (
@@ -404,6 +410,12 @@ export function FormulaireEspace() {
                 <input type="file" accept="image/*" className="sr-only" onChange={(e) => lire(e, setPiece, 1000)} />
               </label>
             </div>
+          </Section>
+        )}
+
+        {espace === 'entreprise' && !moi?.entreprise && (
+          <Section titre="Photos de l'entreprise">
+            <EditeurPhotosEntreprise valeur={photosEnt} onChange={setPhotosEnt} types={TYPES_PHOTOS_ENTREPRISE} />
           </Section>
         )}
 

@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { ClipboardList, Heart, Briefcase, Wallet, Users, Star, Crown, BadgeCheck, LogOut, Trash2, Loader2, Plus, Check, X, BellRing, Eye, ShieldAlert, Camera, Phone, ScanSearch, PartyPopper, FileText } from 'lucide-react'
 import { Contrat } from './Candidature'
+import { Agenda, Devis, StatsArtisan, OutilsArtisan } from './EspaceArtisan'
+import { TableauEntreprise, SuiviCandidats, OutilsOffre, Talents, OutilsEntreprise } from './EspaceEntreprise'
 import { useOnglet, ProgressionProfil, CarteCoordonnees, ProfilPublicArtisan, OngletRealisations, ParcoursCandidat, InfosEntreprise } from './CompteExtras'
 import { Field, ErrorBox } from '../components/FormBits'
 import { WhatsAppIcon } from '../components/Icons'
@@ -18,6 +20,7 @@ import { QUARTIERS, METIERS } from '../data/referentiels'
 
 export default function Compte() {
   const moi = useMoi()
+  if (moi?.role === 'admin') return <Navigate to="/admin" replace />
   const titres = { client: 'Espace « Trouver un artisan »', candidat: 'Espace « Trouver un emploi »', artisan: 'Espace artisan', entreprise: 'Espace entreprise' }
   return (
     <section className="min-h-[70vh] bg-slate-50 pb-16">
@@ -95,6 +98,9 @@ function MesCandidatures() {
           </div>
           {c.statut === 'acceptee' && (
             <p className="mt-3 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">Bonne nouvelle : ta candidature est retenue ! Garde ton téléphone allumé, {c.entreprise} va t'appeler. Attends ensuite leur confirmation ici.</p>
+          )}
+          {c.statut === 'entretien' && c.entretien && (
+            <p className="mt-3 rounded-xl bg-violet-50 p-3 text-sm text-violet-900"><b>Entretien :</b> {new Date(c.entretien.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {c.entretien.heure}, {c.entretien.lieu}.{c.entretien.message && ` ${c.entretien.message}`}</p>
           )}
           {c.statut === 'engage' && c.contrat && (
             <div className="mt-3 rounded-xl bg-brand-50 p-4 ring-1 ring-brand/20">
@@ -215,7 +221,7 @@ function BordCandidat() {
 function BordArtisan() {
   const db = useDB()
   const moi = useMoi()
-  const [onglet, setOnglet] = useOnglet('demandes', ['demandes', 'realisations', 'clients', 'gains', 'avis', 'profil'])
+  const [onglet, setOnglet] = useOnglet('demandes', ['demandes', 'agenda', 'realisations', 'devis', 'clients', 'gains', 'stats', 'outils', 'avis', 'profil'])
   const a = trouverArtisan(db, moi.artisanId)
   const { fmt, enCDF } = useMonnaie()
   const val = (d) => enCDF(d.prixConvenu || 0, d.devise) // gains comptés en CDF puis affichés dans la devise choisie
@@ -265,13 +271,21 @@ function BordArtisan() {
       </div>
       <Onglets actif={onglet} onChange={setOnglet} items={[
         { id: 'demandes', label: 'Demandes reçues', n: nouvelles },
+        { id: 'agenda', label: 'Agenda' },
         { id: 'realisations', label: 'Mes réalisations' },
+        { id: 'devis', label: 'Devis et factures' },
         { id: 'clients', label: 'Mes clients' },
         { id: 'gains', label: 'Mes gains' },
+        { id: 'stats', label: 'Statistiques' },
+        { id: 'outils', label: 'Outils' },
         { id: 'avis', label: 'Avis reçus' },
         { id: 'profil', label: 'Mon profil' },
       ]} />
       {onglet === 'demandes' && <ListeDemandes demandes={demandes} vue="artisan" />}
+      {onglet === 'agenda' && <Agenda demandes={demandes} />}
+      {onglet === 'devis' && <Devis artisan={a} />}
+      {onglet === 'stats' && a && <StatsArtisan artisan={a} demandes={demandes} />}
+      {onglet === 'outils' && a && <OutilsArtisan artisan={a} demandes={demandes} />}
       {onglet === 'clients' && (!clients.length ? <Vide titre="Pas encore de clients" texte="Tes clients apparaîtront ici après leur première demande." /> : (
         <ul className="space-y-2">
           {clients.map((c) => (
@@ -327,7 +341,7 @@ function BordArtisan() {
 function BordEntreprise() {
   const db = useDB()
   const moi = useMoi()
-  const [onglet, setOnglet] = useOnglet('offres', ['offres', 'candidatures', 'profil'])
+  const [onglet, setOnglet] = useOnglet('tableau', ['tableau', 'offres', 'suivi', 'candidatures', 'talents', 'outils', 'profil'])
   const [offreOuverte, setOffreOuverte] = useState(null)
   const { fmt } = useMonnaie()
   const offres = tousLesEmplois(db).filter((e) => e.entrepriseUserId === moi.id)
@@ -335,7 +349,7 @@ function BordEntreprise() {
   const candidatures = db.candidatures.filter((c) => ids.includes(String(c.emploiId)))
   const nouvelles = candidatures.filter((c) => c.statut === 'en_attente').length
   const nonVues = candidatures.filter((c) => !c.vueLe).length
-  const STATUT_OFFRE = { publiee: { label: 'En ligne', cls: 'bg-brand-50 text-brand-600' }, attente_paiement: { label: 'En attente de paiement', cls: 'bg-amber-50 text-amber-700' }, expiree: { label: 'Expirée', cls: 'bg-slate-100 text-slate-600' } }
+  const STATUT_OFFRE = { pause: { label: 'En pause', cls: 'bg-slate-100 text-slate-600' }, cloturee: { label: 'Clôturée', cls: 'bg-slate-100 text-slate-500' }, retiree: { label: 'Retirée', cls: 'bg-rouge-50 text-rouge-700' }, publiee: { label: 'En ligne', cls: 'bg-brand-50 text-brand-600' }, attente_paiement: { label: 'En attente de paiement', cls: 'bg-amber-50 text-amber-700' }, expiree: { label: 'Expirée', cls: 'bg-slate-100 text-slate-600' } }
 
   async function decider(c, statut) {
     try { await changerStatutCandidature(c.id, statut); toast(statut === 'acceptee' ? 'Candidat retenu : il a reçu une notification. Appelle-le, puis engage-le.' : 'Candidat prévenu.') }
@@ -379,10 +393,18 @@ function BordEntreprise() {
       </div>
       <Link to="/publier?onglet=entreprise" className="btn-cta w-full sm:w-auto"><Plus className="h-5 w-5" /> Publier une nouvelle offre – {formatMontant(TARIFS.offreEmploi, 'USD')}</Link>
       <Onglets actif={onglet} onChange={setOnglet} items={[
+        { id: 'tableau', label: 'Tableau de bord' },
         { id: 'offres', label: 'Mes offres' },
-        { id: 'candidatures', label: 'Toutes les candidatures', n: nonVues },
+        { id: 'suivi', label: 'Suivi des candidats', n: nonVues },
+        { id: 'candidatures', label: 'Toutes les candidatures' },
+        { id: 'talents', label: 'Talents' },
+        { id: 'outils', label: 'Outils' },
         { id: 'profil', label: 'Mon profil' },
       ]} />
+      {onglet === 'tableau' && <TableauEntreprise offres={offres} candidatures={candidatures} ouvrir={setOnglet} />}
+      {onglet === 'suivi' && <SuiviCandidats offres={offres} candidatures={candidatures} />}
+      {onglet === 'talents' && <Talents offres={offres} />}
+      {onglet === 'outils' && <OutilsEntreprise candidatures={candidatures} />}
       {onglet === 'offres' && (!offres.length ? <Vide titre="Aucune offre" texte="Publie ta première offre d'emploi." action={{ to: '/publier?onglet=entreprise', label: 'Publier une offre' }} /> : (
         <ul className="space-y-2">
           {offres.map((e) => {
@@ -398,6 +420,8 @@ function BordEntreprise() {
                   {e.statut === 'attente_paiement' && <Link to={`/paiement?objet=offre&ref=${e.id}`} className="btn-cta !py-2 text-sm">Payer {formatMontant(TARIFS.offreEmploi, 'USD')} pour publier</Link>}
                   <button onClick={() => setOffreOuverte(e)} className="btn-ghost !py-2 text-sm"><Users className="h-4 w-4" /> {n} candidat{n > 1 ? 's' : ''}</button>
                 </div>
+                {e.statut !== 'attente_paiement' && e.statut !== 'retiree' && <OutilsOffre e={e} nCandidats={n} />}
+                {e.statut === 'retiree' && <p className="mt-2 rounded-lg bg-rouge-50 p-2 text-xs font-semibold text-rouge-700">Offre retirée par MokeeWork (non conforme à la politique d'utilisation).</p>}
               </li>
             )
           })}

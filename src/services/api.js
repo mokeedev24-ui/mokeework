@@ -6,8 +6,8 @@
 //  Toutes les fonctions sont async pour que ce changement soit transparent.
 // ============================================================
 import { modifier, getDB, uid, JOUR } from './db'
-import { trouverArtisan, trouverEmploi } from './selectors'
-import { TARIFS, DEMO_MODE, DUREE_PREMIUM_JOURS, DUREE_OFFRE_JOURS } from '../config'
+import { trouverArtisan, trouverEmploi, tousLesEmplois } from './selectors'
+import { TARIFS, DEMO_MODE, DUREE_PREMIUM_JOURS, DUREE_OFFRE_JOURS, ADMINS } from '../config'
 import { norm } from '../lib/utils'
 import { taux, formatMontant } from '../lib/monnaie'
 
@@ -98,6 +98,7 @@ export async function creerCompteEmail({ email, motDePasse, confirmation }) {
   if (!motDePasse || motDePasse.length < 8) erreur('Le mot de passe doit avoir au moins 8 caractères.')
   if (confirmation !== undefined && confirmation !== motDePasse) erreur('Les deux mots de passe ne sont pas identiques.')
   if (getDB().users.some((u) => u.email && u.email.toLowerCase() === e)) erreur('Un compte existe déjà avec cet e-mail. Connecte-toi.')
+  if (estEmailAdmin(e)) erreur('Cette adresse est réservée à l’administration de MokeeWork.')
   const sel = uid('s')
   const hash = await empreinte(sel, motDePasse)
   await pause(300)
@@ -119,6 +120,9 @@ export async function connexionEmail({ email, motDePasse }) {
   return { nouveau: false, user: u }
 }
 
+export const estEmailAdmin = (e) => ADMINS.includes(String(e || '').trim().toLowerCase())
+export const estAdmin = (u) => Boolean(u && (u.role === 'admin' || estEmailAdmin(u.email)) && !u.banni)
+
 // ---------- Connexion Google ----------
 // profil = { sub, email, nom, photo } lu dans le jeton Google.
 // ATTENTION : en production, le serveur doit vérifier la signature du jeton Google.
@@ -133,6 +137,12 @@ export async function connexionGoogle(profil) {
       if (!u.photo && profil.photo) u.photo = profil.photo
       d.session = u.id; d.connexionEnCours = null
       return { nouveau: false, user: u }
+    }
+    // Administrateur : compte créé directement, sans passer par le choix d'espace
+    if (estEmailAdmin(profil.email)) {
+      const a = { id: uid('u'), role: 'admin', espace: 'admin', email: profil.email.toLowerCase(), googleSub: profil.sub, nom: profil.nom || 'Administrateur', photo: profil.photo || null, telephone: '', quartier: 'Gombe', createdAt: Date.now() }
+      d.users.push(a); d.session = a.id; d.connexionEnCours = null
+      return { nouveau: false, admin: true, user: a }
     }
     d.connexionEnCours = { via: 'google', sub: profil.sub, email: profil.email, nom: profil.nom, photo: profil.photo || null }
     return { nouveau: true }
@@ -211,6 +221,11 @@ export async function rejoindreEspace(espace, infos = {}) {
       const pb = problemeRealisations(infos.realisations || [])
       if (pb) erreur(pb)
     }
+    if (espace === 'entreprise' && !u?.entreprise) {
+      if (!infos.photo) erreur('Ajoute le logo de ton entreprise (obligatoire).')
+      const pe = infos.photosEntreprise || {}
+      if (['facade', 'rue', 'interieur', 'equipe'].some((k) => !pe[k])) erreur('Ajoute les 4 photos de ton entreprise : façade, avenue, intérieur et équipe au travail.')
+    }
 
     const nouveau = !u
     if (nouveau) {
@@ -225,6 +240,7 @@ export async function rejoindreEspace(espace, infos = {}) {
     if (infos.email) u.email = infos.email
     if (infos.identite) u.identite = infos.identite
     if (espace === 'entreprise' && infos.entreprise) u.entreprise = infos.entreprise.trim()
+    if (espace === 'entreprise' && infos.photosEntreprise) u.photosEntreprise = infos.photosEntreprise
     if (espace === 'artisan' && !u.artisanId) {
       const artisanId = uid('a')
       d.artisansCustom.push(nouvelArtisan(artisanId, u, infos))
@@ -309,12 +325,12 @@ export async function majProfil(patch) {
       for (const k of ['nom', 'quartier', 'description']) if (patch[k] !== undefined) a[k] = patch[k]
       if (patch.nom) a.prenom = patch.nom.split(' ')[0]
       if (patch.photo !== undefined) a.photoData = patch.photo
-      for (const k of ['metier', 'prix', 'devise', 'experience', 'services', 'pieceIdentite', 'galerieData', 'realisations', 'zones', 'horaires', 'langues']) if (patch[k] !== undefined) a[k] = patch[k]
+      for (const k of ['metier', 'prix', 'devise', 'experience', 'services', 'pieceIdentite', 'galerieData', 'realisations', 'zones', 'horaires', 'langues', 'promo']) if (patch[k] !== undefined) a[k] = patch[k]
     }
     // Artisan d'exemple : ses infos de profil public sont gardées à part
     if (u.artisanId && !a) {
       const pr = {}
-      for (const k of ['realisations', 'zones', 'horaires', 'langues', 'services', 'description']) if (patch[k] !== undefined) pr[k] = patch[k]
+      for (const k of ['realisations', 'zones', 'horaires', 'langues', 'services', 'description', 'promo']) if (patch[k] !== undefined) pr[k] = patch[k]
       if (Object.keys(pr).length) {
         const cur = d.artisanPatch[u.artisanId] || {}
         d.artisanPatch[u.artisanId] = { ...cur, profil: { ...(cur.profil || {}), ...pr } }
@@ -603,8 +619,9 @@ export async function postuler(emploiId, f) {
 
 // Parcours entreprise : En attente -> Retenu(e) -> Engagé(e)   (ou Non retenu(e))
 const TRANSITIONS_CANDIDATURE = {
-  en_attente: ['acceptee', 'refusee'],
-  acceptee: ['engage', 'refusee'],
+  en_attente: ['acceptee', 'entretien', 'refusee'],
+  acceptee: ['entretien', 'engage', 'refusee'],
+  entretien: ['engage', 'refusee', 'acceptee'],
   refusee: ['acceptee'],
   engage: [],
 }
@@ -618,6 +635,10 @@ export async function changerStatutCandidature(id, statut, contrat = null) {
     if (!e || e.entrepriseUserId !== moi.id) erreur('Cette candidature ne te concerne pas.')
     if (!TRANSITIONS_CANDIDATURE[c.statut]?.includes(statut)) erreur('Action impossible à cette étape.')
     const now = Date.now()
+    if (statut === 'entretien') {
+      if (!contrat?.date || !contrat?.heure || !contrat?.lieu) erreur('Indique la date, l’heure et le lieu de l’entretien.')
+      c.entretien = { date: contrat.date, heure: contrat.heure, lieu: contrat.lieu.trim(), message: (contrat.message || '').trim() }
+    }
     if (statut === 'engage') {
       if (!contrat?.typeContrat || !contrat?.salaire || !contrat?.dateDebut) erreur('Précise le type de contrat, le salaire et la date de début.')
       c.contrat = {
@@ -632,6 +653,7 @@ export async function changerStatutCandidature(id, statut, contrat = null) {
     const textes = {
       acceptee: ['Bonne nouvelle ! Ta candidature est retenue', `${e.entreprise} a retenu ta candidature « ${e.titre} ». Garde ton téléphone allumé : le recruteur va t'appeler. Attends ensuite leur confirmation finale sur MokeeWork.`],
       engage: ['🎉 Félicitations, tu es engagé(e) !', `${e.entreprise} t'engage comme « ${e.titre} ». Contrat ${c.contrat?.typeContrat}${c.contrat?.duree ? ` de ${c.contrat.duree}` : ''}, salaire ${salaireTxt}, début le ${c.contrat ? new Date(c.contrat.dateDebut).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''}. Ouvre ton tableau de bord pour tous les détails.`],
+      entretien: ['Entretien d’embauche', `${e.entreprise} t'invite à un entretien pour « ${e.titre} »${c.entretien ? ` le ${new Date(c.entretien.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${c.entretien.heure}, ${c.entretien.lieu}` : ''}.${c.entretien?.message ? ' ' + c.entretien.message : ''}`],
       refusee: ['Réponse à ta candidature', `${e.entreprise} n’a pas retenu ta candidature « ${e.titre} ». Ne te décourage pas, d’autres offres t’attendent !`],
     }
     notifier(d, c.userId, 'candidature', textes[statut][0], textes[statut][1], '/compte')
@@ -718,8 +740,10 @@ export async function adminVerifierArtisan(artisanId, valeur) {
 }
 export async function adminBannirUtilisateur(userId, valeur) {
   modifier((d) => {
+    adminOuErreur(d)
     const u = d.users.find((x) => x.id === userId)
     if (!u) return
+    if (valeur && (u.role === 'admin' || estEmailAdmin(u.email))) erreur('Impossible de suspendre un administrateur.')
     u.banni = valeur
     if (u.artisanId) d.artisanPatch[u.artisanId] = { ...(d.artisanPatch[u.artisanId] || {}), banni: valeur }
     if (valeur && d.session === userId) d.session = null
@@ -779,4 +803,144 @@ export async function adminVerifierEntreprise(userId, valeur) {
     u.entrepriseVerifiee = valeur
     if (valeur) notifier(d, u.id, 'verification', 'Entreprise vérifiée ✔', 'Le badge « Entreprise vérifiée » apparaît maintenant sur tes offres.', '/compte')
   })
+}
+
+// ======================= ENTREPRISE : outils =======================
+export async function majCandidatureEntreprise(id, patch) {
+  modifier((d) => {
+    const moi = moiOuErreur(d)
+    const c = d.candidatures.find((x) => x.id === id)
+    const e = c && trouverEmploi(d, c.emploiId)
+    if (!e || e.entrepriseUserId !== moi.id) erreur('Accès refusé.')
+    // notes privées, étiquettes, favori : jamais visibles par le candidat
+    c.prive = { ...(c.prive || {}), ...patch }
+  })
+}
+
+function offrePourMoi(d, id) {
+  const moi = moiOuErreur(d)
+  const e = trouverEmploi(d, id)
+  if (!e || e.entrepriseUserId !== moi.id) erreur('Cette offre ne t’appartient pas.')
+  return e
+}
+export async function modifierOffre(id, patch) {
+  await pause()
+  modifier((d) => {
+    const e = offrePourMoi(d, id)
+    const champs = {}
+    for (const k of ['titre', 'description', 'salaire', 'devise', 'periode', 'type', 'domaine', 'quartier', 'lieu', 'experience', 'competences']) if (patch[k] !== undefined) champs[k] = patch[k]
+    if (champs.salaire !== undefined) champs.salaire = Number(champs.salaire)
+    const custom = d.emploisCustom.find((x) => meme(x.id, e.id))
+    if (custom) Object.assign(custom, champs)
+    else d.emploiPatch[e.id] = { ...(d.emploiPatch[e.id] || {}), ...champs }
+  })
+}
+// statut : publiee | pause | cloturee
+export async function changerStatutOffre(id, statut) {
+  modifier((d) => {
+    const e = offrePourMoi(d, id)
+    const custom = d.emploisCustom.find((x) => meme(x.id, e.id))
+    if (custom) {
+      if (custom.statut === 'attente_paiement') erreur('Paie d’abord la publication de cette offre.')
+      custom.statut = statut
+    } else d.emploiPatch[e.id] = { ...(d.emploiPatch[e.id] || {}), statut }
+  })
+}
+export async function dupliquerOffre(id) {
+  return modifier((d) => {
+    const e = offrePourMoi(d, id)
+    const copie = { ...e, id: uid('e'), custom: true, titre: `${e.titre} (copie)`, statut: 'attente_paiement', createdAt: Date.now(), publieLe: null, expireLe: null, joursDepuis: 0 }
+    delete copie.entrepriseUserId
+    copie.entrepriseUserId = d.session
+    d.emploisCustom.unshift(copie)
+    return copie
+  })
+}
+
+// ======================= STATISTIQUES (vues, clics) =======================
+export function compter(type, id) {
+  try {
+    modifier((d) => {
+      d.stats = d.stats || {}
+      const jour = new Date().toISOString().slice(0, 10)
+      const t = (d.stats[type] = d.stats[type] || {})
+      const x = (t[id] = t[id] || { total: 0, jours: {} })
+      x.total += 1
+      x.jours[jour] = (x.jours[jour] || 0) + 1
+    })
+  } catch { /* les statistiques ne doivent jamais bloquer le site */ }
+}
+
+// ======================= ARTISAN : devis, promo, objectif =======================
+export async function enregistrerDevis(doc) {
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    if (!doc.client?.trim()) erreur('Écris le nom du client.')
+    if (!doc.lignes?.length || doc.lignes.some((l) => !l.desc?.trim() || !(Number(l.prix) > 0) || !(Number(l.qte) > 0))) erreur('Chaque ligne doit avoir une description, une quantité et un prix.')
+    d.devis = d.devis || []
+    const n = d.devis.filter((x) => x.userId === moi.id && x.type === doc.type).length + 1
+    const v = { id: doc.id || uid('dv'), userId: moi.id, numero: doc.numero || `${doc.type === 'facture' ? 'FAC' : 'DEV'}-${new Date().getFullYear()}-${String(n).padStart(3, '0')}`, ...doc, date: doc.date || Date.now() }
+    d.devis = [v, ...d.devis.filter((x) => x.id !== v.id)]
+    return v
+  })
+}
+export async function supprimerDevis(id) {
+  modifier((d) => { d.devis = (d.devis || []).filter((x) => !(x.id === id && x.userId === d.session)) })
+}
+
+// ======================= ADMINISTRATION =======================
+function adminOuErreur(d) {
+  const u = d.users.find((x) => x.id === d.session)
+  if (!estAdmin(u)) erreur('Réservé aux administrateurs.')
+  return u
+}
+// Active (ou réinitialise) le mot de passe d'un administrateur, ex. contact@mokeework.com
+export async function adminActiverAdmin(email, motDePasse) {
+  const e = String(email || '').trim().toLowerCase()
+  if (!estEmailAdmin(e)) erreur('Cette adresse n’est pas dans la liste des administrateurs.')
+  if (!motDePasse || motDePasse.length < 10) erreur('Mot de passe : 10 caractères minimum.')
+  adminOuErreur(getDB())
+  const sel = uid('s')
+  const hash = await empreinte(sel, motDePasse)
+  modifier((d) => {
+    let u = d.users.find((x) => x.email?.toLowerCase() === e)
+    if (!u) { u = { id: uid('u'), role: 'admin', espace: 'admin', email: e, nom: 'Administration MokeeWork', telephone: '', quartier: 'Gombe', photo: null, createdAt: Date.now() }; d.users.push(u) }
+    u.role = 'admin'; u.mdpSel = sel; u.mdpHash = hash
+  })
+}
+// Suppression définitive d'un compte et de ce qu'il a publié
+export async function adminSupprimerUtilisateur(userId) {
+  modifier((d) => {
+    const admin = adminOuErreur(d)
+    const u = d.users.find((x) => x.id === userId)
+    if (!u) return
+    if (u.id === admin.id || estEmailAdmin(u.email)) erreur('Impossible de supprimer un administrateur.')
+    d.users = d.users.filter((x) => x.id !== userId)
+    if (u.artisanId) {
+      d.artisansCustom = d.artisansCustom.filter((a) => !meme(a.id, u.artisanId))
+      d.artisanPatch[u.artisanId] = { ...(d.artisanPatch[u.artisanId] || {}), banni: true, supprime: true }
+    }
+    const offres = d.emploisCustom.filter((e) => e.entrepriseUserId === userId).map((e) => String(e.id))
+    d.emploisCustom = d.emploisCustom.filter((e) => e.entrepriseUserId !== userId)
+    // offres d'exemple de cette entreprise : retirées
+    tousLesEmplois(d).filter((e) => e.entrepriseUserId === userId).forEach((e) => { d.emploiPatch[e.id] = { ...(d.emploiPatch[e.id] || {}), statut: 'retiree' } })
+    d.candidatures = d.candidatures.filter((c) => c.userId !== userId && !offres.includes(String(c.emploiId)))
+    d.notifications = d.notifications.filter((n) => n.userId !== userId)
+    d.conversations = d.conversations.filter((c) => c.clientId !== userId && c.artisanUserId !== userId)
+    delete d.favoris[userId]; delete d.favorisEmplois[userId]; delete d.blocages[userId]
+  })
+}
+// Retirer (ou remettre) une offre dangereuse ou trompeuse
+export async function adminRetirerOffre(emploiId, retirer = true) {
+  modifier((d) => {
+    adminOuErreur(d)
+    const custom = d.emploisCustom.find((x) => meme(x.id, emploiId))
+    if (custom) custom.statut = retirer ? 'retiree' : 'publiee'
+    else d.emploiPatch[emploiId] = { ...(d.emploiPatch[emploiId] || {}), statut: retirer ? 'retiree' : 'publiee' }
+    const e = trouverEmploi(d, emploiId)
+    if (retirer) notifier(d, e?.entrepriseUserId, 'verification', 'Offre retirée', `Ton offre « ${e?.titre} » a été retirée par MokeeWork car elle ne respecte pas la politique d’utilisation.`, '/compte?onglet=offres')
+  })
+}
+export async function adminSupprimerCandidature(id) {
+  modifier((d) => { adminOuErreur(d); d.candidatures = d.candidatures.filter((c) => c.id !== id) })
 }

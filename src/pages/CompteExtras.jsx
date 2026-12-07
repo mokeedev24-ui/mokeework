@@ -233,6 +233,7 @@ export function ParcoursCandidat() {
   const [langues, setLangues] = useState(p0.langues || ['Français', 'Lingala'])
   const [experiences, setExperiences] = useState(p0.experiences || [])
   const [cvNom, setCvNom] = useState(p0.cvNom || '')
+  const [visible, setVisible] = useState(Boolean(p0.visibleRecruteurs))
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState('')
 
@@ -246,7 +247,7 @@ export function ParcoursCandidat() {
   async function sauver() {
     setErreur(''); setEnvoi(true)
     try {
-      await majProfil({ parcours: { etudes, filiere: filiere.trim(), competences: competences.split(',').map((x) => x.trim()).filter(Boolean), langues, experiences: experiences.filter((x) => x.poste?.trim()), cvNom } })
+      await majProfil({ parcours: { etudes, filiere: filiere.trim(), competences: competences.split(',').map((x) => x.trim()).filter(Boolean), langues, experiences: experiences.filter((x) => x.poste?.trim()), cvNom, visibleRecruteurs: visible } })
       toast('Parcours enregistré')
     } catch (x) { setErreur(x.message) }
     setEnvoi(false)
@@ -297,6 +298,10 @@ export function ParcoursCandidat() {
           <input type="file" accept={FORMATS_CV} className="sr-only" onChange={choisirCv} />
         </label>
       </div>
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-brand-50 p-3 ring-1 ring-brand/20">
+        <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[#10B981]" />
+        <span className="text-sm"><b className="block">Me rendre visible par les recruteurs</b><span className="text-slate-700">Les entreprises pourront voir mon parcours (sans mon adresse) et me proposer des offres sur WhatsApp.</span></span>
+      </label>
       <ErrorBox message={erreur} />
       <button type="button" disabled={envoi} onClick={sauver} className="btn-cta w-full">{envoi ? <Loader2 className="h-5 w-5 animate-spin" /> : <Save className="h-5 w-5" />} Enregistrer mon parcours</button>
     </div>

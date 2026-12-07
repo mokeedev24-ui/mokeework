@@ -4,6 +4,7 @@ import { ARTISANS } from '../data/artisans'
 import { EMPLOIS } from '../data/emplois'
 import { JOUR } from './db'
 import { coordsArtisan, distanceKm, COORDS } from './geo'
+import { ENTREPRISES_DEMO } from '../data/entreprises'
 
 const meme = (a, b) => String(a) === String(b)
 
@@ -33,7 +34,7 @@ export function enrichirArtisan(a0, db) {
     verifie,
     documentsOk,
     disponible: p.disponible ?? a.disponible,
-    banni: Boolean(p.banni || user?.banni),
+    banni: Boolean(p.banni || p.supprime || user?.banni),
     userId: user?.id || null,
     coords: coordsArtisan(a),
   }
@@ -66,7 +67,7 @@ export const distanceArtisan = (a, pos) => (pos ? distanceKm(pos, a.coords) : nu
 export function tousLesEmplois(db) {
   const now = Date.now()
   const entUser = (nom) => db.users.find((u) => u.role === 'entreprise' && u.entreprise === nom)?.id || null
-  const base = EMPLOIS.map((e) => ({ ...e, statut: db.emploiPatch[e.id]?.statut || 'publiee', entrepriseUserId: entUser(e.entreprise) }))
+  const base = EMPLOIS.map((e) => ({ ...e, ...(db.emploiPatch[e.id] || {}), statut: db.emploiPatch[e.id]?.statut || 'publiee', entrepriseUserId: entUser(e.entreprise) }))
   const custom = db.emploisCustom.map((e) => ({
     ...e,
     joursDepuis: e.publieLe ? Math.floor((now - e.publieLe) / JOUR) : 0,
@@ -103,6 +104,7 @@ export const STATUTS_DEMANDE = {
 export const STATUTS_CANDIDATURE = {
   en_attente: { label: 'En attente', cls: 'bg-amber-50 text-amber-700' },
   acceptee: { label: 'Retenu(e)', cls: 'bg-sky-50 text-sky-700' },
+  entretien: { label: 'Entretien prévu', cls: 'bg-violet-50 text-violet-700' },
   engage: { label: 'Engagé(e)', cls: 'bg-brand text-white' },
   refusee: { label: 'Non retenu(e)', cls: 'bg-slate-100 text-slate-500' },
 }
@@ -114,3 +116,27 @@ export const STATUTS_PAIEMENT = {
 export const METHODES = {
   mokeepay: 'MokeePay', orange: 'Orange Money', airtel: 'Airtel Money', especes: 'Espèces',
 }
+
+// ---------- Entreprises (page publique, cartes d'offres) ----------
+
+// photos : { facade: { cle } | { unsplash }, rue, interieur, equipe }
+export function entreprisePublique(db, userId) {
+  const u = db.users.find((x) => x.id === userId && x.role !== 'admin')
+  if (!u || !u.entreprise) return null
+  const demo = ENTREPRISES_DEMO[u.entreprise] || {}
+  const photos = {}
+  for (const k of ['facade', 'rue', 'interieur', 'equipe']) {
+    if (u.photosEntreprise?.[k]) photos[k] = { cle: u.photosEntreprise[k] }
+    else if (demo.photos?.[k]) photos[k] = { unsplash: demo.photos[k] }
+  }
+  const offres = tousLesEmplois(db).filter((e) => e.entrepriseUserId === u.id)
+  return {
+    id: u.id, nom: u.entreprise, logo: u.photo || null, couleur: offres[0]?.couleur || '#0B2545',
+    photos, description: u.description || demo.description || '',
+    secteur: u.infosEntreprise?.secteur || demo.secteur || '', taille: u.infosEntreprise?.taille || demo.taille || '',
+    site: u.infosEntreprise?.site || '', quartier: u.quartier, adresse: u.adresse,
+    verifiee: Boolean(u.entrepriseVerifiee), banni: Boolean(u.banni), telephone: u.telephone, email: u.email,
+    offres, offresEnLigne: offres.filter((e) => e.statut === 'publiee'),
+  }
+}
+export const entrepriseDeLOffre = (db, e) => (e?.entrepriseUserId ? entreprisePublique(db, e.entrepriseUserId) : null)

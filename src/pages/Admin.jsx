@@ -1,33 +1,32 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { Lock, Users, Hammer, Building2, ClipboardList, Wallet, Flag, BadgeCheck, Ban, Check, X, Crown, Search, RotateCcw, Eye } from 'lucide-react'
 import { Badge, Onglets, Modal, Vide, toast, dateHeure, PremiumBadge } from '../components/ui'
 import Img from '../components/Img'
-import { useDB, reinitialiser } from '../services/db'
+import { useDB, useMoi, reinitialiser } from '../services/db'
 import { tousLesArtisans, trouverArtisan, STATUTS_DEMANDE, STATUTS_PAIEMENT, METHODES } from '../services/selectors'
 import { adminVerifierArtisan, adminBannirUtilisateur, adminTraiterSignalement, confirmerPaiement, refuserPaiement, afficherTel } from '../services/api'
 import { norm } from '../lib/utils'
 import { formatMontant, versCDF, taux as lireTaux } from '../lib/monnaie'
 import { adminDefinirTaux, adminRetirerRealisation, adminVerifierEntreprise } from '../services/api'
 import { ImageStockee } from '../components/Realisations'
-import { ADMIN_PIN, DEMO_MODE } from '../config'
+import { DEMO_MODE } from '../config'
+import { estAdmin, deconnexion } from '../services/api'
+import { BoutonSupprimer, BlocEntreprises, BlocCandidats, BlocCandidatures, BlocUtilisateurs, ActivationAdmin, Inscriptions } from './AdminBlocs'
 
-// Page cachée : aucun lien sur le site. Accès : mokeework.com/admin + code.
+// Espace administrateur : réservé aux comptes administrateurs (connexion Google ou e-mail + mot de passe)
 export default function Admin() {
-  const [ok, setOk] = useState(() => { try { return sessionStorage.getItem('mw_admin') === '1' } catch { return false } })
-  const [pin, setPin] = useState('')
-  if (!ok) {
+  const moi = useMoi()
+  if (!moi) return <Navigate to="/bienvenue?suite=/admin" replace />
+  if (!estAdmin(moi)) {
     return (
-      <section className="min-h-[70vh] bg-night py-16">
-        <form className="card mx-auto max-w-sm space-y-4 p-6" onSubmit={(e) => {
-          e.preventDefault()
-          if (pin === ADMIN_PIN) { try { sessionStorage.setItem('mw_admin', '1') } catch { /* */ } setOk(true) } else toast('Code incorrect', 'err')
-        }}>
-          <Lock className="h-8 w-8 text-night" />
-          <h1 className="text-2xl font-extrabold">Administration</h1>
-          <input value={pin} onChange={(e) => setPin(e.target.value)} type="password" inputMode="numeric" autoFocus className="field text-center text-2xl tracking-[.5em]" aria-label="Code admin" />
-          <button className="btn-cta w-full">Entrer</button>
-        </form>
+      <section className="min-h-[70vh] bg-slate-50 py-16">
+        <div className="card mx-auto max-w-sm space-y-3 p-6 text-center">
+          <Lock className="mx-auto h-8 w-8 text-night" />
+          <h1 className="text-2xl font-extrabold">Accès réservé</h1>
+          <p className="text-slate-600">Cette page est réservée à l'administration de MokeeWork.</p>
+          <Link to="/" className="btn-cta w-full">Retour à l'accueil</Link>
+        </div>
       </section>
     )
   }
@@ -36,7 +35,8 @@ export default function Admin() {
 
 function Tableau() {
   const db = useDB()
-  const [onglet, setOnglet] = useState('artisans')
+  const moiAdmin = useMoi()
+  const [onglet, setOnglet] = useState('accueil')
   const [q, setQ] = useState('')
   const [docs, setDocs] = useState(null)
   const artisans = tousLesArtisans(db)
@@ -58,8 +58,8 @@ function Tableau() {
     <section className="min-h-[70vh] bg-slate-50 pb-16">
       <div className="bg-night py-8 text-white">
         <div className="container-x flex flex-wrap items-center justify-between gap-3">
-          <div><h1 className="text-3xl font-extrabold tracking-tight">Administration</h1><p className="text-slate-300">Tableau de contrôle MokeeWork</p></div>
-          <button onClick={() => { try { sessionStorage.removeItem('mw_admin') } catch { /* */ } location.reload() }} className="btn !bg-white/10 text-white ring-1 ring-white/20">Quitter</button>
+          <div><h1 className="text-3xl font-extrabold tracking-tight">Administration</h1><p className="text-slate-300">Connecté : {moiAdmin?.email}</p></div>
+          <button onClick={() => { deconnexion(); toast('Déconnecté') }} className="btn !bg-white/10 text-white ring-1 ring-white/20">Se déconnecter</button>
         </div>
       </div>
       <div className="container-x mt-6 space-y-5">
@@ -70,17 +70,26 @@ function Tableau() {
           ))}
         </div>
         <Onglets actif={onglet} onChange={setOnglet} items={[
-          { id: 'artisans', label: 'Artisans', n: enAttenteVerif.length },
+          { id: 'accueil', label: 'Vue générale' },
+          { id: 'entreprises', label: 'Suivre les entreprises' },
+          { id: 'artisans', label: 'Suivre les artisans', n: enAttenteVerif.length },
+          { id: 'candidats', label: 'Suivre les candidats' },
+          { id: 'candidatures', label: 'Voir les candidatures' },
+          { id: 'users', label: 'Gérer les utilisateurs' },
           { id: 'paiements', label: 'Paiements', n: paiementsAttente.length },
           { id: 'signalements', label: 'Signalements', n: signalNouveaux.length },
-          { id: 'users', label: 'Comptes' },
           { id: 'commandes', label: 'Commandes' },
           { id: 'reglages', label: 'Réglages' },
         ]} />
-        {['artisans', 'users'].includes(onglet) && (
+        {onglet === 'artisans' && (
           <label className="flex items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200 sm:max-w-sm"><Search className="h-4 w-4 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, métier, téléphone…" className="h-11 w-full bg-transparent outline-none" /></label>
         )}
 
+        {onglet === 'accueil' && <Inscriptions ouvrir={setOnglet} />}
+        {onglet === 'entreprises' && <BlocEntreprises />}
+        {onglet === 'candidats' && <BlocCandidats />}
+        {onglet === 'candidatures' && <BlocCandidatures />}
+        {onglet === 'users' && <BlocUtilisateurs />}
         {onglet === 'artisans' && (
           <ul className="space-y-2">
             {artisans.filter((a) => filtre(`${a.nom} ${a.metier} ${a.quartier} ${a.telephone}`)).sort((x, y) => Number(y.documentsOk && !y.verifie) - Number(x.documentsOk && !x.verifie)).map((a) => (
@@ -100,7 +109,8 @@ function Tableau() {
                   <button disabled={!a.documentsOk} onClick={() => { adminVerifierArtisan(a.id, !a.verifie); toast(a.verifie ? 'Badge retiré' : 'Artisan vérifié') }} className={`btn !px-3 !py-2 text-sm ${a.verifie ? 'bg-slate-100 text-slate-600' : 'bg-brand text-white'}`} title={a.documentsOk ? '' : 'Pièce d’identité + photo nécessaires'}>
                     <BadgeCheck className="h-4 w-4" /> {a.verifie ? 'Retirer' : 'Vérifier'}
                   </button>
-                  {a.userId && <button onClick={() => { adminBannirUtilisateur(a.userId, !a.banni); toast(a.banni ? 'Compte réactivé' : 'Compte banni') }} className="btn-cta !px-3 !py-2 text-sm"><Ban className="h-4 w-4" /> {a.banni ? 'Réactiver' : 'Bannir'}</button>}
+                  {a.userId && <button onClick={() => { adminBannirUtilisateur(a.userId, !a.banni); toast(a.banni ? 'Compte réactivé' : 'Compte suspendu') }} className="btn !px-3 !py-2 text-sm bg-rouge-50 text-rouge-700"><Ban className="h-4 w-4" /> {a.banni ? 'Réactiver' : 'Suspendre'}</button>}
+                  {a.userId && <BoutonSupprimer userId={a.userId} nom={a.nom} />}
                 </div>
               </li>
             ))}
@@ -146,22 +156,7 @@ function Tableau() {
           </ul>
         ))}
 
-        {onglet === 'users' && (
-          <ul className="card divide-y divide-slate-100">
-            {users.filter((u) => filtre(`${u.nom} ${u.entreprise || ''} ${u.telephone} ${u.role}`)).map((u) => (
-              <li key={u.id} className="flex items-center gap-3 p-3">
-                <div className="min-w-0 flex-1"><p className="truncate font-semibold">{u.entreprise || u.nom} {u.banni && <span className="chip bg-rouge text-white">Banni</span>}</p><p className="text-xs text-slate-600">{u.role} · {afficherTel(u.telephone)} · {u.quartier}</p></div>
-                {u.role === 'entreprise' && (
-                  <button onClick={() => { adminVerifierEntreprise(u.id, !u.entrepriseVerifiee); toast(u.entrepriseVerifiee ? 'Badge retiré' : 'Entreprise vérifiée') }} disabled={!u.infosEntreprise?.rccm && !u.entrepriseVerifiee} title={u.infosEntreprise?.rccm ? `RCCM : ${u.infosEntreprise.rccm}` : 'RCCM non renseigné'}
-                    className={`btn !px-3 !py-2 text-sm ${u.entrepriseVerifiee ? 'bg-slate-100' : 'bg-brand text-white'}`}><BadgeCheck className="h-4 w-4" /> {u.entrepriseVerifiee ? 'Retirer' : 'Vérifier'}</button>
-                )}
-                <button onClick={() => adminBannirUtilisateur(u.id, !u.banni)} className={`btn !px-3 !py-2 text-sm ${u.banni ? 'bg-slate-100' : 'bg-rouge-50 text-rouge-700'}`}>{u.banni ? 'Réactiver' : 'Bannir'}</button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {onglet === 'reglages' && <Reglages />}
+        {onglet === 'reglages' && <><Reglages /><ActivationAdmin /></>}
 
         {onglet === 'commandes' && (!db.demandes.length ? <Vide titre="Aucune commande" /> : (
           <ul className="card divide-y divide-slate-100">

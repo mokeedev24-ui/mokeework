@@ -27,6 +27,6 @@
 /* Impression d'un reçu de paiement : seul le reçu est imprimé */
 @media print {
   body * { visibility: hidden !important; }
-  #recu, #recu * { visibility: visible !important; }
-  #recu { position: absolute; inset: 0 auto auto 0; width: 100%; }
+  #recu, #recu *, .imprimable, .imprimable * { visibility: visible !important; }
+  #recu, .imprimable { position: absolute; inset: 0 auto auto 0; width: 100%; }
 }

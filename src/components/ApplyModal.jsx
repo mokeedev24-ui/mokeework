@@ -1,3 +1,5 @@
+import { useNavigate } from 'react-router-dom'
+import { exigerCompte } from '../lib/compte'
 import { useEffect, useState } from 'react'
 import { X, Send, Loader2 } from 'lucide-react'
 import { CompanyLogo } from './JobCard'
@@ -11,7 +13,19 @@ import { cvEnregistre } from '../pages/CompteExtras'
 import { useMonnaie } from '../lib/monnaie'
 import { QUARTIERS } from '../data/referentiels'
 
+// Sans compte : on passe d'abord par la connexion (une seule fois), puis retour à l'offre
 export default function ApplyModal({ job, onClose }) {
+  const moi = useMoi()
+  if (!moi) return <DemanderCompte job={job} onClose={onClose} />
+  return <FormulaireCandidature job={job} onClose={onClose} />
+}
+function DemanderCompte({ job, onClose }) {
+  const nav = useNavigate()
+  useEffect(() => { onClose(); exigerCompte(nav, `/offre/${job.id}?postuler=1`) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
+}
+
+function FormulaireCandidature({ job, onClose }) {
   const [etat, setEtat] = useState('form') // form | envoi | ok
   const [erreur, setErreur] = useState('')
   const moi = useMoi()

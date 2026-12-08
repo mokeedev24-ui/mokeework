@@ -20,6 +20,7 @@ import { useMonnaie } from '../lib/monnaie'
 import { QUARTIERS, METIERS } from '../data/referentiels'
 import { TARIFS, SITE } from '../config'
 import { lireConfig } from '../lib/configDistante'
+import { memoriserSuite, reprendreSuite, lireSuite, espacePourSuite } from '../lib/compte'
 import { waLink } from '../lib/utils'
 
 // ======================= 1. Connexion =======================
@@ -35,18 +36,17 @@ export function Bienvenue() {
   const [erreur, setErreur] = useState('')
   const [oubli, setOubli] = useState(false)
 
-  if (moi) return <Navigate to={moi.role === 'admin' && suite === '/' ? '/admin' : suite} replace />
+  if (suite !== '/') memoriserSuite(suite)
+  if (moi) { if (suite !== '/') reprendreSuite(); return <Navigate to={moi.role === 'admin' && suite === '/' ? '/admin' : suite} replace /> }
   if (db.connexionEnCours) return <Navigate to="/espace" replace />
 
   async function soumettre(ev) {
     ev.preventDefault()
-    const fd = new FormData(ev.currentTarget)
-    const f = Object.fromEntries(fd)
-    f.interets = fd.getAll('interets'); f.domainesFormation = fd.getAll('domainesFormation')
+    const f = Object.fromEntries(new FormData(ev.currentTarget))
     setErreur(''); setCharge(true)
     try {
       const r = mode === 'connexion' ? await connexionEmail(f) : await creerCompteEmail(f)
-      nav(r.admin ? '/admin' : r.nouveau ? '/espace' : suite, { replace: true })
+      nav(r.admin ? '/admin' : r.nouveau ? '/espace' : (reprendreSuite() || suite), { replace: true })
     } catch (x) { setErreur(x.message) }
     setCharge(false)
   }
@@ -54,7 +54,7 @@ export function Bienvenue() {
     setErreur('')
     try {
       const r = await connexionGoogle(profil)
-      nav(r.admin ? '/admin' : r.nouveau ? '/espace' : suite, { replace: true })
+      nav(r.admin ? '/admin' : r.nouveau ? '/espace' : (reprendreSuite() || suite), { replace: true })
     } catch (x) { setErreur(x.message) }
   }
 
@@ -186,6 +186,7 @@ export function ChoixEspace() {
   const db = useDB()
   const nav = useNavigate()
   const c = db.connexionEnCours
+  const conseil = espacePourSuite(lireSuite())
   if (!moi && !c) return <Navigate to="/bienvenue" replace />
 
   async function choisir(id) {
@@ -194,7 +195,7 @@ export function ChoixEspace() {
     if (moi && espaceComplet(moi, id)) {
       await changerEspace(id)
       toast(`Tu es dans l'espace « ${ESPACES[id]} »`)
-      return nav(id === 'candidat' ? '/emplois' : '/artisans', { replace: true })
+      return nav(reprendreSuite() || (id === 'candidat' ? '/emplois' : '/artisans'), { replace: true })
     }
     nav(`/espace/${id === 'candidat' ? 'emploi' : 'client'}`)
   }
@@ -209,6 +210,7 @@ export function ChoixEspace() {
         </div>
       </div>
       <div className="container-x -mt-10 max-w-xl space-y-3">
+        {conseil && <p className="card flex items-start gap-2 p-4 text-sm font-semibold text-night ring-2 ring-brand"><Check className="mt-0.5 h-4 w-4 shrink-0 text-brand" /> Pour continuer là où tu étais, choisis « {BLOCS.find((b) => b.id === conseil)?.titre} ». Tu y reviens juste après.</p>}
         {BLOCS.map(({ id, titre, texte, icon: Icon, couleur }) => {
           const actif = moi && (id === moi.role || (id === 'pro' && ['artisan', 'entreprise'].includes(moi.role)) || (id === 'formation' && ['apprenant', 'formateur'].includes(moi.role)))
           return (
@@ -218,6 +220,7 @@ export function ChoixEspace() {
                 <span className="block text-lg font-extrabold">{titre}</span>
                 <span className="text-sm text-slate-600">{texte}</span>
                 {actif && <span className="chip mt-1 bg-night text-white">Espace actuel</span>}
+                {!actif && conseil === id && <span className="chip mt-1 bg-brand text-white">Conseillé pour continuer</span>}
               </span>
               <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
             </button>
@@ -240,7 +243,7 @@ export function EspacePro() {
   async function aller(type) {
     if (moi && espaceComplet(moi, type)) {
       await changerEspace(type)
-      return nav(type === 'artisan' ? '/publier' : '/publier?onglet=entreprise')
+      return nav(reprendreSuite() || (type === 'artisan' ? '/publier' : '/publier?onglet=entreprise'))
     }
     nav(`/espace/${type}`)
   }
@@ -315,7 +318,9 @@ export function FormulaireEspace() {
   }
   async function soumettre(ev) {
     ev.preventDefault()
-    const f = Object.fromEntries(new FormData(ev.currentTarget))
+    const fd = new FormData(ev.currentTarget)
+    const f = Object.fromEntries(fd)
+    f.interets = fd.getAll('interets'); f.domainesFormation = fd.getAll('domainesFormation')
     if (f.metier === 'Autre') f.metier = (f.autreMetier || '').trim()
     if (espace === 'artisan' && !moi?.artisanId) {
       const pb = problemeRealisations(realisations)
@@ -329,7 +334,7 @@ export function FormulaireEspace() {
     try {
       await rejoindreEspace(espace, { ...f, photo, pieceIdentite: piece, realisations, photosEntreprise: photosEnt })
       toast('Profil enregistré. Bienvenue !')
-      nav(SUITE[espace], { replace: true })
+      nav(reprendreSuite() || SUITE[espace], { replace: true })
     } catch (x) { setErreur(x.message); window.scrollTo({ top: 0, behavior: 'smooth' }) }
     setEnvoi(false)
   }

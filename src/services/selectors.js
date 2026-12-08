@@ -79,7 +79,7 @@ export const emploisPublies = (db) => tousLesEmplois(db).filter((e) => e.statut 
 export const trouverEmploi = (db, id) => tousLesEmplois(db).find((e) => meme(e.id, id))
 
 export const dejaPostule = (db, emploiId, moiId) =>
-  db.candidatures.some((c) => meme(c.emploiId, emploiId) && (moiId ? c.userId === moiId : c.userId === null))
+  db.candidatures.some((c) => meme(c.emploiId, emploiId) && Boolean(moiId) && c.userId === moiId)
 
 // ---------- Divers ----------
 export const cleFavoris = (moi) => moi?.id || 'invite'
@@ -184,7 +184,9 @@ export function etatFormation(db, f, now = Date.now()) {
 }
 
 export const toutesFormations = (db) => db.formations || []
-export const trouverFormation = (db, id) => toutesFormations(db).find((f) => String(f.id) === String(id))
+export const trouverFormation = (db, id) => toutesFormations(db).find((f) => String(f.id) === String(id) || (f.slug && f.slug === String(id).toLowerCase()))
+// Lien court permanent d'une formation
+export const lienFormation = (f, complet = true) => `${complet ? 'https://' : ''}mokeework.com/f/${f.slug || f.id}`
 // Formations visibles par le public (formateur non suspendu, formation payée et pas retirée)
 export function formationsVisibles(db) {
   const bannis = new Set(db.users.filter((u) => u.banni).map((u) => u.id))

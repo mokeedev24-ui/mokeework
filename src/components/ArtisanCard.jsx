@@ -1,3 +1,4 @@
+import { useAvecCompte } from '../lib/compte'
 import { Link } from 'react-router-dom'
 import { BadgeCheck, MapPin, Phone, Briefcase, Navigation } from 'lucide-react'
 import FavButton from './FavButton'
@@ -10,6 +11,7 @@ import { useMonnaie } from '../lib/monnaie'
 import { formatCDF, waArtisan, telLink } from '../lib/utils'
 
 export default function ArtisanCard({ a, full = false, distance }) {
+  const avecCompte = useAvecCompte()
   const { fmt } = useMonnaie()
   // réalisations (la photo « au travail » en dernier : la carte montre d'abord les travaux finis)
   const reals = [...(a.realisations || [])].sort((x, y) => Number(x.auTravail) - Number(y.auTravail))
@@ -56,11 +58,11 @@ export default function ArtisanCard({ a, full = false, distance }) {
         )}
         <p className="mt-3 text-sm text-slate-600">À partir de <span className="whitespace-nowrap text-lg font-extrabold text-night">{fmt(a.prix, a.devise)}</span></p>
         <div className={`mt-4 grid gap-2 ${full ? 'grid-cols-[auto_auto_1fr]' : 'grid-cols-[auto_1fr]'} mt-auto pt-4`}>
-          <a href={waArtisan(a)} onClick={() => compter('clicsWa', a.id)} target="_blank" rel="noopener noreferrer" className="btn-wa !px-3.5" aria-label={`Contacter ${a.prenom} sur WhatsApp`}>
+          <a href={waArtisan(a)} onClick={(ev) => avecCompte(ev, () => compter('clicsWa', a.id))} target="_blank" rel="noopener noreferrer" className="btn-wa !px-3.5" aria-label={`Contacter ${a.prenom} sur WhatsApp`}>
             <WhatsAppIcon />{!full && <span>WhatsApp</span>}
           </a>
           {full && (
-            <a href={telLink(a.telephone)} className="btn-ghost !px-3.5" aria-label={`Appeler ${a.prenom}`}><Phone className="h-5 w-5" /></a>
+            <a href={telLink(a.telephone)} onClick={(ev) => avecCompte(ev)} className="btn-ghost !px-3.5" aria-label={`Appeler ${a.prenom}`}><Phone className="h-5 w-5" /></a>
           )}
           <Link to={`/artisan/${a.id}`} className="btn-cta">Voir profil</Link>
         </div>

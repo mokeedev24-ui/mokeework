@@ -43,6 +43,7 @@ function parent(pathname, search) {
     ['/artisan/:id', '/artisans'],
     ['/offre/:id', '/emplois'],
     ['/formation/:id', '/formations'],
+    ['/f/:id', '/formations'],
     ['/formations/publier', '/compte?onglet=formations'],
     ['/entreprise/:id', '/emplois'],
     ['/demande', q.get('artisan') ? `/artisan/${q.get('artisan')}` : '/artisans'],
@@ -88,7 +89,7 @@ const TITRES = [
   ['/espace', 'Choisir mon espace'], ['/espace/:type', 'Mon profil'],
   ['/aide', 'Aide'], ['/parametres', 'Paramètres'], ['/politique-utilisation', "Politique d'utilisation"],
   ['/offre/:id', "Offre d'emploi"], ['/entreprise/:id', 'Entreprise'],
-  ['/formations', 'Formations'], ['/formations/publier', 'Publier une formation'], ['/formation/:id', 'Formation'], ['/espace/formation', 'Formation'],
+  ['/formations', 'Formations'], ['/formations/publier', 'Publier une formation'], ['/formation/:id', 'Formation'], ['/f/:id', 'Formation'], ['/formation', 'Formations'], ['/espace/formation', 'Formation'],
 ]
 const titrePour = (p) => TITRES.find(([m]) => matchPath(m, p))?.[1] || 'MokeeWork'
 

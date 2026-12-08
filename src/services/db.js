@@ -9,6 +9,7 @@ import { useSyncExternalStore } from 'react'
 import { ARTISANS } from '../data/artisans'
 import { EMPLOIS } from '../data/emplois'
 import { FORMATEURS_DEMO, formationsDemo } from '../data/formations'
+import { slugUnique } from '../lib/slug'
 
 const KEY = 'mokeework_db_v1'
 const JOUR = 86400000
@@ -151,6 +152,11 @@ function migrer(db) {
     })
     formationsDemo(now).forEach((f) => { if (!db.formations.some((x) => x.id === f.id)) db.formations.push(f) })
     db.version = 7
+  }
+  if (db.version < 8) {
+    // v8 : lien court permanent pour chaque formation (mokeework.com/f/...)
+    ;(db.formations || []).forEach((f) => { if (!f.slug) f.slug = slugUnique(f.titre, db.formations.map((x) => x.slug)) })
+    db.version = 8
   }
   return db
 }

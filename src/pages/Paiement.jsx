@@ -5,7 +5,8 @@ import { Field, ErrorBox, SuccessBox } from '../components/FormBits'
 import { WhatsAppIcon } from '../components/Icons'
 import { Badge, Vide, Modal, dateCourte, dateHeure, toast, PremiumBadge } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
-import { trouverArtisan, STATUTS_PAIEMENT, METHODES } from '../services/selectors'
+import { trouverArtisan, STATUTS_PAIEMENT, METHODES, lienFormation } from '../services/selectors'
+import { BlocPartage } from '../components/Partage'
 import { creerPaiement, confirmerPaiement, montantPour, afficherTel } from '../services/api'
 import { waLink } from '../lib/utils'
 import { useMonnaie, formatMontant, taux as lireTaux } from '../lib/monnaie'
@@ -153,6 +154,10 @@ export function Paiement() {
                 <p className="mt-1 text-sm text-amber-900">Référence <b className="font-mono">{pFinal.reference}</b>. Dès que notre équipe confirme, tu reçois une notification et ton reçu.</p>
                 <a href={waLink(SITE.whatsapp, `Bonjour MokeeWork, paiement ${pFinal.reference} de ${formatMontant(pFinal.montant, pFinal.devise)} (${METHODES[pFinal.methode]}).`)} target="_blank" rel="noopener noreferrer" className="btn-wa mt-3"><WhatsAppIcon /> Prévenir MokeeWork</a>
               </div>
+            )}
+            {objet === 'formation' && pFinal.statut === 'confirme' && formation && (
+              <BlocPartage compact titre="Le lien de ta formation (il ne change jamais)" lien={lienFormation(formation)}
+                message={`🎓 Formation : ${formation.titre} – ${formation.organisme}. Inscription gratuite sur MokeeWork :`} />
             )}
             <div className="grid grid-cols-2 gap-2">
               <Link to="/paiements" className="btn-ghost">Mes paiements</Link>

@@ -43,10 +43,14 @@ const TITRES = {
   '/securite': 'Comment éviter les arnaques – MokeeWork',
   '/bienvenue': 'Bienvenue sur MokeeWork',
   '/espace': 'Choisis ton espace – MokeeWork',
+  '/formations': 'Formations gratuites en RDC – MokeeWork',
+  '/formation': 'Formations gratuites en RDC – MokeeWork',
 }
 
 // Pages visibles sans être connecté (le reste passe d'abord par le pré-site)
-const PUBLIQUES = ['/bienvenue', '/connexion', '/espace', '/espace/:type', '/mentions-legales', '/cgv', '/confidentialite', '/politique-utilisation', '/aide', '/contact', '/a-propos', '/securite', '/admin']
+// Visibles aussi sans compte (arrivée par un lien partagé) : le compte n'est demandé qu'au moment d'agir
+const VITRINE = ['/artisans', '/artisan/:id', '/emplois', '/offre/:id', '/entreprise/:id', '/formations', '/formation', '/formation/:id', '/f/:id']
+const PUBLIQUES = [...VITRINE, '/bienvenue', '/connexion', '/espace', '/espace/:type', '/mentions-legales', '/cgv', '/confidentialite', '/politique-utilisation', '/aide', '/contact', '/a-propos', '/securite', '/admin']
 const PRE_SITE = ['/bienvenue', '/espace', '/espace/:type']
 const correspond = (liste, p) => liste.some((m) => matchPath(m, p))
 
@@ -92,6 +96,8 @@ export default function App() {
           <Route path="/formations" element={<Formations />} />
           <Route path="/formations/publier" element={<PublierFormation />} />
           <Route path="/formation/:id" element={<FormationDetail />} />
+          <Route path="/formation" element={<Formations />} />
+          <Route path="/f/:id" element={<FormationDetail />} />
           <Route path="/espace/:type" element={<FormulaireEspace />} />
           <Route path="/artisans" element={<PourEspace interdit="candidat"><Artisans /></PourEspace>} />
           <Route path="/artisan/:id" element={<PourEspace interdit="candidat"><ArtisanProfile /></PourEspace>} />

@@ -14,7 +14,9 @@ import { WhatsAppIcon } from '../components/Icons'
 import { Field, ErrorBox } from '../components/FormBits'
 import { Modal, Badge, Vide, toast, dateCourte } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
-import { formationsVisibles, trouverFormation, etatFormation, formateurDe, monInscription, STATUTS_INSCRIPTION } from '../services/selectors'
+import { formationsVisibles, trouverFormation, etatFormation, formateurDe, monInscription, STATUTS_INSCRIPTION, lienFormation } from '../services/selectors'
+import { BlocPartage } from '../components/Partage'
+import { exigerCompte } from '../lib/compte'
 import { inscrireFormation, annulerInscriptionFormation, publierFormation, modifierFormation, compter, afficherTel } from '../services/api'
 import { DOMAINES_FORMATION, domaineFormation, VILLES, NIVEAUX_FORMATION, MODES_FORMATION, NIVEAUX_ETUDES } from '../data/formations'
 import { QUARTIERS } from '../data/referentiels'
@@ -218,6 +220,7 @@ export function FormationDetail() {
   const db = useDB()
   const moi = useMoi()
   const nav = useNavigate()
+  const [paramsDetail, setParamsDetail] = useSearchParams()
   const [inscrire, setInscrire] = useState(false)
   const [recu, setRecu] = useState(null)
   const [zoom, setZoom] = useState(null)
@@ -225,6 +228,11 @@ export function FormationDetail() {
   useEffect(() => { if (f && f.formateurUserId !== moi?.id) compter('vuesFormation', f.id) }, [f?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const formateur = f && formateurDe(db, f)
   const proprietaire = f && moi?.id === f.formateurUserId
+  // Retour après connexion : on rouvre directement le formulaire d'inscription
+  useEffect(() => {
+    if (paramsDetail.get('inscrire') && moi && f && !proprietaire && !monInscription(db, f.id, moi.id) && etatFormation(db, f).ouverte) setInscrire(true)
+    if (paramsDetail.get('inscrire')) { const p = new URLSearchParams(paramsDetail); p.delete('inscrire'); setParamsDetail(p, { replace: true }) }
+  }, [moi?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!f || (!proprietaire && (!['publiee', 'pause'].includes(f.statut) || formateur?.banni))) return <NotFound />
   const et = etatFormation(db, f)
   const dom = domaineFormation(f.domaine)
@@ -232,9 +240,10 @@ export function FormationDetail() {
   const autres = db.formations.filter((x) => x.formateurUserId === f.formateurUserId && x.id !== f.id && x.statut === 'publiee' && etatFormation(db, x).cle !== 'terminee')
   const photos = TYPES_PHOTOS_FORMATION.filter((t) => f.photos?.[t.cle])
   const carte = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([f.adresse, f.commune, f.ville, 'RDC'].filter(Boolean).join(', '))}`
-  const partager = `Formation gratuite sur MokeeWork : ${f.titre} (${f.organisme}), début le ${jourCourt(f.dateDebut)}. Inscris-toi : https://${SITE.domaine}/formation/${f.id}`
+  const partager = `Formation gratuite sur MokeeWork : ${f.titre} (${f.organisme}), début le ${jourCourt(f.dateDebut)}. Inscris-toi : ${lienFormation(f)}`
+  const messagePartage = `🎓 Formation gratuite sur MokeeWork : ${f.titre} – ${f.organisme}, ${lieuTexte(f)}. Début le ${jourCourt(f.dateDebut)}. Inscris-toi ici :`
   function cliquerInscrire() {
-    if (!moi) return nav(`/bienvenue?suite=/formation/${f.id}`)
+    if (!moi) return exigerCompte(nav, `/formation/${f.id}?inscrire=1`)
     setInscrire(true)
   }
 
@@ -279,6 +288,10 @@ export function FormationDetail() {
             </dl>
             <div className="mt-4"><BarrePlaces et={et} places={f.places} /></div>
           </div>
+
+          <BlocPartage lien={lienFormation(f)} message={messagePartage} qr={proprietaire} nomFichier={`qr-${f.slug || f.id}`}
+            titre={proprietaire ? 'Le lien de ta formation' : 'Invite tes amis'}
+            aide={proprietaire ? 'Ce lien ne change jamais. Publie-le sur WhatsApp, Facebook, TikTok, Instagram : les gens arrivent directement ici et s’inscrivent.' : 'Envoie ce lien à tes amis : ils arrivent directement sur cette formation et peuvent s’inscrire gratuitement.'} />
 
           <div className="card p-5">
             <h2 className="text-lg font-extrabold">Ce que tu vas apprendre</h2>

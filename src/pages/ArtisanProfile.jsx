@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useAvecCompte, exigerCompte } from '../lib/compte'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, BadgeCheck, MapPin, Briefcase, Phone, Languages, X, ChevronLeft, ChevronRight, Share2, ClipboardList, MessageCircle, Star, ShieldAlert, HardHat, Clock, Navigation } from 'lucide-react'
 import { ImageStockee } from '../components/Realisations'
@@ -24,6 +25,7 @@ export default function ArtisanProfile() {
   const db = useDB()
   const moi = useMoi()
   const nav = useNavigate()
+  const avecCompte = useAvecCompte()
   const a = trouverArtisan(db, id)
   const [zoom, setZoom] = useState(null)
   const { fmt } = useMonnaie()
@@ -50,7 +52,7 @@ export default function ArtisanProfile() {
   const aNoter = moi && db.demandes.find((d) => d.clientId === moi.id && String(d.artisanId) === String(a.id) && d.statut === 'terminee' && !d.avisLaisse)
 
   async function discuter() {
-    if (!moi) return nav(`/bienvenue?suite=${encodeURIComponent(`/artisan/${a.id}`)}`)
+    if (!moi) return exigerCompte(nav, `/artisan/${a.id}`)
     try { const c = await ouvrirConversation(a.id); nav(`/messages/${c}`) } catch (e) { toast(e.message, 'err') }
   }
   const demander = () => nav(moi ? `/demande?artisan=${a.id}` : `/bienvenue?suite=${encodeURIComponent(`/demande?artisan=${a.id}`)}`)
@@ -87,8 +89,8 @@ export default function ArtisanProfile() {
                 {a.disponible ? "Disponible aujourd'hui" : 'Disponible sur rendez-vous'}
               </p>
               <div className="mt-6 hidden gap-3 md:flex">
-                <a href={waArtisan(a)} onClick={() => compter('clicsWa', a.id)} target="_blank" rel="noopener noreferrer" className="btn-cta !px-7 !py-4 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
-                <a href={telLink(a.telephone)} className="btn !bg-white/10 !py-4 text-white ring-1 ring-white/20 hover:!bg-white/15"><Phone className="h-5 w-5" /> Appeler</a>
+                <a href={waArtisan(a)} onClick={(ev) => avecCompte(ev, () => compter('clicsWa', a.id))} target="_blank" rel="noopener noreferrer" className="btn-cta !px-7 !py-4 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
+                <a href={telLink(a.telephone)} onClick={(ev) => avecCompte(ev)} className="btn !bg-white/10 !py-4 text-white ring-1 ring-white/20 hover:!bg-white/15"><Phone className="h-5 w-5" /> Appeler</a>
               </div>
               {!monProfil && (
                 <div className="mt-3 grid grid-cols-2 gap-2 md:flex md:gap-3">
@@ -182,8 +184,8 @@ export default function ArtisanProfile() {
               <p className="text-sm text-slate-600">À partir de</p>
               <p className="text-3xl font-extrabold">{fmt(a.prix, a.devise)}</p>
               <p className="text-sm text-slate-600">par {a.unite}</p>
-              <a href={waArtisan(a)} onClick={() => compter('clicsWa', a.id)} target="_blank" rel="noopener noreferrer" className="btn-cta mt-4 w-full !py-4 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
-              <a href={telLink(a.telephone)} className="btn-ghost mt-2 w-full"><Phone className="h-5 w-5" /> Appeler</a>
+              <a href={waArtisan(a)} onClick={(ev) => avecCompte(ev, () => compter('clicsWa', a.id))} target="_blank" rel="noopener noreferrer" className="btn-cta mt-4 w-full !py-4 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
+              <a href={telLink(a.telephone)} onClick={(ev) => avecCompte(ev)} className="btn-ghost mt-2 w-full"><Phone className="h-5 w-5" /> Appeler</a>
               <a href={partage} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center justify-center gap-1.5 py-2 text-sm font-semibold text-slate-600 hover:text-night"><Share2 className="h-4 w-4" /> Partager ce profil</a>
               {!monProfil && (
                 <div className="mt-2 grid gap-2 border-t border-slate-100 pt-3">
@@ -209,9 +211,9 @@ export default function ArtisanProfile() {
       {/* Barre d'action fixe sur mobile */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-3 backdrop-blur md:hidden" style={{ paddingBottom: 'max(.75rem, env(safe-area-inset-bottom))' }}>
         <div className="grid grid-cols-[auto_auto_1fr] gap-2">
-          <a href={telLink(a.telephone)} className="btn-ghost !px-4" aria-label="Appeler"><Phone className="h-5 w-5" /></a>
+          <a href={telLink(a.telephone)} onClick={(ev) => avecCompte(ev)} className="btn-ghost !px-4" aria-label="Appeler"><Phone className="h-5 w-5" /></a>
           {!monProfil && <button onClick={discuter} className="btn-ghost !px-4" aria-label="Discuter dans le chat"><MessageCircle className="h-5 w-5" /></button>}
-          <a href={waArtisan(a)} onClick={() => compter('clicsWa', a.id)} target="_blank" rel="noopener noreferrer" className="btn-cta !py-3.5 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
+          <a href={waArtisan(a)} onClick={(ev) => avecCompte(ev, () => compter('clicsWa', a.id))} target="_blank" rel="noopener noreferrer" className="btn-cta !py-3.5 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
         </div>
       </div>
 

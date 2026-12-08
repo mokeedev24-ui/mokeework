@@ -7,6 +7,7 @@ import { useDB } from '../services/db'
 import { STATUTS_CANDIDATURE, tousLesEmplois, entreprisePublique, etatFormation, STATUTS_FORMATION, STATUTS_INSCRIPTION } from '../services/selectors'
 import { afficherTel, adminBannirUtilisateur, adminSupprimerUtilisateur, adminVerifierEntreprise, adminRetirerOffre, adminSupprimerCandidature, adminActiverAdmin, estEmailAdmin, adminRetirerFormation, adminSupprimerInscription } from '../services/api'
 import { norm } from '../lib/utils'
+import { BlocPartage } from '../components/Partage'
 import { ADMINS } from '../config'
 
 const JOUR = 86400000
@@ -347,5 +348,15 @@ export function BlocFormations() {
         </ul>
       ))}
     </div>
+  )
+}
+
+// ---------- Lien général du bloc Formation (à publier sur les réseaux) ----------
+export function LienGeneralFormation() {
+  return (
+    <BlocPartage qr nomFichier="mokeework-formations" titre="Lien général du bloc Formation"
+      aide="À publier sur Facebook, TikTok, Instagram, WhatsApp… Les gens arrivent directement sur toutes les formations disponibles, choisissent et s’inscrivent."
+      lien="https://mokeework.com/formation"
+      message="🎓 Apprends un métier gratuitement ! Informatique, couture, mécanique, solaire, coiffure… Découvre toutes les formations en RDC et inscris-toi en 1 minute sur MokeeWork :" />
   )
 }

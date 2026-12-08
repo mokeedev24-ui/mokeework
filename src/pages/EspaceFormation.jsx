@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { GraduationCap, Presentation, Check, Gift, Plus, Eye, Users, ClipboardCheck, BookOpenCheck, CalendarDays, MapPin, Pencil, Copy, Pause, Play, Archive, Share2, Download, Phone, Search, CheckCircle2, X, Ticket, Heart, Loader2, UserCheck } from 'lucide-react'
 import { WhatsAppIcon } from '../components/Icons'
+import { reprendreSuite } from '../lib/compte'
 import { Badge, Vide, Onglets, Modal, toast, dateCourte } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
-import { etatFormation, inscritsFormation, formationsVisibles, trouverFormation, STATUTS_INSCRIPTION, STATUTS_FORMATION } from '../services/selectors'
+import { BlocPartage } from '../components/Partage'
+import { lienFormation, etatFormation, inscritsFormation, formationsVisibles, trouverFormation, STATUTS_INSCRIPTION, STATUTS_FORMATION } from '../services/selectors'
 import { changerEspace, espaceComplet, changerStatutFormation, dupliquerFormation, repondreInscription, marquerPresence, annulerInscriptionFormation, majProfil, afficherTel } from '../services/api'
 import { CarteFormation, PhotoFormation } from './Formations'
 import { DOMAINES_FORMATION, NIVEAUX_ETUDES } from '../data/formations'
@@ -26,7 +28,7 @@ export function ChoixFormation() {
     if (moi && espaceComplet(moi, type)) {
       await changerEspace(type)
       toast(type === 'apprenant' ? 'Tu es dans l’espace « Me former »' : 'Tu es dans l’espace formateur')
-      return nav(type === 'apprenant' ? '/formations' : '/formations/publier')
+      return nav(reprendreSuite() || (type === 'apprenant' ? '/formations' : '/formations/publier'))
     }
     nav(`/espace/${type}`)
   }
@@ -176,6 +178,11 @@ function MesFormations({ mes, inscriptions }) {
               {['publiee', 'pause'].includes(f.statut) && <button onClick={() => faire(() => changerStatutFormation(f.id, 'cloturee'), 'Formation clôturée')} className="btn-ghost !px-3 !py-1.5 text-xs"><Archive className="h-3.5 w-3.5" /> Clôturer</button>}
               {f.statut === 'publiee' && <a href={waLink('', `Formation : ${f.titre} – ${f.organisme}. Début le ${jourCourt(f.dateDebut)}. Inscription gratuite sur MokeeWork : https://${SITE.domaine}/formation/${f.id}`)} target="_blank" rel="noopener noreferrer" className="btn-ghost !px-3 !py-1.5 text-xs"><Share2 className="h-3.5 w-3.5" /> Partager</a>}
             </div>
+            {['publiee', 'pause'].includes(f.statut) && (
+              <div className="border-t border-slate-100 p-3">
+                <BlocPartage compact titre="Lien de la formation" lien={lienFormation(f)} message={`🎓 Formation : ${f.titre} – ${f.organisme}. Début le ${jourCourt(f.dateDebut)}. Inscription gratuite sur MokeeWork :`} />
+              </div>
+            )}
             {f.statut === 'retiree' && <p className="m-3 mt-0 rounded-lg bg-rouge-50 p-2 text-xs font-semibold text-rouge-700">Formation retirée par MokeeWork (non conforme à la politique d'utilisation).</p>}
           </li>
         )

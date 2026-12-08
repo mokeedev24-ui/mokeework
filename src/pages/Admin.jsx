@@ -12,7 +12,7 @@ import { adminDefinirTaux, adminRetirerRealisation, adminVerifierEntreprise } fr
 import { ImageStockee } from '../components/Realisations'
 import { DEMO_MODE } from '../config'
 import { estAdmin, deconnexion } from '../services/api'
-import { BoutonSupprimer, BlocFormations, BlocEntreprises, BlocCandidats, BlocCandidatures, BlocUtilisateurs, ActivationAdmin, Inscriptions } from './AdminBlocs'
+import { BoutonSupprimer, LienGeneralFormation, BlocFormations, BlocEntreprises, BlocCandidats, BlocCandidatures, BlocUtilisateurs, ActivationAdmin, Inscriptions } from './AdminBlocs'
 
 // Espace administrateur : réservé aux comptes administrateurs (connexion Google ou e-mail + mot de passe)
 export default function Admin() {
@@ -86,11 +86,11 @@ function Tableau() {
           <label className="flex items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200 sm:max-w-sm"><Search className="h-4 w-4 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, métier, téléphone…" className="h-11 w-full bg-transparent outline-none" /></label>
         )}
 
-        {onglet === 'accueil' && <Inscriptions ouvrir={setOnglet} />}
+        {onglet === 'accueil' && <><LienGeneralFormation /><Inscriptions ouvrir={setOnglet} /></>}
         {onglet === 'entreprises' && <BlocEntreprises />}
         {onglet === 'candidats' && <BlocCandidats />}
         {onglet === 'candidatures' && <BlocCandidatures />}
-        {onglet === 'formations' && <BlocFormations />}
+        {onglet === 'formations' && <><LienGeneralFormation /><BlocFormations /></>}
         {onglet === 'users' && <BlocUtilisateurs />}
         {onglet === 'artisans' && (
           <ul className="space-y-2">

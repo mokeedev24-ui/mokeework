@@ -1,6 +1,6 @@
 // Page complète d'une offre d'emploi + page publique d'une entreprise
 import { useEffect, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useSearchParams } from 'react-router-dom'
 import { MapPin, Clock, GraduationCap, BadgeCheck, Building2, Users, Globe, Briefcase, CheckCircle2, Share2, ShieldCheck, X } from 'lucide-react'
 import NotFound from './NotFound'
 import ApplyModal from '../components/ApplyModal'
@@ -49,7 +49,14 @@ export function Offre() {
   const moi = useMoi()
   const { fmt } = useMonnaie()
   const [postuler, setPostuler] = useState(false)
+  const [paramsOffre, setParamsOffre] = useSearchParams()
   const e = trouverEmploi(db, id)
+  useEffect(() => {
+    if (paramsOffre.get('postuler')) {
+      if (moi && e && !dejaPostule(db, e.id, moi.id)) setPostuler(true)
+      const p = new URLSearchParams(paramsOffre); p.delete('postuler'); setParamsOffre(p, { replace: true })
+    }
+  }, [moi?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (e) compter('vuesOffre', e.id) }, [e?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!e || !['publiee'].includes(e.statut)) return <NotFound />
   const ent = entreprisePublique(db, e.entrepriseUserId)

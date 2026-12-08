@@ -9,6 +9,7 @@ import { modifier, getDB, uid, JOUR } from './db'
 import { trouverArtisan, trouverEmploi, tousLesEmplois, trouverFormation, etatFormation } from './selectors'
 import { TARIFS, DEMO_MODE, DUREE_PREMIUM_JOURS, DUREE_OFFRE_JOURS, ADMINS } from '../config'
 import { norm } from '../lib/utils'
+import { slugUnique } from '../lib/slug'
 import { taux, formatMontant } from '../lib/monnaie'
 
 const meme = (a, b) => String(a) === String(b)
@@ -1001,7 +1002,7 @@ export async function publierFormation(f) {
     if (moi.role !== 'formateur') erreur('Passe dans l’espace formateur pour publier une formation.')
     verifierFormation(f)
     if (f.dateDebut < new Date().toISOString().slice(0, 10)) erreur('La date de début est déjà passée.')
-    const x = { id: uid('f'), formateurUserId: moi.id, organisme: moi.formateur.organisme, ...nettoyerFormation(f), statut: 'attente_paiement', createdAt: Date.now(), publieLe: null, expireLe: null, vues: 0 }
+    const x = { id: uid('f'), slug: slugUnique(f.titre, d.formations.map((y) => y.slug)), formateurUserId: moi.id, organisme: moi.formateur.organisme, ...nettoyerFormation(f), statut: 'attente_paiement', createdAt: Date.now(), publieLe: null, expireLe: null, vues: 0 }
     d.formations.unshift(x)
     return x
   })
@@ -1038,7 +1039,7 @@ export async function dupliquerFormation(id) {
     const moi = moiOuErreur(d)
     const x = d.formations.find((y) => meme(y.id, id))
     if (!x || x.formateurUserId !== moi.id) erreur('Formation introuvable.')
-    const c = { ...structuredClone(x), id: uid('f'), titre: `${x.titre} (nouvelle session)`, statut: 'attente_paiement', createdAt: Date.now(), publieLe: null, expireLe: null, vues: 0, inscritsDemo: 0, demo: false }
+    const c = { ...structuredClone(x), id: uid('f'), slug: slugUnique(x.titre, d.formations.map((y) => y.slug)), titre: `${x.titre} (nouvelle session)`, statut: 'attente_paiement', createdAt: Date.now(), publieLe: null, expireLe: null, vues: 0, inscritsDemo: 0, demo: false }
     d.formations.unshift(c)
     return c
   })

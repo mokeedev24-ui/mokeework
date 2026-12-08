@@ -3,7 +3,6 @@
 // puis on ramène la personne exactement sur la page qu'elle regardait.
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useMoi } from '../services/db'
-import { toast } from '../components/ui'
 
 const CLE = 'mw_suite'
 
@@ -19,7 +18,6 @@ export function lireSuite() {
 }
 export function exigerCompte(nav, chemin) {
   memoriserSuite(chemin)
-  toast('Connecte-toi ou crée ton compte (une seule fois) : tu reviens ensuite ici.')
   nav(`/bienvenue?suite=${encodeURIComponent(chemin)}`)
 }
 // Espace conseillé pour continuer vers cette page

@@ -125,15 +125,41 @@ function LogoGoogle() {
 
 // Bouton officiel « Continuer avec Google » : ouvre la vraie fenêtre Google
 // où l'utilisateur choisit son adresse. Nécessite l'identifiant client (config.json).
+// Navigateurs intégrés (Facebook, Instagram, TikTok, WhatsApp…) : Google y bloque la connexion
+const UA = typeof navigator !== 'undefined' ? navigator.userAgent || '' : ''
+const DANS_APPLI = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|musical_ly|Bytedance|TikTok|Snapchat|Line\/|WhatsApp|MicroMessenger|; wv\)/i.test(UA)
+const ANDROID = /Android/i.test(UA)
+let scriptGoogle = null
+function chargerGoogle() {
+  if (window.google?.accounts?.id) return Promise.resolve()
+  if (!scriptGoogle) {
+    scriptGoogle = new Promise((ok, ko) => {
+      const sc = document.createElement('script')
+      sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true
+      sc.onload = () => (window.google?.accounts?.id ? ok() : ko(new Error('gsi')))
+      sc.onerror = () => { scriptGoogle = null; sc.remove(); ko(new Error('gsi')) }
+      setTimeout(() => { if (!window.google?.accounts?.id) { scriptGoogle = null; ko(new Error('lent')) } }, 12000)
+      document.head.appendChild(sc)
+    })
+  }
+  return scriptGoogle
+}
+
 function BoutonGoogle({ onProfil }) {
   const ref = useRef(null)
-  const [etat, setEtat] = useState('chargement') // chargement | pret | absent | erreur
+  const [etat, setEtat] = useState(DANS_APPLI ? 'appli' : 'chargement') // chargement | pret | absent | erreur | appli
+  const [essai, setEssai] = useState(0)
+  const rappel = useRef(onProfil)
+  rappel.current = onProfil
   useEffect(() => {
+    if (etat === 'appli') return
     let fini = false
+    setEtat('chargement')
     lireConfig().then(({ googleClientId }) => {
       if (fini) return
       if (!googleClientId) return setEtat('absent')
-      const init = () => {
+      chargerGoogle().then(() => {
+        if (fini || !ref.current) return
         try {
           window.google.accounts.id.initialize({
             client_id: googleClientId,
@@ -142,33 +168,50 @@ function BoutonGoogle({ onProfil }) {
               try {
                 const b64 = rep.credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
                 const p = JSON.parse(decodeURIComponent(escape(atob(b64))))
-                onProfil({ sub: p.sub, email: p.email, nom: p.name, photo: p.picture })
+                rappel.current({ sub: p.sub, email: p.email, nom: p.name, photo: p.picture })
               } catch { setEtat('erreur') }
             },
           })
-          window.google.accounts.id.renderButton(ref.current, { theme: 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', locale: 'fr', logo_alignment: 'center', width: Math.min(400, ref.current.offsetWidth || 320) })
           setEtat('pret')
+          // Le bouton officiel est dessiné une fois la zone visible (sinon sa largeur vaut 0)
+          requestAnimationFrame(() => {
+            if (!ref.current) return
+            ref.current.innerHTML = ''
+            const largeur = Math.max(240, Math.min(400, ref.current.offsetWidth || 320))
+            window.google.accounts.id.renderButton(ref.current, { theme: 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', locale: 'fr', logo_alignment: 'center', width: largeur })
+          })
         } catch { setEtat('erreur') }
-      }
-      if (window.google?.accounts?.id) return init()
-      const sc = document.createElement('script')
-      sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = init
-      sc.onerror = () => setEtat('erreur')
-      document.head.appendChild(sc)
+      }).catch(() => !fini && setEtat('erreur'))
     })
     return () => { fini = true }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [essai]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const lienIci = typeof location !== 'undefined' ? location.href : 'https://mokeework.com'
+  const ouvrirChrome = `intent://${lienIci.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(lienIci)};end`
+
+  if (etat === 'appli') {
+    return (
+      <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+        <p><b>Connexion Google impossible ici.</b> Tu as ouvert MokeeWork dans l'application (Facebook, TikTok, Instagram, WhatsApp…). Google y bloque la connexion.</p>
+        {ANDROID
+          ? <a href={ouvrirChrome} className="btn w-full bg-white !py-3 text-night ring-1 ring-slate-300"><LogoGoogle /> Ouvrir dans Chrome</a>
+          : <p>Appuie sur <b>⋯</b> ou <b>⇧</b> en haut ou en bas de l'écran, puis <b>« Ouvrir dans Safari »</b> (ou dans le navigateur).</p>}
+        <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(lienIci); toast('Lien copié : colle-le dans Chrome ou Safari') } catch { toast('Copie impossible', 'err') } }} className="btn-ghost w-full !py-2 text-sm">Copier le lien de la page</button>
+        <p className="text-xs">Ou connecte-toi avec ton e-mail et un mot de passe juste au-dessus : ça marche partout.</p>
+        <button type="button" onClick={() => setEtat('chargement') || setEssai((n) => n + 1)} className="w-full text-xs font-semibold underline">Essayer Google quand même</button>
+      </div>
+    )
+  }
   return (
     <div>
       <div ref={ref} className={`flex w-full justify-center ${etat === 'pret' ? 'min-h-[44px]' : 'hidden'}`} />
       {etat !== 'pret' && (
-        <button type="button" disabled={etat === 'chargement'} onClick={() => setEtat((e) => e)} className="btn w-full cursor-default bg-white !py-3.5 text-night ring-1 ring-slate-300" aria-describedby="google-info">
-          {etat === 'chargement' ? <Loader2 className="h-5 w-5 animate-spin" /> : <LogoGoogle />} Continuer avec Google
+        <button type="button" disabled={etat === 'chargement'} onClick={() => setEssai((n) => n + 1)} className="btn w-full bg-white !py-3.5 text-night ring-1 ring-slate-300" aria-describedby="google-info">
+          {etat === 'chargement' ? <Loader2 className="h-5 w-5 animate-spin" /> : <LogoGoogle />} {etat === 'erreur' ? 'Réessayer avec Google' : 'Continuer avec Google'}
         </button>
       )}
       {etat === 'absent' && <p id="google-info" className="mt-2 text-center text-xs text-slate-600">Connexion Google en cours d'activation. Utilise ton e-mail pour l'instant.</p>}
-      {etat === 'erreur' && <p id="google-info" className="mt-2 text-center text-xs text-rouge">Google ne répond pas. Vérifie ta connexion ou utilise ton e-mail.</p>}
+      {etat === 'erreur' && <p id="google-info" className="mt-2 text-center text-xs text-rouge">Google ne répond pas (réseau lent ou bloqué). Appuie pour réessayer, ou utilise ton e-mail.</p>}
     </div>
   )
 }

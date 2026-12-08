@@ -16,7 +16,7 @@ export function ToastHost() {
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[70] flex flex-col items-center gap-2 px-4" aria-live="polite">
       {items.map((t) => (
-        <div key={t.id} className={`pointer-events-auto max-w-sm rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-lg ${t.type === 'err' ? 'bg-rouge' : 'bg-night'}`}>{t.texte}</div>
+        <div key={t.id} className={`pointer-events-none max-w-sm rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-lg ${t.type === 'err' ? 'bg-rouge' : 'bg-night'}`}>{t.texte}</div>
       ))}
     </div>
   )

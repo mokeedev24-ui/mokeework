@@ -41,6 +41,7 @@ const vide = () => ({
   parametres: { tauxUSD: 2300 }, // réglé par l'admin
   connexionEnCours: null, // { via: 'google'|'whatsapp', email, nom, photo, sub, telephone }
   rechercheEmplois: '',
+  entreprises: [], // entreprises supplémentaires d'un même compte { id, proprietaireId, nom, logo, photos, statut: attente_paiement|validee… }
   formations: [], // formations publiées par les formateurs (+ exemples)
   inscriptionsFormation: [], // { id, formationId, userId, nom, telephone, commune, niveau, motivation, statut: inscrit|confirme|refuse|annule, numero, at }
 })
@@ -157,6 +158,11 @@ function migrer(db) {
     // v8 : lien court permanent pour chaque formation (mokeework.com/f/...)
     ;(db.formations || []).forEach((f) => { if (!f.slug) f.slug = slugUnique(f.titre, db.formations.map((x) => x.slug)) })
     db.version = 8
+  }
+  if (db.version < 9) {
+    // v9 : plusieurs entreprises par compte, plusieurs métiers par artisan
+    db.entreprises = db.entreprises || []
+    db.version = 9
   }
   return db
 }

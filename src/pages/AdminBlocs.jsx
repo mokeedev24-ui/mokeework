@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { Search, Building2, Hammer, GraduationCap, Users, ClipboardList, BadgeCheck, Ban, Trash2, Eye, ChevronDown, ChevronUp, UserPlus, KeyRound, Loader2, Phone, Mail, ShieldAlert } from 'lucide-react'
 import { Badge, Modal, Vide, toast, dateHeure, dateCourte } from '../components/ui'
 import { useDB } from '../services/db'
-import { STATUTS_CANDIDATURE, tousLesEmplois, entreprisePublique, etatFormation, STATUTS_FORMATION, STATUTS_INSCRIPTION } from '../services/selectors'
+import { entreprisesDe, STATUTS_CANDIDATURE, tousLesEmplois, entreprisePublique, etatFormation, STATUTS_FORMATION, STATUTS_INSCRIPTION } from '../services/selectors'
 import { afficherTel, adminBannirUtilisateur, adminSupprimerUtilisateur, adminVerifierEntreprise, adminRetirerOffre, adminSupprimerCandidature, adminActiverAdmin, estEmailAdmin, adminRetirerFormation, adminSupprimerInscription } from '../services/api'
 import { norm } from '../lib/utils'
 import { BlocPartage } from '../components/Partage'
@@ -126,6 +126,9 @@ export function BlocEntreprises() {
                   <p className="font-bold">{u.entreprise} {u.entrepriseVerifiee && <BadgeCheck className="inline h-4 w-4 text-brand" />} {u.banni && <span className="chip bg-rouge text-white">Suspendue</span>}</p>
                   <p className="text-sm text-slate-600">Responsable : {u.nom} · {ent?.secteur || 'secteur ?'}{u.infosEntreprise?.rccm && ` · RCCM ${u.infosEntreprise.rccm}`}</p>
                   <Contact u={u} />
+                  {entreprisesDe(db, u.id).filter((x) => !x.principale).length > 0 && (
+                    <p className="mt-1 text-xs text-slate-700"><b>Autres entreprises :</b> {entreprisesDe(db, u.id).filter((x) => !x.principale).map((x) => `${x.nom} (${x.statut === 'validee' ? 'validée' : 'en attente'})`).join(', ')}</p>
+                  )}
                   <p className="mt-1 text-xs font-semibold text-slate-700">{offres.filter((e) => e.statut === 'publiee').length} offre(s) en ligne · {offres.length} au total · {nCand} candidature(s) reçue(s) · {Object.keys(ent?.photos || {}).length}/4 photos</p>
                 </div>
               </div>

@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate, useNavigationType, matchPath } from 'react-router-dom'
-import { Menu, X, ArrowLeft, Plus, LayoutDashboard, Briefcase, Hammer, Bell, MessageCircle, Heart, Wallet, ShieldCheck, Repeat, LogOut, Home, LogIn, Coins, ClipboardList, FileText, BellRing, Images, Crown, Eye, Users, Settings, LifeBuoy, Info, Headset, Share2, ScrollText, Search, Wrench, CalendarDays, BarChart3, GraduationCap, Ticket } from 'lucide-react'
+import { Menu, X, ArrowLeft, Plus, LayoutDashboard, Briefcase, Hammer, Bell, MessageCircle, Heart, Wallet, ShieldCheck, Repeat, LogOut, Home, LogIn, Coins, ClipboardList, FileText, BellRing, Images, Crown, Eye, Users, Settings, LifeBuoy, Info, Headset, Share2, ScrollText, Search, Wrench, CalendarDays, BarChart3, GraduationCap, Ticket, Building2 } from 'lucide-react'
 import { waLink } from '../lib/utils'
 import { SITE } from '../config'
 import Logo from './Logo'
@@ -44,6 +44,11 @@ function parent(pathname, search) {
     ['/offre/:id', '/emplois'],
     ['/formation/:id', '/formations'],
     ['/f/:id', '/formations'],
+    ['/mes-entreprises/nouvelle', '/mes-entreprises'],
+    ['/mes-entreprises/:id', '/mes-entreprises'],
+    ['/mes-entreprises', '/compte'],
+    ['/mes-metiers/nouveau', '/mes-metiers'],
+    ['/mes-metiers', '/compte'],
     ['/formations/publier', '/compte?onglet=formations'],
     ['/entreprise/:id', '/emplois'],
     ['/demande', q.get('artisan') ? `/artisan/${q.get('artisan')}` : '/artisans'],
@@ -89,7 +94,7 @@ const TITRES = [
   ['/espace', 'Choisir mon espace'], ['/espace/:type', 'Mon profil'],
   ['/aide', 'Aide'], ['/parametres', 'Paramètres'], ['/politique-utilisation', "Politique d'utilisation"],
   ['/offre/:id', "Offre d'emploi"], ['/entreprise/:id', 'Entreprise'],
-  ['/formations', 'Formations'], ['/formations/publier', 'Publier une formation'], ['/formation/:id', 'Formation'], ['/f/:id', 'Formation'], ['/formation', 'Formations'], ['/espace/formation', 'Formation'],
+  ['/formations', 'Formations'], ['/formations/publier', 'Publier une formation'], ['/formation/:id', 'Formation'], ['/f/:id', 'Formation'], ['/mes-entreprises', 'Mes entreprises'], ['/mes-entreprises/nouvelle', 'Nouvelle entreprise'], ['/mes-entreprises/:id', 'Mon entreprise'], ['/mes-metiers', 'Mes métiers'], ['/mes-metiers/nouveau', 'Nouveau métier'], ['/formation', 'Formations'], ['/espace/formation', 'Formation'],
 ]
 const titrePour = (p) => TITRES.find(([m]) => matchPath(m, p))?.[1] || 'MokeeWork'
 
@@ -189,6 +194,7 @@ function MenuContenu({ onClose, mode = 'general' }) {
       { to: '/favoris?onglet=emplois', label: 'Offres sauvegardées', icon: Heart },
     ],
     artisan: [
+      { to: '/mes-metiers', label: 'Mes métiers', icon: Hammer },
       { to: '/compte?onglet=demandes', label: 'Demandes reçues', icon: ClipboardList, n: nDemandes },
       { to: '/compte?onglet=realisations', label: 'Mes réalisations', icon: Images },
       { to: '/compte?onglet=agenda', label: 'Mon agenda', icon: CalendarDays },
@@ -219,6 +225,7 @@ function MenuContenu({ onClose, mode = 'general' }) {
       { to: '/paiements', label: 'Mes paiements et reçus', icon: Wallet },
     ],
     entreprise: [
+      { to: '/mes-entreprises', label: 'Mes entreprises', icon: Building2 },
       { to: '/compte?onglet=tableau', label: 'Tableau de bord', icon: LayoutDashboard },
       { to: '/compte?onglet=offres', label: 'Mes offres', icon: Briefcase },
       { to: '/compte?onglet=suivi', label: 'Suivi des candidats', icon: Users },

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { ClipboardList, Heart, Briefcase, Wallet, Users, Star, Crown, BadgeCheck, LogOut, Trash2, Loader2, Plus, Check, X, BellRing, Eye, ShieldAlert, Camera, Phone, ScanSearch, PartyPopper, FileText } from 'lucide-react'
+import { ClipboardList, Heart, Briefcase, Wallet, Users, Star, Crown, BadgeCheck, LogOut, Trash2, Loader2, Plus, Check, X, BellRing, Eye, ShieldAlert, Camera, Phone, ScanSearch, PartyPopper, FileText, Building2, Hammer } from 'lucide-react'
 import { Contrat } from './Candidature'
+import { BandeauMetierAPayer } from './MesActivites'
+import { entreprisesDe, metiersDe } from '../services/selectors'
 import { BordFormateur, BordApprenant, InfosFormateur } from './EspaceFormation'
 import { Agenda, Devis, StatsArtisan, OutilsArtisan } from './EspaceArtisan'
 import { TableauEntreprise, SuiviCandidats, OutilsOffre, Talents, OutilsEntreprise } from './EspaceEntreprise'
@@ -166,6 +168,17 @@ function BordClient() {
   )
 }
 
+// Gros bouton vers « Mes entreprises » / « Mes métiers »
+function BoutonActivites({ to, icon: Icon, titre, texte }) {
+  return (
+    <Link to={to} className="card flex items-center gap-3 p-4 ring-2 ring-cta/20 transition hover:ring-cta/50">
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-night text-white"><Icon className="h-6 w-6" /></span>
+      <span className="min-w-0 flex-1"><b className="block text-lg text-night">{titre}</b><span className="text-sm text-slate-600">{texte}</span></span>
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cta text-white"><Plus className="h-5 w-5" /></span>
+    </Link>
+  )
+}
+
 // ================= FORMATION (formateur / apprenant) =================
 function BordFormation({ type }) {
   const moi = useMoi()
@@ -254,6 +267,8 @@ function BordArtisan() {
 
   return (
     <div className="space-y-5">
+      <BandeauMetierAPayer />
+      <BoutonActivites to="/mes-metiers" icon={Hammer} titre="Mes métiers" texte={`${metiersDe(db, moi.id).filter((x) => !x.enAttente).length} métier(s) validé(s) · + pour en ajouter un`} />
       {a && (
         <div className={`card flex flex-wrap items-center gap-4 p-5 ${a.premium ? 'ring-2 ring-amber-300' : ''}`}>
           <div className="min-w-0 flex-1">
@@ -400,6 +415,7 @@ function BordEntreprise() {
 
   return (
     <div className="space-y-5">
+      <BoutonActivites to="/mes-entreprises" icon={Building2} titre="Mes entreprises" texte={`${entreprisesDe(db, moi.id).filter((x) => x.statut === 'validee').length} entreprise(s) validée(s) · + pour en ajouter une`} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat icon={Briefcase} label="Offres en ligne" valeur={offres.filter((e) => e.statut === 'publiee').length} />
         <Stat icon={Users} label="Candidatures" valeur={candidatures.length} />

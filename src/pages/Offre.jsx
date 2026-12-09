@@ -136,8 +136,9 @@ export function PageEntreprise() {
   const { id } = useParams()
   const db = useDB()
   const [job, setJob] = useState(null)
+  const moiPage = useMoi()
   const ent = entreprisePublique(db, id)
-  if (!ent || ent.banni) return <NotFound />
+  if (!ent || ent.banni || (ent.statut === 'attente_paiement' && moiPage?.id !== ent.proprietaireId)) return <NotFound />
   const facade = ent.photos.facade
   return (
     <section className="bg-slate-50 pb-16">

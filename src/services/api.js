@@ -6,7 +6,7 @@
 //  Toutes les fonctions sont async pour que ce changement soit transparent.
 // ============================================================
 import { modifier, getDB, uid, JOUR } from './db'
-import { trouverArtisan, trouverEmploi, tousLesEmplois, trouverFormation, etatFormation } from './selectors'
+import { trouverArtisan, trouverEmploi, tousLesEmplois, trouverFormation, etatFormation, entreprisesDe, metiersDe } from './selectors'
 import { TARIFS, DEMO_MODE, DUREE_PREMIUM_JOURS, DUREE_OFFRE_JOURS, ADMINS } from '../config'
 import { norm } from '../lib/utils'
 import { slugUnique } from '../lib/slug'
@@ -252,7 +252,7 @@ export async function rejoindreEspace(espace, infos = {}) {
     if (espace === 'formateur') u.formateur = { ...(u.formateur || {}), organisme: (infos.organisme || u.formateur?.organisme || '').trim(), domaines: infos.domainesFormation || u.formateur?.domaines || [], ville: infos.ville || u.formateur?.ville || 'Kinshasa', annees: Number(infos.annees) || u.formateur?.annees || 0, site: infos.site || u.formateur?.site || '' }
     if (espace === 'artisan' && !u.artisanId) {
       const artisanId = uid('a')
-      d.artisansCustom.push(nouvelArtisan(artisanId, u, infos))
+      d.artisansCustom.push({ ...nouvelArtisan(artisanId, u, infos), statut: 'attente_paiement', proprietaireId: u.id, principal: true })
       u.artisanId = artisanId
     }
     d.session = u.id
@@ -527,8 +527,26 @@ export async function marquerVu(convId) {
 // ======================= PAIEMENTS =======================
 
 // Montant à payer dans la devise choisie (tarifs en USD, équivalent CDF au taux du jour)
-export function montantPour(objet, devise = 'USD') {
-  const usd = objet === 'abonnement' ? TARIFS.artisanMensuel : objet === 'formation' ? TARIFS.formation : TARIFS.offreEmploi
+// Prix d'un paiement. Réduction de 50 % pour une entreprise ou un métier ajouté en plus.
+export function tarifPour(objet, refId, d = getDB()) {
+  let base = objet === 'abonnement' ? TARIFS.artisanMensuel : objet === 'formation' ? TARIFS.formation : objet === 'metier' ? TARIFS.metier : TARIFS.offreEmploi
+  let reduction = false
+  if (objet === 'offre' && refId) {
+    // 1re offre d'une entreprise ajoutée (pas encore validée) : -50 % si le compte a déjà une entreprise validée
+    const e = d.emploisCustom.find((x) => meme(x.id, refId))
+    const ent = e?.entrepriseId && (d.entreprises || []).find((x) => x.id === e.entrepriseId)
+    if (ent && ent.statut !== 'validee' && entreprisesDe(d, e.entrepriseUserId).some((x) => x.id !== ent.id && x.statut === 'validee')) reduction = true
+  }
+  if (objet === 'metier' && refId) {
+    const a = trouverArtisan(d, refId)
+    if (a && metiersDe(d, a.userId).some((x) => !meme(x.id, a.id) && !x.enAttente)) reduction = true
+  }
+  const usd = reduction ? Math.round(base * (1 - TARIFS.reductionAjout) * 100) / 100 : base
+  return { base, usd, reduction }
+}
+
+export function montantPour(objet, devise = 'USD', refId = null) {
+  const usd = tarifPour(objet, refId).usd
   if (devise === 'USD') return usd
   return Math.round((usd * taux(getDB())) / 50) * 50
 }
@@ -548,9 +566,14 @@ export async function creerPaiement({ objet, refId, methode, numero, devise = 'U
       const f = d.formations.find((x) => meme(x.id, refId))
       if (!f || f.formateurUserId !== moi.id) erreur('Formation introuvable.')
     }
+    if (objet === 'metier') {
+      const a = trouverArtisan(d, refId)
+      if (!a || a.userId !== moi.id) erreur('Métier introuvable.')
+      if (!a.enAttente) erreur('Ce métier est déjà validé.')
+    }
     const p = {
       id: uid('p'), reference: `PAY-${Date.now().toString(36).toUpperCase().slice(-6)}`, userId: moi.id, userNom: moi.nom,
-      objet, refId, montant: montantPour(objet, devise), devise: devise === 'CDF' ? 'CDF' : 'USD', methode, numero: methode === 'especes' ? '' : normaliserTel(numero),
+      objet, refId, montant: montantPour(objet, devise, refId), reduction: tarifPour(objet, refId, d).reduction, devise: devise === 'CDF' ? 'CDF' : 'USD', methode, numero: methode === 'especes' ? '' : normaliserTel(numero),
       statut: 'en_attente', at: Date.now(), confirmeLe: null, recu: null,
     }
     d.paiements.unshift(p)
@@ -572,6 +595,12 @@ export async function confirmerPaiement(paiementId) {
       const depart = Math.max(Date.now(), patch.premiumJusquau || 0)
       d.artisanPatch[p.refId] = { ...patch, premiumJusquau: depart + DUREE_PREMIUM_JOURS * JOUR }
       notifier(d, p.userId, 'paiement', 'Paiement confirmé ✔', `Ton profil est Premium jusqu’au ${new Date(depart + DUREE_PREMIUM_JOURS * JOUR).toLocaleDateString('fr-FR')}.`, '/paiements')
+    } else if (p.objet === 'metier') {
+      const a = d.artisansCustom.find((x) => meme(x.id, p.refId))
+      if (a) {
+        a.statut = 'validee'; a.valideLe = Date.now()
+        notifier(d, p.userId, 'paiement', 'Métier validé ✔', `Ta fiche « ${a.metier} » est en ligne : les clients peuvent te trouver et te contacter.`, '/mes-metiers')
+      }
     } else if (p.objet === 'formation') {
       const f = d.formations.find((x) => meme(x.id, p.refId))
       if (f) {
@@ -587,6 +616,12 @@ export async function confirmerPaiement(paiementId) {
         e.statut = 'publiee'; e.publieLe = Date.now(); e.expireLe = Date.now() + DUREE_OFFRE_JOURS * JOUR
         notifier(d, p.userId, 'paiement', 'Paiement confirmé ✔', `Ton offre « ${e.titre} » est en ligne pour ${DUREE_OFFRE_JOURS} jours.`, '/compte')
         declencherAlertes(d, e)
+        // 1re offre payée d'une entreprise ajoutée : l'entreprise est validée
+        const ent = e.entrepriseId && (d.entreprises || []).find((x) => x.id === e.entrepriseId)
+        if (ent && ent.statut !== 'validee') {
+          ent.statut = 'validee'; ent.valideeLe = Date.now()
+          notifier(d, p.userId, 'paiement', 'Entreprise validée ✔', `« ${ent.nom} » est enregistrée dans « Mes entreprises ».`, `/mes-entreprises/${ent.id}`)
+        }
       }
     }
     return p
@@ -609,8 +644,11 @@ export async function creerOffre(f) {
   return modifier((d) => {
     const moi = moiOuErreur(d)
     if (moi.role !== 'entreprise') erreur('Seul un compte entreprise peut publier une offre.')
+    const ent = f.entrepriseId && f.entrepriseId !== moi.id ? (d.entreprises || []).find((x) => x.id === f.entrepriseId && x.proprietaireId === moi.id) : null
+    if (f.entrepriseId && f.entrepriseId !== moi.id && !ent) erreur('Entreprise introuvable.')
     const e = {
-      id: uid('e'), custom: true, titre: f.poste.trim(), entreprise: moi.entreprise, entrepriseUserId: moi.id,
+      ...(ent ? { entrepriseId: ent.id } : {}),
+      id: uid('e'), custom: true, titre: f.poste.trim(), entreprise: ent ? ent.nom : moi.entreprise, entrepriseUserId: moi.id,
       couleur: '#0B2545', domaine: f.domaine || 'Autre', type: f.type_contrat, experience: Number(f.experience) || 0,
       quartier: f.quartier, lieu: f.lieu || f.quartier, salaire: Number(f.salaire), devise: f.devise === 'USD' ? 'USD' : 'CDF', periode: f.periode || 'mois',
       description: f.description, competences: (f.competences || '').split(',').map((x) => x.trim()).filter(Boolean),
@@ -949,6 +987,8 @@ export async function adminSupprimerUtilisateur(userId) {
     // offres d'exemple de cette entreprise : retirées
     tousLesEmplois(d).filter((e) => e.entrepriseUserId === userId).forEach((e) => { d.emploiPatch[e.id] = { ...(d.emploiPatch[e.id] || {}), statut: 'retiree' } })
     d.candidatures = d.candidatures.filter((c) => c.userId !== userId && !offres.includes(String(c.emploiId)))
+    d.entreprises = (d.entreprises || []).filter((x) => x.proprietaireId !== userId)
+    d.artisansCustom = d.artisansCustom.filter((a) => a.proprietaireId !== userId)
     d.formations = (d.formations || []).filter((f) => f.formateurUserId !== userId)
     d.inscriptionsFormation = (d.inscriptionsFormation || []).filter((i) => i.userId !== userId && i.formateurUserId !== userId)
     d.notifications = d.notifications.filter((n) => n.userId !== userId)
@@ -1108,4 +1148,70 @@ export async function adminRetirerFormation(id, retirer = true) {
 }
 export async function adminSupprimerInscription(id) {
   modifier((d) => { adminOuErreur(d); d.inscriptionsFormation = d.inscriptionsFormation.filter((i) => i.id !== id) })
+}
+
+// ======================= PLUSIEURS ENTREPRISES =======================
+export async function creerEntreprise(f) {
+  await pause()
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    if (moi.role !== 'entreprise') erreur('Passe dans l’espace entreprise pour ajouter une entreprise.')
+    if (!f.nom?.trim() || f.nom.trim().length < 2) erreur('Écris le nom de l’entreprise.')
+    if (entreprisesDe(d, moi.id).some((x) => x.nom.trim().toLowerCase() === f.nom.trim().toLowerCase())) erreur('Tu as déjà une entreprise avec ce nom.')
+    if (!f.logo) erreur('Ajoute le logo de l’entreprise (obligatoire).')
+    if (['facade', 'rue', 'interieur', 'equipe'].some((k) => !f.photos?.[k])) erreur('Ajoute les 4 photos : façade, avenue, intérieur et équipe au travail.')
+    if (!f.secteur?.trim()) erreur('Indique le secteur d’activité.')
+    if (!f.description?.trim() || f.description.trim().length < 20) erreur('Présente l’entreprise en quelques phrases (20 caractères minimum).')
+    if (!f.quartier || !f.adresse?.trim()) erreur('Indique la commune et l’adresse.')
+    const tel = normaliserTel(f.telephone || moi.telephone)
+    if (!telValide(tel)) erreur('Numéro WhatsApp invalide. Exemple : 081 234 5678')
+    const x = {
+      id: uid('ent'), proprietaireId: moi.id, nom: f.nom.trim(), logo: f.logo, photos: f.photos, secteur: f.secteur.trim(), taille: f.taille || '',
+      description: f.description.trim(), quartier: f.quartier, adresse: f.adresse.trim(), ville: f.ville || 'Kinshasa', telephone: tel, email: (f.email || '').trim(),
+      site: (f.site || '').trim(), rccm: (f.rccm || '').trim(), statut: 'attente_paiement', createdAt: Date.now(), valideeLe: null,
+    }
+    d.entreprises.push(x)
+    return x
+  })
+}
+export async function supprimerEntrepriseEnAttente(id) {
+  modifier((d) => {
+    const moi = moiOuErreur(d)
+    const x = (d.entreprises || []).find((y) => y.id === id && y.proprietaireId === moi.id) || erreur('Entreprise introuvable.')
+    if (x.statut === 'validee') erreur('Une entreprise validée ne peut pas être supprimée ici.')
+    d.entreprises = d.entreprises.filter((y) => y.id !== id)
+    d.emploisCustom = d.emploisCustom.filter((e) => !(e.entrepriseId === id && e.statut === 'attente_paiement'))
+  })
+}
+
+// ======================= PLUSIEURS MÉTIERS =======================
+export async function ajouterMetier(f) {
+  await pause()
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    if (moi.role !== 'artisan' || !moi.artisanId) erreur('Passe dans l’espace artisan pour ajouter un métier.')
+    if (!f.metier?.trim()) erreur('Choisis le métier.')
+    const mes = metiersDe(d, moi.id)
+    if (mes.some((a) => a.metier.toLowerCase() === f.metier.trim().toLowerCase())) erreur('Tu as déjà ce métier.')
+    if (!f.description?.trim() || f.description.trim().length < 20) erreur('Décris ce que tu fais dans ce métier (20 caractères minimum).')
+    const pb = problemeRealisations(f.realisations || [])
+    if (pb) erreur(pb)
+    const pr = trouverArtisan(d, moi.artisanId) || erreur('Profil artisan introuvable.')
+    const id = uid('a')
+    const x = {
+      ...nouvelArtisan(id, moi, { ...f, metier: f.metier.trim(), photo: pr.photoData || null, pieceIdentite: pr.pieceIdentite || null, zones: pr.zones, horaires: pr.horaires }),
+      photo: pr.photo || null, quartier: pr.quartier || moi.quartier, langues: pr.langues || ['Français', 'Lingala'],
+      statut: 'attente_paiement', proprietaireId: moi.id, principalId: pr.id, principal: false,
+    }
+    d.artisansCustom.push(x)
+    return x
+  })
+}
+export async function supprimerMetierEnAttente(id) {
+  modifier((d) => {
+    const moi = moiOuErreur(d)
+    const a = d.artisansCustom.find((x) => meme(x.id, id) && x.proprietaireId === moi.id && x.principalId) || erreur('Métier introuvable.')
+    if (a.statut !== 'attente_paiement') erreur('Un métier validé ne peut pas être supprimé ici.')
+    d.artisansCustom = d.artisansCustom.filter((x) => !meme(x.id, id))
+  })
 }

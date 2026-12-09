@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams, Link, useNavigate } from 'react-router-dom'
-import { useMoi } from '../services/db'
+import { useDB, useMoi } from '../services/db'
+import { entreprisesDe } from '../services/selectors'
 import { creerOffre, majProfil } from '../services/api'
 import { compresserImage } from '../lib/image'
 import { useMonnaie, formatMontant } from '../lib/monnaie'
@@ -88,9 +89,12 @@ function useEnvoi(type, prefix, apres) {
     form.elements.namedItem('reference').value = r
     setErreur(''); setEtat('envoi')
     try {
-      await envoyerFormulaire(type, form)
+      // L'e-mail de copie ne doit pas bloquer un utilisateur connecté
+      let echecEnvoi = null
+      try { await envoyerFormulaire(type, form) } catch (x) { echecEnvoi = x }
       // Si l'utilisateur est connecté, on enregistre aussi dans son compte puis on va au paiement
       if (apres && (await apres(new FormData(form)))) return
+      if (echecEnvoi) throw echecEnvoi
       setRef(r); setEtat('ok')
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (e) { setErreur(e.message); setEtat('form') }
@@ -161,6 +165,12 @@ function FormArtisan() {
 function FormEntreprise() {
   const moi = useMoi()
   const nav = useNavigate()
+  const dbPub = useDB()
+  const [paramsPub] = useSearchParams()
+  const mesEnt = moi?.role === 'entreprise' ? entreprisesDe(dbPub, moi.id) : []
+  const [entId, setEntId] = useState(() => (mesEnt.some((x) => x.id === paramsPub.get('entreprise')) ? paramsPub.get('entreprise') : moi?.id))
+  const entChoisie = mesEnt.find((x) => x.id === entId)
+  const reductionEnt = entChoisie && !entChoisie.principale && entChoisie.statut !== 'validee' && mesEnt.some((x) => x.id !== entChoisie.id && x.statut === 'validee')
   const { etat, erreur, ref, onSubmit } = useEnvoi('entreprise', 'MWE', async (f) => {
     if (moi?.role !== 'entreprise') return false
     const e = await creerOffre(Object.fromEntries(f))
@@ -175,7 +185,15 @@ function FormEntreprise() {
         <p className="text-slate-600">Reçois les candidatures avec CV par e-mail et WhatsApp.</p>
       </div>
       <input type="hidden" name="reference" />
-      <Field label="Nom de l'entreprise"><input name="entreprise" required minLength={2} autoComplete="organization" defaultValue={moi?.entreprise || ''} className="field" placeholder="Ex : Kin Market Express" /></Field>
+      {mesEnt.length > 1 ? (
+        <Field label="Pour quelle entreprise ?">
+          <select name="entrepriseId" value={entId} onChange={(e) => setEntId(e.target.value)} className="field">
+            {mesEnt.map((x) => <option key={x.id} value={x.id}>{x.nom}{x.statut !== 'validee' ? ' (en attente)' : ''}</option>)}
+          </select>
+        </Field>
+      ) : <input type="hidden" name="entrepriseId" value={entId || ''} />}
+      {reductionEnt && <p className="rounded-xl bg-brand p-3 text-sm font-bold text-white">🎉 Réduction de 50 % obtenue : la 1re offre de « {entChoisie.nom} » coûte {formatMontant(TARIFS.offreEmploi * (1 - TARIFS.reductionAjout), 'USD')} au lieu de {formatMontant(TARIFS.offreEmploi, 'USD')}.</p>}
+      <Field label="Nom de l'entreprise"><input name="entreprise" key={entId} required minLength={2} autoComplete="organization" defaultValue={entChoisie?.nom || moi?.entreprise || ''} readOnly={Boolean(entChoisie)} className="field" placeholder="Ex : Kin Market Express" /></Field>
       <Field label="Poste à pourvoir"><input name="poste" required minLength={3} className="field" placeholder="Ex : Vendeur(se) en boutique" /></Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Salaire" hint="Choisis si tu paies en francs ou en dollars">
@@ -220,7 +238,7 @@ function FormEntreprise() {
       </Field>
       <ErrorBox message={erreur} />
       <button type="submit" disabled={etat === 'envoi'} className="btn-cta w-full !py-4 text-base">
-        {etat === 'envoi' ? <><Loader2 className="h-5 w-5 animate-spin" /> Envoi…</> : `Publier une offre – ${formatMontant(TARIFS.offreEmploi, 'USD')}`}
+        {etat === 'envoi' ? <><Loader2 className="h-5 w-5 animate-spin" /> Envoi…</> : `Publier une offre – ${formatMontant(reductionEnt ? TARIFS.offreEmploi * (1 - TARIFS.reductionAjout) : TARIFS.offreEmploi, 'USD')}`}
       </button>
       <p className="text-center text-xs text-slate-600">En publiant, tu acceptes les <Link to="/cgv" className="underline">CGV</Link>. L'offre reste en ligne 30 jours.</p>
     </form>

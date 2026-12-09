@@ -27,6 +27,7 @@ import Candidature from './pages/Candidature'
 import { Offre, PageEntreprise } from './pages/Offre'
 import { Formations, FormationDetail, PublierFormation } from './pages/Formations'
 import { ChoixFormation } from './pages/EspaceFormation'
+import { MesEntreprises, SuiviEntreprise, NouvelleEntreprise, MesMetiers, NouveauMetier } from './pages/MesActivites'
 import { Protege, ToastHost } from './components/ui'
 
 const TITRES = {
@@ -97,6 +98,11 @@ export default function App() {
           <Route path="/formations/publier" element={<PublierFormation />} />
           <Route path="/formation/:id" element={<FormationDetail />} />
           <Route path="/formation" element={<Formations />} />
+          <Route path="/mes-entreprises" element={<Protege roles={['entreprise']}><MesEntreprises /></Protege>} />
+          <Route path="/mes-entreprises/nouvelle" element={<Protege roles={['entreprise']}><NouvelleEntreprise /></Protege>} />
+          <Route path="/mes-entreprises/:id" element={<Protege roles={['entreprise']}><SuiviEntreprise /></Protege>} />
+          <Route path="/mes-metiers" element={<Protege roles={['artisan']}><MesMetiers /></Protege>} />
+          <Route path="/mes-metiers/nouveau" element={<Protege roles={['artisan']}><NouveauMetier /></Protege>} />
           <Route path="/f/:id" element={<FormationDetail />} />
           <Route path="/espace/:type" element={<FormulaireEspace />} />
           <Route path="/artisans" element={<PourEspace interdit="candidat"><Artisans /></PourEspace>} />

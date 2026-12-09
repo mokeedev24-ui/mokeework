@@ -25,6 +25,10 @@ const FAQ = [
     ['Comment se passe le paiement de l’artisan ?', 'Vous payez l’artisan directement, au prix convenu dans la demande. MokeeWork ne prend aucune commission. Ne payez jamais tout d’avance.'],
     ['Que faire en cas de problème ?', 'Signalez le profil depuis sa page, puis contactez notre support. Notre équipe étudie chaque signalement.'],
   ]],
+  ['Plusieurs entreprises ou métiers', [
+    ['Puis-je gérer plusieurs entreprises ?', `Oui. Dans « Mes entreprises », appuie sur + et remplis les informations. L’entreprise est validée dès que sa première offre est payée et publiée. La première entreprise coûte ${formatMontant(TARIFS.offreEmploi, 'USD')}, chaque entreprise ajoutée ensuite bénéficie d’une réduction de 50 % (${formatMontant(TARIFS.offreEmploi * (1 - TARIFS.reductionAjout), 'USD')}).`],
+    ['Je connais plusieurs métiers, comment faire ?', `Dans « Mes métiers », appuie sur + et ajoute ton deuxième, troisième ou quatrième métier, avec ses propres photos de réalisations. Le premier métier coûte ${formatMontant(TARIFS.metier, 'USD')}, chaque métier ajouté ensuite bénéficie d’une réduction de 50 % (${formatMontant(TARIFS.metier * (1 - TARIFS.reductionAjout), 'USD')}).`],
+  ]],
   ['Formations', [
     ['L’inscription à une formation est-elle payante ?', 'Non. Sur MokeeWork, l’inscription est gratuite pour les apprenants. Si quelqu’un vous demande de l’argent pour vous inscrire, signalez-le à contact@mokeework.com.'],
     ['Comment savoir si ma place est confirmée ?', 'Après votre inscription, le centre confirme votre place. Vous recevez une notification et le statut « Place confirmée » apparaît dans Mon profil > Mes formations.'],

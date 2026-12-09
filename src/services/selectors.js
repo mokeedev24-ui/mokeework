@@ -20,10 +20,12 @@ export function enrichirArtisan(a0, db) {
   const baseN = a.avis || 0
   const n = baseN + avisUsers.length
   const total = (a.note || 0) * baseN + avisUsers.reduce((s, r) => s + r.note, 0)
-  const user = db.users.find((u) => meme(u.artisanId, a.id))
+  const user = db.users.find((u) => meme(u.artisanId, a.id) || (a.proprietaireId && u.id === a.proprietaireId))
   // Badge Vérifié : pièce d'identité + photo fournies ET contrôle validé
   const documentsOk = a.custom ? Boolean(a.pieceIdentite && a.photoData) : true
-  const verifie = documentsOk && (a.custom ? Boolean(p.verifieAdmin) : (p.verifieAdmin ?? a.verifie))
+  let verifie = documentsOk && (a.custom ? Boolean(p.verifieAdmin) : (p.verifieAdmin ?? a.verifie))
+  // Métier ajouté : même personne, donc même badge « Vérifié » que la fiche principale
+  if (a.principalId) { const pr = [...ARTISANS, ...db.artisansCustom].find((x) => meme(x.id, a.principalId)); if (pr && !pr.principalId) verifie = enrichirArtisan(pr, db).verifie }
   return {
     ...a,
     note: n ? Math.round((total / n) * 10) / 10 : 0,
@@ -37,6 +39,7 @@ export function enrichirArtisan(a0, db) {
     banni: Boolean(p.banni || p.supprime || user?.banni),
     userId: user?.id || null,
     coords: coordsArtisan(a),
+    enAttente: a.statut === 'attente_paiement',
   }
 }
 
@@ -47,7 +50,7 @@ export function tousLesArtisans(db) {
 // Artisans visibles par l'utilisateur (sans les bannis ni ceux qu'il a bloqués)
 export function artisansVisibles(db, moiId) {
   const bloques = (moiId && db.blocages[moiId]) || []
-  return tousLesArtisans(db).filter((a) => !a.banni && !bloques.some((b) => meme(b, a.id)))
+  return tousLesArtisans(db).filter((a) => !a.banni && !a.enAttente && !bloques.some((b) => meme(b, a.id)))
 }
 
 export const trouverArtisan = (db, id) => {
@@ -121,6 +124,19 @@ export const METHODES = {
 
 // photos : { facade: { cle } | { unsplash }, rue, interieur, equipe }
 export function entreprisePublique(db, userId) {
+  const ajout = (db.entreprises || []).find((x) => x.id === userId)
+  if (ajout) {
+    const pr = db.users.find((x) => x.id === ajout.proprietaireId)
+    const offres = tousLesEmplois(db).filter((e) => e.entrepriseId === ajout.id)
+    const photos = {}
+    for (const k of ['facade', 'rue', 'interieur', 'equipe']) if (ajout.photos?.[k]) photos[k] = { cle: ajout.photos[k] }
+    return {
+      id: ajout.id, nom: ajout.nom, logo: ajout.logo || null, couleur: '#0B2545', photos, description: ajout.description || '',
+      secteur: ajout.secteur || '', taille: ajout.taille || '', site: ajout.site || '', quartier: ajout.quartier, adresse: ajout.adresse,
+      verifiee: Boolean(ajout.verifiee), banni: Boolean(pr?.banni || ajout.banni), telephone: ajout.telephone || pr?.telephone, email: ajout.email || pr?.email,
+      offres, offresEnLigne: offres.filter((e) => e.statut === 'publiee'), proprietaireId: ajout.proprietaireId, statut: ajout.statut,
+    }
+  }
   const u = db.users.find((x) => x.id === userId && x.role !== 'admin')
   if (!u || !u.entreprise) return null
   const demo = ENTREPRISES_DEMO[u.entreprise] || {}
@@ -129,8 +145,9 @@ export function entreprisePublique(db, userId) {
     if (u.photosEntreprise?.[k]) photos[k] = { cle: u.photosEntreprise[k] }
     else if (demo.photos?.[k]) photos[k] = { unsplash: demo.photos[k] }
   }
-  const offres = tousLesEmplois(db).filter((e) => e.entrepriseUserId === u.id)
+  const offres = tousLesEmplois(db).filter((e) => e.entrepriseUserId === u.id && !e.entrepriseId)
   return {
+    proprietaireId: u.id,
     id: u.id, nom: u.entreprise, logo: u.photo || null, couleur: offres[0]?.couleur || '#0B2545',
     photos, description: u.description || demo.description || '',
     secteur: u.infosEntreprise?.secteur || demo.secteur || '', taille: u.infosEntreprise?.taille || demo.taille || '',
@@ -139,7 +156,7 @@ export function entreprisePublique(db, userId) {
     offres, offresEnLigne: offres.filter((e) => e.statut === 'publiee'),
   }
 }
-export const entrepriseDeLOffre = (db, e) => (e?.entrepriseUserId ? entreprisePublique(db, e.entrepriseUserId) : null)
+export const entrepriseDeLOffre = (db, e) => (e?.entrepriseId ? entreprisePublique(db, e.entrepriseId) : e?.entrepriseUserId ? entreprisePublique(db, e.entrepriseUserId) : null)
 
 // ======================= FORMATIONS =======================
 export const STATUTS_INSCRIPTION = {
@@ -194,3 +211,36 @@ export function formationsVisibles(db) {
 }
 export const formateurDe = (db, f) => db.users.find((u) => u.id === f?.formateurUserId) || null
 export const monInscription = (db, formationId, userId) => userId ? (db.inscriptionsFormation || []).find((i) => i.formationId === formationId && i.userId === userId && i.statut !== 'annule') : null
+
+// ======================= PLUSIEURS ENTREPRISES / PLUSIEURS MÉTIERS =======================
+export const STATUTS_VALIDATION = {
+  attente_paiement: { label: 'En attente de paiement', cls: 'bg-amber-50 text-amber-700' },
+  validee: { label: 'Validée', cls: 'bg-brand-50 text-brand-600' },
+}
+const offrePayee = (e) => Boolean(e.publieLe) || e.statut === 'publiee' || (!e.custom && !e.statut)
+
+// Toutes les entreprises d'un compte : la principale (créée à l'inscription) + celles ajoutées avec « + »
+export function entreprisesDe(db, userId) {
+  const u = db.users.find((x) => x.id === userId)
+  if (!u) return []
+  const toutes = tousLesEmplois(db)
+  const liste = []
+  if (u.entreprise) {
+    const offres = toutes.filter((e) => e.entrepriseUserId === u.id && !e.entrepriseId)
+    liste.push({ id: u.id, principale: true, nom: u.entreprise, logo: u.photo || null, secteur: u.infosEntreprise?.secteur || '', quartier: u.quartier,
+      statut: u.demo || offres.some(offrePayee) ? 'validee' : 'attente_paiement', verifiee: Boolean(u.entrepriseVerifiee), offres, createdAt: u.createdAt })
+  }
+  ;(db.entreprises || []).filter((x) => x.proprietaireId === userId).forEach((x) => {
+    liste.push({ ...x, principale: false, verifiee: Boolean(x.verifiee), offres: toutes.filter((e) => e.entrepriseId === x.id) })
+  })
+  return liste
+}
+export const entrepriseAjoutee = (db, id) => (db.entreprises || []).find((x) => x.id === id) || null
+
+// Les métiers d'un artisan (fiche principale + métiers ajoutés)
+export function metiersDe(db, userId) {
+  const u = db.users.find((x) => x.id === userId)
+  if (!u) return []
+  return tousLesArtisans(db).filter((a) => meme(a.id, u.artisanId) || a.proprietaireId === userId)
+    .sort((a, b) => Number(meme(b.id, u.artisanId)) - Number(meme(a.id, u.artisanId)))
+}

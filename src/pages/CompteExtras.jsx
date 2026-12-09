@@ -323,8 +323,8 @@ export async function cvEnregistre(userId) {
 }
 
 // ---------- Entreprise ----------
-const SECTEURS = ['Commerce', 'Banque et finance', 'BTP et construction', 'Santé', 'Éducation', 'Télécoms et informatique', 'Transport et logistique', 'Hôtellerie et restauration', 'Industrie', 'Mines et énergie', 'ONG et associations', 'Agriculture', 'Services', 'Autre']
-const TAILLES = ['1 à 5 employés', '6 à 20 employés', '21 à 100 employés', '101 à 500 employés', 'Plus de 500 employés']
+export const SECTEURS = ['Commerce', 'Banque et finance', 'BTP et construction', 'Santé', 'Éducation', 'Télécoms et informatique', 'Transport et logistique', 'Hôtellerie et restauration', 'Industrie', 'Mines et énergie', 'ONG et associations', 'Agriculture', 'Services', 'Autre']
+export const TAILLES = ['1 à 5 employés', '6 à 20 employés', '21 à 100 employés', '101 à 500 employés', 'Plus de 500 employés']
 
 export function InfosEntreprise() {
   const moi = useMoi()

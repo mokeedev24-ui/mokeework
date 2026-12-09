@@ -124,7 +124,7 @@ function Tableau() {
             {db.paiements.map((p) => (
               <li key={p.id} className="card flex flex-wrap items-center gap-3 p-4">
                 <div className="min-w-0 flex-1">
-                  <p className="font-bold">{formatMontant(p.montant, p.devise || 'CDF')} · {p.objet === 'abonnement' ? 'Premium artisan' : p.objet === 'formation' ? 'Formation' : 'Offre d’emploi'}</p>
+                  <p className="font-bold">{formatMontant(p.montant, p.devise || 'CDF')} · {p.objet === 'metier' ? 'Métier artisan' : p.objet === 'abonnement' ? 'Premium artisan' : p.objet === 'formation' ? 'Formation' : 'Offre d’emploi'}</p>
                   <p className="text-xs text-slate-600">{p.userNom} · {METHODES[p.methode]}{p.numero && ` (${afficherTel(p.numero)})`} · {p.reference} · {dateHeure(p.at)}</p>
                   <div className="mt-1"><Badge s={p.statut} map={STATUTS_PAIEMENT} /></div>
                 </div>

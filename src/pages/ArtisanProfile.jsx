@@ -31,7 +31,7 @@ export default function ArtisanProfile() {
   const { fmt } = useMonnaie()
   const aId = a?.id
   useEffect(() => { if (aId != null && String(moi?.artisanId) !== String(aId)) compter('vuesArtisan', aId) }, [aId]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!a || a.banni) return <NotFound />
+  if (!a || a.banni || (a.enAttente && a.userId !== moi?.id)) return <NotFound />
   if (moi && (db.blocages[moi.id] || []).some((x) => String(x) === String(a.id))) {
     return (
       <section className="bg-slate-50 py-20"><div className="container-x max-w-md text-center">

@@ -28,6 +28,8 @@ export const PAIEMENT = {
 export const TARIFS = {
   artisanMensuel: 5, // USD / mois
   offreEmploi: 10, // USD / offre
+  metier: 5, // USD : premier métier d'un artisan (validation du profil)
+  reductionAjout: 0.5, // -50 % pour chaque entreprise ou métier ajouté en plus
   formation: 10, // USD / formation publiée (location de l'espace formation). Gratuit pour les apprenants.
   devise: 'USD',
 }

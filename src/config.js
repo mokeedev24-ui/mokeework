@@ -41,7 +41,7 @@ export const TAUX_USD_DEFAUT = 2300
 // Connexion Google : colle ici l'identifiant client OAuth créé sur console.cloud.google.com
 // (type « Application Web », origine autorisée https://mokeework.com).
 // Vide = connexion Google simulée (démo).
-export const GOOGLE_CLIENT_ID = ''
+export const GOOGLE_CLIENT_ID = '421518971187-0090upe6ukeol3089cmdm4e8bark35kf.apps.googleusercontent.com' // public (pas un secret)
 
 // Adresse du script PHP qui reçoit les formulaires (fourni dans public/api/send.php).
 // Laisser vide = mode démonstration (les formulaires affichent le succès sans rien envoyer).

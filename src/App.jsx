@@ -27,6 +27,7 @@ import Candidature from './pages/Candidature'
 import { Offre, PageEntreprise } from './pages/Offre'
 import { Formations, FormationDetail, PublierFormation } from './pages/Formations'
 import { ChoixFormation } from './pages/EspaceFormation'
+import { BarreApercu } from './lib/apercu'
 import { MesEntreprises, SuiviEntreprise, NouvelleEntreprise, MesMetiers, NouveauMetier } from './pages/MesActivites'
 import { Protege, ToastHost } from './components/ui'
 
@@ -140,6 +141,7 @@ export default function App() {
       {/* Le bas de page (MokeeWork, Informations, Nous joindre) n'apparaît que sur l'accueil */}
       {accueil && <Footer />}
       <ToastHost />
+      <BarreApercu />
     </div>
   )
 }

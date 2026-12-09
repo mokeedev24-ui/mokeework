@@ -1,0 +1,45 @@
+# MokeeWork – configuration Apache (Hostinger)
+Options -MultiViews
+RewriteEngine On
+
+# Le lecteur de CV (pdf.js) utilise des fichiers .mjs
+AddType application/javascript .mjs
+
+# Toujours la même adresse : https://mokeework.com (sans www)
+# (la connexion Google n'est autorisée que sur cette adresse)
+RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+
+# Forcer HTTPS
+RewriteCond %{HTTPS} off
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Les fichiers et dossiers existants (assets, api/) sont servis tels quels
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Toutes les autres routes (/artisans, /emplois, /artisan/3…) -> application React
+RewriteRule ^ index.html [L]
+
+# Cache long pour les fichiers versionnés
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType image/svg+xml "access plus 1 month"
+</IfModule>
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json image/svg+xml
+</IfModule>
+
+# La page principale et config.json ne sont jamais gardés en cache :
+# chaque visiteur reçoit tout de suite la dernière version du site
+<IfModule mod_headers.c>
+  <FilesMatch "^(index\.html|config\.json)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+  </FilesMatch>
+</IfModule>

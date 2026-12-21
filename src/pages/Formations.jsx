@@ -168,7 +168,7 @@ export function Formations() {
         )}
         <p className="text-sm font-semibold text-slate-600">{liste.length} formation{liste.length > 1 ? 's' : ''}{domaine && ` en ${domaine}`}</p>
         {!liste.length ? <Vide titre="Aucune formation pour cette recherche" texte="Essaie un autre domaine ou une autre ville. De nouvelles formations arrivent chaque semaine." /> : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{liste.map((f) => <CarteFormation key={f.id} f={f} />)}</div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{liste.map((f) => <CarteFormation key={f.id} f={f} />)}</div>
         )}
       </div>
 

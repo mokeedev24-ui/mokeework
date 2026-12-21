@@ -25,7 +25,7 @@ export default function Favoris() {
         {!moi && <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-800">Tes favoris sont gardés sur ce téléphone. <Link to="/bienvenue?suite=/favoris" className="font-bold underline">Connecte-toi</Link> pour les retrouver partout.</p>}
         <Onglets actif={onglet} onChange={setOnglet} items={[{ id: 'artisans', label: `Artisans (${artisans.length})` }, { id: 'emplois', label: `Offres d'emploi (${emplois.length})` }]} />
         {onglet === 'artisans' && (artisans.length ? (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{artisans.map((a) => <ArtisanCard key={a.id} a={a} full />)}</div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{artisans.map((a) => <ArtisanCard key={a.id} a={a} full />)}</div>
         ) : <Vide titre="Aucun artisan en favori" texte="Touche le cœur sur un profil pour le garder ici." action={{ to: '/artisans', label: 'Voir les artisans' }} />)}
         {onglet === 'emplois' && (emplois.length ? (
           <div className="grid gap-5 md:grid-cols-2">{emplois.map((e) => <JobCard key={e.id} e={e} onApply={setJob} detailed />)}</div>

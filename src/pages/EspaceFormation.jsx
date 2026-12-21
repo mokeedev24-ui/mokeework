@@ -328,7 +328,7 @@ export function BordApprenant({ onglet, setOnglet, Profil }) {
         </ul>
       ))}
       {onglet === 'pourmoi' && (!pourMoi.length ? <Vide titre="Pas de nouvelle formation pour l'instant" texte="Ajoute des centres d'intérêt pour recevoir des alertes." /> : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{pourMoi.slice(0, 9).map((f) => <CarteFormation key={f.id} f={f} />)}</div>
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{pourMoi.slice(0, 9).map((f) => <CarteFormation key={f.id} f={f} />)}</div>
       ))}
       {onglet === 'interets' && <Interets />}
       {onglet === 'profil' && Profil}

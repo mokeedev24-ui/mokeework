@@ -17,7 +17,8 @@
   .card { @apply rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5; }
   .field { @apply w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-night placeholder:text-slate-400 outline-none transition focus:border-night-600 focus:ring-4 focus:ring-night/10; }
   .label { @apply mb-1.5 block text-sm font-semibold text-night; }
-  .container-x { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
+  /* Pleine largeur sur ordinateur (comme l'en-tête) ; marges qui grandissent avec l'écran */
+  .container-x { @apply mx-auto w-full max-w-none px-4 sm:px-6 lg:px-10 2xl:px-16; }
   .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold; }
 }
 .no-scrollbar::-webkit-scrollbar { display: none; }

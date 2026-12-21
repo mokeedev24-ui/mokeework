@@ -128,7 +128,7 @@ export default function Emplois() {
           </div>
 
           {resultats.length ? (
-            <div className="grid gap-5 md:grid-cols-2">
+            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
               {resultats.map((e) => <JobCard key={e.id} e={e} onApply={setJob} detailed />)}
             </div>
           ) : (

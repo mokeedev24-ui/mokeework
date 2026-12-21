@@ -24,9 +24,12 @@ export default function Home() {
   // Données vivantes : notes mises à jour, profils Premium en premier, nouvelles offres publiées
   const db = useDB()
   const moi = useMoi()
-  const populaires = artisansVisibles(db, moi?.id).filter((a) => a.populaire || a.premium)
-    .sort((a, b) => Number(b.premium) - Number(a.premium) || b.note - a.note || b.avis - a.avis).slice(0, 6)
-  const dernieres = emploisPublies(db).sort((a, b) => a.joursDepuis - b.joursDepuis).slice(0, 6)
+  // 8 artisans (2 rangées pleines sur grand écran) : populaires/Premium d'abord, puis les mieux notés
+  const tousArtisans = artisansVisibles(db, moi?.id)
+  const triArtisans = (a, b) => Number(b.premium) - Number(a.premium) || b.note - a.note || b.avis - a.avis
+  const tete = tousArtisans.filter((a) => a.populaire || a.premium).sort(triArtisans)
+  const populaires = [...tete, ...tousArtisans.filter((a) => !tete.includes(a)).sort(triArtisans)].slice(0, 8)
+  const dernieres = emploisPublies(db).sort((a, b) => a.joursDepuis - b.joursDepuis).slice(0, 8)
   // Chaque espace ne voit que ce qui le concerne : candidat = offres, client = artisans, pros = tout
   const voitArtisans = !['candidat', 'apprenant', 'formateur'].includes(moi?.role)
   const voitEmplois = !['client', 'formateur'].includes(moi?.role)
@@ -40,7 +43,7 @@ export default function Home() {
         sousTitre="Les mieux notés par les Congolais cette semaine"
         lien={{ to: '/artisans', label: 'Tous les artisans' }}
       >
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {populaires.map((a) => <ArtisanCard key={a.id} a={a} />)}
         </div>
       </Section>}
@@ -51,7 +54,7 @@ export default function Home() {
         lien={{ to: '/emplois', label: 'Toutes les offres' }}
         gris
       >
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {dernieres.map((e) => <JobCard key={e.id} e={e} onApply={setJob} />)}
         </div>
       </Section>}
@@ -231,8 +234,8 @@ function GrilleMetiers({ artisans }) {
       <div className="container-x">
         <h2 className="text-2xl font-extrabold tracking-tight text-night sm:text-3xl">Tous les métiers</h2>
         <p className="mt-1 text-slate-600">Choisis un métier pour voir les artisans disponibles près de chez toi.</p>
-        <ul className="mt-6 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-          {(tout ? liste : liste.slice(0, 12)).map((m) => {
+        <ul className="mt-6 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+          {(tout ? liste : liste.slice(0, 16)).map((m) => {
             const Icon = ICONES_METIERS[m] || Hammer
             return (
               <li key={m}>
@@ -295,7 +298,7 @@ function Conseils({ voitArtisans, voitEmplois }) {
     <section className="bg-slate-50 py-14 sm:py-20">
       <div className="container-x">
         <h2 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-night sm:text-3xl"><Lightbulb className="h-7 w-7 text-cta" /> Nos conseils</h2>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
           {items.map(([t, x]) => (
             <div key={t} className="card p-5"><p className="font-extrabold text-night">{t}</p><p className="mt-1 text-[15px] text-slate-700">{x}</p></div>
           ))}

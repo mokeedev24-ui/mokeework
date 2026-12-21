@@ -160,7 +160,7 @@ export default function Artisans() {
           </div>
 
           {resultats.length ? (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {resultats.map((a) => <ArtisanCard key={a.id} a={a} full distance={a._km != null && db.position ? formatKm(a._km) : null} />)}
             </div>
           ) : (

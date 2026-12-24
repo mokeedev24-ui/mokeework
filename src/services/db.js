@@ -164,6 +164,30 @@ function migrer(db) {
     db.entreprises = db.entreprises || []
     db.version = 9
   }
+  if (db.version < 10) {
+    // v10 : comptes TEST (mot de passe commun : MokeeTest2026). Leurs paiements sont des paiements TEST.
+    const now = Date.now()
+    const base = { mdpSel: 'mw-test', mdpHash: '8ec9fff10e7a5c71211a1e522ef36c59fe71a3d62a160280c410e99b2c1c32b2', compteTest: true, demo: true, createdAt: now }
+    const comptes = [
+      { id: 'u_test_client', role: 'client', espace: 'client', email: 'test.client@mokeework.com', nom: 'Client Test', telephone: '243810000101', quartier: 'Gombe' },
+      { id: 'u_test_candidat', role: 'candidat', espace: 'candidat', email: 'test.candidat@mokeework.com', nom: 'Candidat Test', telephone: '243810000102', quartier: 'Lemba', parcours: { etudes: 'Licence', filiere: 'Gestion', competences: ['Excel', 'Accueil'], experiences: [], visibleRecruteurs: true } },
+      { id: 'u_test_entreprise', role: 'entreprise', espace: 'entreprise', email: 'test.entreprise@mokeework.com', nom: 'Responsable Test', entreprise: 'Entreprise Test SARL', telephone: '243810000103', quartier: 'Gombe', infosEntreprise: { secteur: 'Commerce', taille: '11 à 50 employés' }, description: 'Compte test pour essayer la publication d’offres et le paiement.' },
+      { id: 'u_test_artisan', role: 'artisan', espace: 'artisan', email: 'test.artisan@mokeework.com', nom: 'Artisan Test', telephone: '243810000104', quartier: 'Kalamu', artisanId: 'a_test_artisan' },
+      { id: 'u_test_formateur', role: 'formateur', espace: 'formateur', email: 'test.formateur@mokeework.com', nom: 'Formateur Test', telephone: '243810000105', quartier: 'Limete', description: 'Centre de formation de test pour essayer la publication et le paiement.', formateur: { organisme: 'Centre de Formation Test', domaines: ['Informatique'], ville: 'Kinshasa', annees: 3 } },
+      { id: 'u_test_apprenant', role: 'apprenant', espace: 'apprenant', email: 'test.apprenant@mokeework.com', nom: 'Apprenant Test', telephone: '243810000106', quartier: 'Ngaliema', apprenant: { niveau: 'Diplôme d’État', interets: ['Informatique', 'Couture et mode'] } },
+    ]
+    comptes.forEach((c) => { if (!db.users.some((u) => u.id === c.id || u.email === c.email)) db.users.push({ photo: null, ...base, ...c }) })
+    if (!db.artisansCustom.some((a) => a.id === 'a_test_artisan')) {
+      db.artisansCustom.push({
+        id: 'a_test_artisan', custom: true, nom: 'Artisan Test', prenom: 'Artisan', metier: 'Électricien', quartier: 'Kalamu', experience: 3, note: 0, avis: 0,
+        prix: 20000, devise: 'CDF', unite: 'intervention', disponible: true, telephone: '243810000104', photo: null, photoData: null, pieceIdentite: null,
+        langues: ['Français', 'Lingala'], description: 'Fiche test pour essayer la validation du métier et le paiement.', services: [{ nom: 'Intervention électricien', prix: 20000 }],
+        galerie: [], galerieData: [], commentaires: [], createdAt: now, realisations: [], zones: ['Kalamu'], horaires: '',
+        statut: 'attente_paiement', proprietaireId: 'u_test_artisan', principal: true, compteTest: true,
+      })
+    }
+    db.version = 10
+  }
   return db
 }
 

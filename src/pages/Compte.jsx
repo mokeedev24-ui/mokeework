@@ -31,7 +31,7 @@ export default function Compte() {
         <div className="container-x flex items-center gap-4">
           <Avatar user={moi} className="h-16 w-16 text-xl ring-4 ring-white/10" />
           <div className="min-w-0">
-            <p className="text-sm text-slate-400">{titres[moi.role]}</p>
+            <p className="text-sm text-slate-400">{titres[moi.role]}{moi.compteTest && <span className="chip ml-2 bg-violet-600 text-white">Compte TEST</span>}</p>
             <h1 className="truncate text-2xl font-extrabold sm:text-3xl">{moi.entreprise || (moi.role === 'formateur' && moi.formateur?.organisme) || moi.nom}</h1>
             <p className="text-sm text-slate-300">{afficherTel(moi.telephone)} · {moi.quartier}</p>
           </div>

@@ -556,7 +556,7 @@ export async function creerPaiement({ objet, refId, methode, numero, devise = 'U
   return modifier((d) => {
     const moi = moiOuErreur(d)
     if (!['mokeepay', 'orange', 'airtel', 'especes'].includes(methode)) erreur('Choisis un moyen de paiement.')
-    if (methode !== 'especes' && !telValide(numero)) erreur('Numéro Mobile Money invalide.')
+    if (!['especes', 'mokeepay'].includes(methode) && !telValide(numero)) erreur('Numéro Mobile Money invalide.')
     if (objet === 'abonnement' && !meme(moi.artisanId, refId)) erreur('Abonnement réservé à ton profil artisan.')
     if (objet === 'offre') {
       const e = d.emploisCustom.find((x) => meme(x.id, refId))
@@ -573,7 +573,8 @@ export async function creerPaiement({ objet, refId, methode, numero, devise = 'U
     }
     const p = {
       id: uid('p'), reference: `PAY-${Date.now().toString(36).toUpperCase().slice(-6)}`, userId: moi.id, userNom: moi.nom,
-      objet, refId, montant: montantPour(objet, devise, refId), reduction: tarifPour(objet, refId, d).reduction, devise: devise === 'CDF' ? 'CDF' : 'USD', methode, numero: methode === 'especes' ? '' : normaliserTel(numero),
+      objet, refId, montant: montantPour(objet, devise, refId), reduction: tarifPour(objet, refId, d).reduction, devise: devise === 'CDF' ? 'CDF' : 'USD', methode, numero: methode === 'especes' || !telValide(numero) ? '' : normaliserTel(numero),
+      test: Boolean(moi.compteTest),
       statut: 'en_attente', at: Date.now(), confirmeLe: null, recu: null,
     }
     d.paiements.unshift(p)
@@ -1214,4 +1215,32 @@ export async function supprimerMetierEnAttente(id) {
     if (a.statut !== 'attente_paiement') erreur('Un métier validé ne peut pas être supprimé ici.')
     d.artisansCustom = d.artisansCustom.filter((x) => !meme(x.id, id))
   })
+}
+
+// ======================= MOKEEPAY =======================
+// Enregistre la session MokeePay liée à un paiement MokeeWork
+export async function lierSessionMokeePay(paiementId, session) {
+  modifier((d) => {
+    const moi = moiOuErreur(d)
+    const p = d.paiements.find((x) => x.id === paiementId && x.userId === moi.id) || erreur('Paiement introuvable.')
+    p.mokeepay = { session: session.id, url: session.checkout_url, test: Boolean(session.test), at: Date.now() }
+    if (session.test) p.test = true
+  })
+}
+// MokeePay a confirmé (statut SUCCESS reçu par le serveur) : on valide le paiement
+export async function confirmerPaiementMokeePay(paiementId, statut) {
+  const p0 = getDB().paiements.find((x) => x.id === paiementId) || erreur('Paiement introuvable.')
+  if (statut.status !== 'SUCCESS') erreur('MokeePay n’a pas encore confirmé ce paiement.')
+  const attendu = Math.round(p0.devise === 'CDF' ? p0.montant : p0.montant * (getDB().parametres?.tauxUSD || 2300))
+  if (statut.amount && Math.abs(Number(statut.amount) - attendu) > 1) erreur('Le montant reçu par MokeePay ne correspond pas. Contacte le support.')
+  modifier((d) => { const p = d.paiements.find((x) => x.id === paiementId); if (p) { p.test = p.test || Boolean(statut.test); p.mokeepay = { ...(p.mokeepay || {}), confirme: true } } })
+  return confirmerPaiement(paiementId)
+}
+// Compte TEST : valide tout de suite le paiement comme paiement TEST (aucun argent réel)
+export async function validerPaiementTest(paiementId) {
+  const d0 = getDB()
+  const moi = d0.users.find((u) => u.id === d0.session)
+  if (!moi?.compteTest) erreur('Réservé aux comptes test.')
+  modifier((d) => { const p = d.paiements.find((x) => x.id === paiementId && x.userId === moi.id); if (p) p.test = true })
+  return confirmerPaiement(paiementId)
 }

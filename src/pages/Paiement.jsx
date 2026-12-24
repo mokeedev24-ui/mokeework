@@ -1,13 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
-import { Loader2, Smartphone, Banknote, Wallet, Crown, CheckCircle2, ArrowLeft, Printer, Share2 } from 'lucide-react'
+import { Loader2, Smartphone, Banknote, Wallet, Crown, CheckCircle2, ArrowLeft, Printer, Share2, ExternalLink, FlaskConical, RefreshCw } from 'lucide-react'
 import { Field, ErrorBox, SuccessBox } from '../components/FormBits'
 import { WhatsAppIcon } from '../components/Icons'
 import { Badge, Vide, Modal, dateCourte, dateHeure, toast, PremiumBadge } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
 import { trouverArtisan, STATUTS_PAIEMENT, METHODES, lienFormation, entrepriseAjoutee } from '../services/selectors'
 import { BlocPartage } from '../components/Partage'
-import { creerPaiement, confirmerPaiement, montantPour, tarifPour, afficherTel } from '../services/api'
+import { creerPaiement, confirmerPaiement, montantPour, tarifPour, afficherTel, lierSessionMokeePay, confirmerPaiementMokeePay, validerPaiementTest } from '../services/api'
+import { creerSessionMokeePay, statutMokeePay } from '../lib/mokeepay'
 import { waLink } from '../lib/utils'
 import { useMonnaie, formatMontant, taux as lireTaux } from '../lib/monnaie'
 import { getDB } from '../services/db'
@@ -15,7 +16,7 @@ const getDBDevise = () => (getDB().devise === 'CDF' ? 'CDF' : 'USD')
 import { PAIEMENT, SITE, DEMO_MODE, DUREE_PREMIUM_JOURS, DUREE_OFFRE_JOURS } from '../config'
 
 const MOYENS = [
-  { id: 'mokeepay', label: 'MokeePay', icon: Wallet, cls: 'bg-night', num: () => PAIEMENT.mokeepay },
+  { id: 'mokeepay', label: 'MokeePay', icon: Wallet, cls: 'bg-night', num: () => PAIEMENT.mokeepay, sous: 'Mobile Money via mokeepay.shop' },
   { id: 'orange', label: 'Orange Money', icon: Smartphone, cls: 'bg-orange-500', num: () => PAIEMENT.orange },
   { id: 'airtel', label: 'Airtel Money', icon: Smartphone, cls: 'bg-rose-600', num: () => PAIEMENT.airtel },
   { id: 'especes', label: 'Espèces', icon: Banknote, cls: 'bg-brand-600', num: () => SITE.adresse },
@@ -29,10 +30,12 @@ export function Paiement() {
   const nav = useNavigate()
   const objet = ['offre', 'formation', 'metier'].includes(params.get('objet')) ? params.get('objet') : 'abonnement'
   const refId = params.get('ref') || (objet === 'abonnement' ? moi.artisanId : '')
-  const [methode, setMethode] = useState('orange')
+  const [methode, setMethode] = useState('mokeepay')
+  const [session, setSession] = useState(null) // session MokeePay { id, checkout_url, test }
+  const [verif, setVerif] = useState(false)
   const [devisePaie, setDevisePaie] = useState(() => getDBDevise())
   const [numero, setNumero] = useState(afficherTel(moi.telephone))
-  const [etape, setEtape] = useState('choix') // choix | validation | fini
+  const [etape, setEtape] = useState('choix') // choix | mokeepay | validation | fini
   const [paiement, setPaiement] = useState(null)
   const [erreur, setErreur] = useState('')
   const [charge, setCharge] = useState(false)
@@ -50,12 +53,24 @@ export function Paiement() {
   const prixTxt = formatMontant(montant, devisePaie)
   const moyen = MOYENS.find((m) => m.id === methode)
 
+  const description = objet === 'metier' ? `MokeeWork – validation du métier ${artisan?.metier || ''}` : objet === 'abonnement' ? 'MokeeWork – abonnement Premium artisan' : objet === 'formation' ? `MokeeWork – publication de formation` : 'MokeeWork – publication d’offre d’emploi'
   async function payer(e) {
     e.preventDefault()
     setErreur(''); setCharge(true)
     try {
       const p = await creerPaiement({ objet, refId, methode, numero, devise: devisePaie })
       setPaiement(p)
+      if (methode === 'mokeepay') {
+        // MokeePay facture en francs congolais : on convertit le montant si besoin
+        const montantCDF = devisePaie === 'CDF' ? p.montant : Math.round(p.montant * taux)
+        try {
+          const s = await creerSessionMokeePay({ montantCDF, reference: p.reference, description: description.trim(), telephone: p.numero || null })
+          await lierSessionMokeePay(p.id, s)
+          setSession(s)
+        } catch (x) { setErreur(x.message) }
+        setEtape('mokeepay'); setCharge(false)
+        return
+      }
       setEtape(methode === 'especes' ? 'fini' : 'validation')
     } catch (x) { setErreur(x.message) }
     setCharge(false)
@@ -67,6 +82,30 @@ export function Paiement() {
     setEtape('fini'); setCharge(false)
   }
   const pFinal = paiement && db.paiements.find((x) => x.id === paiement.id)
+  async function verifierMokeePay(silencieux = false) {
+    if (!session || !paiement) return
+    if (!silencieux) { setVerif(true); setErreur('') }
+    try {
+      const st = await statutMokeePay(session.id)
+      if (st.status === 'SUCCESS') { await confirmerPaiementMokeePay(paiement.id, st); setEtape('fini') }
+      else if (st.status === 'FAILED') setErreur('MokeePay indique que le paiement a échoué. Tu peux réessayer.')
+      else if (!silencieux) setErreur('Pas encore de confirmation de MokeePay. Termine le paiement sur MokeePay, puis appuie de nouveau ici.')
+    } catch (x) { if (!silencieux) setErreur(x.message) }
+    if (!silencieux) setVerif(false)
+  }
+  // Vérifie automatiquement toutes les 5 secondes pendant que la personne paie sur MokeePay
+  useEffect(() => {
+    if (etape !== 'mokeepay' || !session) return
+    const t = setInterval(() => verifierMokeePay(true), 5000)
+    const auRetour = () => { if (document.visibilityState === 'visible') verifierMokeePay(true) }
+    document.addEventListener('visibilitychange', auRetour)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', auRetour) }
+  }, [etape, session?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  async function payerEnTest() {
+    setCharge(true); setErreur('')
+    try { await validerPaiementTest(paiement.id); setEtape('fini') } catch (x) { setErreur(x.message) }
+    setCharge(false)
+  }
 
   return (
     <section className="bg-slate-50 pb-16">
@@ -88,6 +127,9 @@ export function Paiement() {
           {objet === 'metier' ? <span className="chip bg-amber-500 text-white">Métier</span> : objet === 'abonnement' ? <PremiumBadge /> : objet === 'formation' ? <span className="chip bg-violet-600 text-white">Formation</span> : <span className="chip bg-night text-white">Offre 30 jours</span>}
         </div>
 
+        {moi.compteTest && (
+          <p className="flex items-start gap-2 rounded-2xl bg-violet-50 p-4 text-sm text-violet-900 ring-1 ring-violet-200"><FlaskConical className="mt-0.5 h-5 w-5 shrink-0" /><span><b className="block">Compte TEST</b>Ce paiement est un paiement TEST : aucun argent réel n'est prélevé. Il apparaît avec la mention « TEST » dans tes reçus et chez l'administrateur.</span></p>
+        )}
         {etape === 'choix' && (
           <form onSubmit={payer} className="card space-y-4 p-5">
             <fieldset>
@@ -116,12 +158,17 @@ export function Paiement() {
                   <label key={m.id} className={`flex cursor-pointer items-center gap-3 rounded-xl p-3 ring-2 transition ${methode === m.id ? 'bg-night/5 ring-night' : 'ring-slate-200'}`}>
                     <input type="radio" name="methode" value={m.id} checked={methode === m.id} onChange={() => setMethode(m.id)} className="sr-only" />
                     <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg text-white ${m.cls}`}><m.icon className="h-5 w-5" /></span>
-                    <span className="text-sm font-bold leading-tight">{m.label}</span>
+                    <span className="text-sm font-bold leading-tight">{m.label}{m.sous && <span className="block text-[11px] font-semibold text-slate-500">{m.sous}</span>}</span>
                   </label>
                 ))}
               </div>
             </fieldset>
-            {methode !== 'especes' ? (
+            {methode === 'mokeepay' ? (
+              <div className="space-y-3">
+                <p className="rounded-xl bg-night/5 p-3 text-sm text-night">Tu vas payer sur <b>MokeePay</b> (mokeepay.shop), notre moyen de paiement. Une fois le paiement fait, reviens sur cette page : la validation se fait toute seule.</p>
+                <Field label="Ton numéro Mobile Money (facultatif)" hint="Pour préremplir ton numéro sur MokeePay."><input value={numero} onChange={(e) => setNumero(e.target.value)} type="tel" inputMode="tel" className="field" /></Field>
+              </div>
+            ) : methode !== 'especes' ? (
               <Field label={`Ton numéro ${moyen.label}`} hint="Tu vas recevoir une demande de confirmation sur ce numéro.">
                 <input value={numero} onChange={(e) => setNumero(e.target.value)} type="tel" inputMode="tel" required className="field" />
               </Field>
@@ -129,9 +176,30 @@ export function Paiement() {
               <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">Paie en espèces à notre bureau : <b>{SITE.adresse}</b> (lundi – samedi, 8 h – 18 h). Ton profil passe Premium dès que notre équipe enregistre le paiement.</p>
             )}
             <ErrorBox message={erreur} />
-            <button disabled={charge} className="btn-cta w-full !py-4 text-base">{charge && <Loader2 className="h-5 w-5 animate-spin" />} {methode === 'especes' ? 'Je paierai en espèces' : `Payer ${prixTxt}`}</button>
+            <button disabled={charge} className="btn-cta w-full !py-4 text-base">{charge && <Loader2 className="h-5 w-5 animate-spin" />} {methode === 'especes' ? 'Je paierai en espèces' : methode === 'mokeepay' ? `Payer ${prixTxt} avec MokeePay` : `Payer ${prixTxt}`}</button>
             <p className="text-center text-xs text-slate-600">Paiement sécurisé. Tu reçois un reçu dans « Mes paiements ».</p>
           </form>
+        )}
+
+        {etape === 'mokeepay' && paiement && (
+          <div className="card space-y-4 p-5 text-center">
+            <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-night text-white"><Wallet className="h-8 w-8" /></span>
+            {session ? (
+              <>
+                <p className="text-xl font-extrabold">Paie maintenant sur MokeePay</p>
+                <p className="text-slate-600">Montant : <b>{formatMontant(devisePaie === 'CDF' ? paiement.montant : Math.round(paiement.montant * taux), 'CDF')}</b> · Référence <b className="font-mono">{paiement.reference}</b></p>
+                <a href={session.checkout_url} target="_blank" rel="noopener noreferrer" className="btn-cta w-full !py-4 text-base"><ExternalLink className="h-5 w-5" /> Ouvrir MokeePay et payer</a>
+                {session.test && <p className="rounded-xl bg-violet-50 p-2 text-xs font-semibold text-violet-900">MokeePay est en mode TEST : aucun argent réel n'est prélevé.</p>}
+                <p className="flex items-center justify-center gap-2 text-sm text-slate-600"><Loader2 className="h-4 w-4 animate-spin" /> En attente de la confirmation de MokeePay…</p>
+                <button disabled={verif} onClick={() => verifierMokeePay(false)} className="btn-ghost w-full">{verif ? <Loader2 className="h-5 w-5 animate-spin" /> : <RefreshCw className="h-5 w-5" />} J'ai payé, vérifier</button>
+              </>
+            ) : (
+              <p className="text-slate-600">Le paiement MokeePay n'a pas pu démarrer.</p>
+            )}
+            <ErrorBox message={erreur} />
+            {moi.compteTest && <button disabled={charge} onClick={payerEnTest} className="btn w-full bg-violet-600 text-white hover:bg-violet-700">{charge ? <Loader2 className="h-5 w-5 animate-spin" /> : <FlaskConical className="h-5 w-5" />} Valider en paiement TEST</button>}
+            {!session && !moi.compteTest && <button onClick={() => { setEtape('choix'); setMethode('orange'); setErreur('') }} className="btn-ghost w-full">Choisir un autre moyen de paiement</button>}
+          </div>
         )}
 
         {etape === 'validation' && (
@@ -142,6 +210,7 @@ export function Paiement() {
             <p className="text-sm text-slate-600">Si rien n'arrive : envoie {formatMontant(paiement.montant, paiement.devise)} au <b>{moyen.num()}</b> ({PAIEMENT.nomBeneficiaire}) avec la référence <b className="font-mono">{paiement.reference}</b>.</p>
             {DEMO_MODE && <p className="rounded-xl bg-amber-50 p-2 text-xs text-amber-900">Version de démonstration : la connexion aux opérateurs n'est pas encore branchée, la confirmation est simulée.</p>}
             <button disabled={charge} onClick={jaiValide} className="btn-cta w-full !py-4">{charge && <Loader2 className="h-5 w-5 animate-spin" />} J'ai validé le paiement</button>
+            {moi.compteTest && <button disabled={charge} onClick={payerEnTest} className="btn w-full bg-violet-600 text-white hover:bg-violet-700"><FlaskConical className="h-5 w-5" /> Valider en paiement TEST</button>}
           </div>
         )}
 
@@ -150,7 +219,7 @@ export function Paiement() {
             {pFinal.statut === 'confirme' ? (
               <SuccessBox title="Paiement confirmé !">
                 <p>{objet === 'metier' ? 'Ta fiche est validée et visible : les clients peuvent te trouver dans ce métier.' : objet === 'abonnement' ? 'Ton profil est maintenant Premium et apparaît en haut de la liste.' : objet === 'formation' ? 'Ta formation est en ligne. Les inscriptions arrivent dans ton espace formateur.' : 'Ton offre est en ligne. Les candidatures arrivent dans ton tableau de bord.'}</p>
-                <p className="mt-1 text-sm">Reçu n° <b>{pFinal.recu}</b></p>
+                <p className="mt-1 text-sm">Reçu n° <b>{pFinal.recu}</b>{pFinal.test && <span className="chip ml-2 bg-violet-600 text-white">PAIEMENT TEST</span>}</p>
               </SuccessBox>
             ) : (
               <div className="rounded-2xl bg-amber-50 p-5 text-center ring-1 ring-amber-200">
@@ -195,7 +264,7 @@ export function MesPaiements() {
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">{p.objet === 'metier' ? 'Validation de métier' : p.objet === 'abonnement' ? 'Abonnement Premium' : p.objet === 'formation' ? 'Publication de formation' : 'Publication d’offre'} · {formatMontant(p.montant, p.devise || 'CDF')}</p>
                   <p className="text-xs text-slate-600">{dateHeure(p.at)} · {METHODES[p.methode]} · {p.reference}</p>
-                  <div className="mt-1"><Badge s={p.statut} map={STATUTS_PAIEMENT} /></div>
+                  <div className="mt-1 flex flex-wrap gap-1"><Badge s={p.statut} map={STATUTS_PAIEMENT} />{p.test && <span className="chip bg-violet-600 text-white">TEST</span>}</div>
                 </div>
                 {p.recu && <button onClick={() => setRecu(p)} className="btn-ghost shrink-0 !px-3 !py-2 text-sm">Reçu</button>}
               </li>
@@ -209,11 +278,12 @@ export function MesPaiements() {
 }
 
 function Recu({ p, moi, onClose }) {
-  const texte = `Reçu MokeeWork ${p.recu}\n${p.objet === 'metier' ? 'Validation de métier' : p.objet === 'abonnement' ? 'Abonnement Premium artisan' : p.objet === 'formation' ? 'Publication de formation' : 'Publication offre d’emploi'}\nMontant : ${formatMontant(p.montant, p.devise || 'CDF')}\nPayé par : ${moi.nom} (${afficherTel(moi.telephone)})\nMoyen : ${METHODES[p.methode]}\nDate : ${dateHeure(p.confirmeLe)}\nRéférence : ${p.reference}`
+  const texte = `${p.test ? '[PAIEMENT TEST] ' : ''}Reçu MokeeWork ${p.recu}\n${p.objet === 'metier' ? 'Validation de métier' : p.objet === 'abonnement' ? 'Abonnement Premium artisan' : p.objet === 'formation' ? 'Publication de formation' : 'Publication offre d’emploi'}\nMontant : ${formatMontant(p.montant, p.devise || 'CDF')}\nPayé par : ${moi.nom} (${afficherTel(moi.telephone)})\nMoyen : ${METHODES[p.methode]}\nDate : ${dateHeure(p.confirmeLe)}\nRéférence : ${p.reference}`
   return (
     <Modal titre="Reçu de paiement" onClose={onClose}>
       <div id="recu" className="rounded-2xl border-2 border-dashed border-slate-200 p-5">
-        <div className="flex items-center justify-between"><b className="text-xl">Mokee<span className="text-cta">Work</span></b><span className="chip bg-brand-50 text-brand-600">Payé</span></div>
+        <div className="flex items-center justify-between"><b className="text-xl">Mokee<span className="text-cta">Work</span></b><span className="flex gap-1">{p.test && <span className="chip bg-violet-600 text-white">TEST</span>}<span className="chip bg-brand-50 text-brand-600">Payé</span></span></div>
+        {p.test && <p className="mt-2 rounded-lg bg-violet-50 p-2 text-xs font-semibold text-violet-900">Paiement TEST : aucun argent réel n'a été prélevé.</p>}
         <p className="mt-1 text-xs text-slate-600">MokeeWork SARL · {SITE.adresse} · {SITE.email}</p>
         <dl className="mt-4 grid grid-cols-[120px_1fr] gap-y-1.5 text-sm">
           <dt className="text-slate-600">Reçu n°</dt><dd className="font-mono font-bold">{p.recu}</dd>

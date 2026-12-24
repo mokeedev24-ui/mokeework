@@ -41,7 +41,8 @@ function Tableau() {
   const [docs, setDocs] = useState(null)
   const artisans = tousLesArtisans(db)
   const users = db.users
-  const payes = db.paiements.filter((p) => p.statut === 'confirme')
+  // Les paiements TEST (comptes test, MokeePay en mode test) ne comptent pas dans le chiffre d'affaires
+  const payes = db.paiements.filter((p) => p.statut === 'confirme' && !p.test)
   const enAttenteVerif = artisans.filter((a) => a.documentsOk && !a.verifie && !a.banni)
   const paiementsAttente = db.paiements.filter((p) => p.statut === 'en_attente')
   const signalNouveaux = db.signalements.filter((s) => s.statut === 'nouveau')
@@ -125,7 +126,7 @@ function Tableau() {
               <li key={p.id} className="card flex flex-wrap items-center gap-3 p-4">
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">{formatMontant(p.montant, p.devise || 'CDF')} · {p.objet === 'metier' ? 'Métier artisan' : p.objet === 'abonnement' ? 'Premium artisan' : p.objet === 'formation' ? 'Formation' : 'Offre d’emploi'}</p>
-                  <p className="text-xs text-slate-600">{p.userNom} · {METHODES[p.methode]}{p.numero && ` (${afficherTel(p.numero)})`} · {p.reference} · {dateHeure(p.at)}</p>
+                  <p className="text-xs text-slate-600">{p.test && <span className="chip mr-1 bg-violet-600 text-white">TEST</span>}{p.userNom} · {METHODES[p.methode]}{p.numero && ` (${afficherTel(p.numero)})`} · {p.reference} · {dateHeure(p.at)}</p>
                   <div className="mt-1"><Badge s={p.statut} map={STATUTS_PAIEMENT} /></div>
                 </div>
                 {p.statut === 'en_attente' && (

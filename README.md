@@ -145,3 +145,23 @@ Changer d'espace : menu ☰ > « Changer d'espace » (même compte).
 - Menu ☰ par espace + pages Aide, Paramètres du compte, Politique d'utilisation.
 - Profil : progression, coordonnées, parcours et CV enregistré (candidats), profil public, communes, horaires, langues et services (artisans), infos et badge « Entreprise vérifiée » (entreprises).
 - Réalisations des artisans : 3 à 8 photos (5 conseillées) dont une « au travail » obligatoire ; détection des photos floues et amélioration automatique (`src/lib/photoPro.js`) ; contrôle par l'admin.
+
+## Paiement MokeePay (mokeepay.shop)
+
+MokeeWork encaisse via l'API partenaire de MokeePay. Le pont est `public/api/mokeepay.php` (servi à `https://mokeework.com/api/mokeepay.php`).
+
+1. Dans MokeePay (compte marchand) → **Développeurs** → créer une application :
+   - Nom : `MokeeWork`
+   - URL du webhook : `https://mokeework.com/api/mokeepay.php?action=webhook`
+   - Noter la **clé API** (`mk_test_…`) et le **secret du webhook** (`whsec_…`) : ils ne s'affichent qu'une fois.
+2. Sur Hostinger → Gestionnaire de fichiers → **à côté** du dossier `public_html` (pas dedans), créer `mokeepay-config.php` :
+   ```php
+   <?php return ['api_key' => 'mk_test_…', 'webhook_secret' => 'whsec_…'];
+   ```
+3. Vérifier : `https://mokeework.com/api/mokeepay.php?action=etat` doit répondre `{"configure":true,"webhook":true}`.
+
+Ne jamais mettre ces clés dans GitHub. Tant que l'API MokeePay est en mode TEST, tous les paiements MokeePay sont des paiements TEST.
+
+## Comptes TEST
+
+Mot de passe commun : `MokeeTest2026` — test.client@, test.candidat@, test.entreprise@, test.artisan@, test.formateur@, test.apprenant@mokeework.com. Leurs paiements sont marqués TEST et ne comptent pas dans le chiffre d'affaires de l'administration.

@@ -63,7 +63,8 @@ function ecrireSession($id, $infos) {
   return true;
 }
 
-$action = $_GET['action'] ?? '';
+// Tolère un point ou un espace collé à la fin de l'adresse (ex. « ?action=webhook. »)
+$action = rtrim((string) ($_GET['action'] ?? ''), ". \t/");
 $conf = config();
 
 // ---------- Créer une session de paiement ----------

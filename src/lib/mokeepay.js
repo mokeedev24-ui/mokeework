@@ -18,3 +18,8 @@ export function creerSessionMokeePay({ montantCDF, reference, description, telep
   })
 }
 export const statutMokeePay = (session) => appel(`${BASE}?action=statut&session=${encodeURIComponent(session)}`)
+export const etatMokeePay = () => appel(`${BASE}?action=etat`)
+export function installerMokeePay({ api_key, webhook_secret, ancienne_cle }) {
+  return appel(`${BASE}?action=installer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key, webhook_secret, ancienne_cle }) })
+}
+export const URL_WEBHOOK_MOKEEPAY = 'https://mokeework.com/api/mokeepay.php?action=webhook'

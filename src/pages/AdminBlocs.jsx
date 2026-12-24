@@ -7,7 +7,9 @@ import { useDB } from '../services/db'
 import { entreprisesDe, STATUTS_CANDIDATURE, tousLesEmplois, entreprisePublique, etatFormation, STATUTS_FORMATION, STATUTS_INSCRIPTION } from '../services/selectors'
 import { afficherTel, adminBannirUtilisateur, adminSupprimerUtilisateur, adminVerifierEntreprise, adminRetirerOffre, adminSupprimerCandidature, adminActiverAdmin, estEmailAdmin, adminRetirerFormation, adminSupprimerInscription } from '../services/api'
 import { norm } from '../lib/utils'
-import { BlocPartage } from '../components/Partage'
+import { BlocPartage, copierTexte } from '../components/Partage'
+import { etatMokeePay, installerMokeePay, URL_WEBHOOK_MOKEEPAY } from '../lib/mokeepay'
+import { useEffect } from 'react'
 import { ADMINS } from '../config'
 
 const JOUR = 86400000
@@ -361,5 +363,53 @@ export function LienGeneralFormation() {
       aide="À publier sur Facebook, TikTok, Instagram, WhatsApp… Les gens arrivent directement sur toutes les formations disponibles, choisissent et s’inscrivent."
       lien="https://mokeework.com/formation"
       message="🎓 Apprends un métier gratuitement ! Informatique, couture, mécanique, solaire, coiffure… Découvre toutes les formations en RDC et inscris-toi en 1 minute sur MokeeWork :" />
+  )
+}
+
+// ---------- Boîte secrète : brancher MokeePay ----------
+export function BrancherMokeePay() {
+  const [etat, setEtat] = useState(null) // null = chargement, { configure, mode } ou { erreur }
+  const [cle, setCle] = useState('')
+  const [secret, setSecret] = useState('')
+  const [ancienne, setAncienne] = useState('')
+  const [envoi, setEnvoi] = useState(false)
+  const [msg, setMsg] = useState('')
+  const charger = () => etatMokeePay().then(setEtat).catch((x) => setEtat({ erreur: x.message }))
+  useEffect(() => { charger() }, [])
+  async function enregistrer(ev) {
+    ev.preventDefault(); setMsg(''); setEnvoi(true)
+    try {
+      const r = await installerMokeePay({ api_key: cle.trim(), webhook_secret: secret.trim(), ancienne_cle: ancienne.trim() || undefined })
+      setCle(''); setSecret(''); setAncienne('')
+      toast(`MokeePay est branché (mode ${r.mode === 'live' ? 'réel' : 'TEST'})`)
+      charger()
+    } catch (x) { setMsg(x.message) }
+    setEnvoi(false)
+  }
+  const branche = etat?.configure
+  return (
+    <div className="card mt-4 max-w-xl space-y-4 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-lg font-extrabold"><KeyRound className="h-5 w-5" /> Brancher MokeePay</h2>
+        {etat === null ? <Loader2 className="h-4 w-4 animate-spin" /> : etat.erreur ? <span className="chip bg-slate-100 text-slate-600">Indisponible ici</span>
+          : branche ? <span className="chip bg-brand-50 text-brand-600">Branché · {etat.mode === 'live' ? 'réel' : 'TEST'}</span> : <span className="chip bg-amber-50 text-amber-700">Pas encore branché</span>}
+      </div>
+      {etat?.erreur && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">Cette boîte marche sur mokeework.com (pas dans l'aperçu Claude).</p>}
+      <ol className="list-decimal space-y-1.5 pl-5 text-sm text-slate-700">
+        <li>Sur <b>mokeepay.shop</b>, ouvre <b>Développeurs</b> et crée une application nommée <b>MokeeWork</b>.</li>
+        <li>Comme adresse du webhook, colle :
+          <span className="mt-1 flex items-center gap-2 rounded-lg bg-slate-50 p-2"><code className="min-w-0 flex-1 truncate text-xs">{URL_WEBHOOK_MOKEEPAY}</code><button type="button" onClick={async () => { (await copierTexte(URL_WEBHOOK_MOKEEPAY)) ? toast('Adresse copiée') : toast('Copie impossible', 'err') }} className="btn-ghost !px-2 !py-1 text-xs">Copier</button></span>
+        </li>
+        <li>MokeePay affiche une seule fois la <b>clé API</b> (mk_test_…) et le <b>secret</b> (whsec_…) : colle-les ci-dessous.</li>
+      </ol>
+      <form onSubmit={enregistrer} className="space-y-3">
+        <label className="block"><span className="label">Clé API MokeePay</span><input value={cle} onChange={(e) => setCle(e.target.value)} type="password" autoComplete="off" spellCheck={false} placeholder="mk_test_…" className="field font-mono" required /></label>
+        <label className="block"><span className="label">Secret du webhook</span><input value={secret} onChange={(e) => setSecret(e.target.value)} type="password" autoComplete="off" spellCheck={false} placeholder="whsec_…" className="field font-mono" required /></label>
+        {branche && <label className="block"><span className="label">Ancienne clé API (pour remplacer les clés)</span><input value={ancienne} onChange={(e) => setAncienne(e.target.value)} type="password" autoComplete="off" spellCheck={false} placeholder="mk_test_…" className="field font-mono" /></label>}
+        {msg && <p role="alert" className="rounded-xl bg-rouge-50 p-3 text-sm font-semibold text-rouge-700">{msg}</p>}
+        <button disabled={envoi || etat?.erreur} className="btn-cta w-full">{envoi && <Loader2 className="h-5 w-5 animate-spin" />} {branche ? 'Remplacer les clés' : 'Brancher MokeePay'}</button>
+      </form>
+      <p className="text-xs text-slate-500">Les clés sont envoyées directement à ton serveur Hostinger et rangées hors du site public. Elles ne passent ni par GitHub, ni par Claude, et ne sont plus jamais affichées.</p>
+    </div>
   )
 }

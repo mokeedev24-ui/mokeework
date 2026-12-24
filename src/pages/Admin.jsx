@@ -12,7 +12,7 @@ import { adminDefinirTaux, adminRetirerRealisation, adminVerifierEntreprise } fr
 import { ImageStockee } from '../components/Realisations'
 import { DEMO_MODE } from '../config'
 import { estAdmin, deconnexion } from '../services/api'
-import { BoutonSupprimer, LienGeneralFormation, BlocFormations, BlocEntreprises, BlocCandidats, BlocCandidatures, BlocUtilisateurs, ActivationAdmin, Inscriptions } from './AdminBlocs'
+import { BrancherMokeePay, BoutonSupprimer, LienGeneralFormation, BlocFormations, BlocEntreprises, BlocCandidats, BlocCandidatures, BlocUtilisateurs, ActivationAdmin, Inscriptions } from './AdminBlocs'
 
 // Espace administrateur : réservé aux comptes administrateurs (connexion Google ou e-mail + mot de passe)
 export default function Admin() {
@@ -159,7 +159,7 @@ function Tableau() {
           </ul>
         ))}
 
-        {onglet === 'reglages' && <><Reglages /><ActivationAdmin /></>}
+        {onglet === 'reglages' && <><BrancherMokeePay /><Reglages /><ActivationAdmin /></>}
 
         {onglet === 'commandes' && (!db.demandes.length ? <Vide titre="Aucune commande" /> : (
           <ul className="card divide-y divide-slate-100">

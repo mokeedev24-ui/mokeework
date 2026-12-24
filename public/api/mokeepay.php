@@ -25,6 +25,7 @@ function config() {
     dirname(__DIR__, 2) . '/mokeepay-config.php', // à côté de public_html (recommandé)
     dirname(__DIR__, 3) . '/mokeepay-config.php',
     __DIR__ . '/../../mokeepay-config.php',
+    __DIR__ . '/donnees/mokeepay-config.php', // si le dossier parent n'est pas accessible en écriture
   ];
   foreach ($chemins as $c) {
     if (is_readable($c)) { $conf = include $c; if (is_array($conf) && !empty($conf['api_key'])) return $conf; }
@@ -126,6 +127,31 @@ if ($action === 'statut') {
   repondre(['status' => $s['status'] ?? 'PENDING', 'amount' => $s['amount'] ?? null, 'reference' => $s['reference'] ?? null, 'test' => !empty($s['test'])]);
 }
 
-if ($action === 'etat') repondre(['configure' => (bool) $conf, 'webhook' => (bool) ($conf['webhook_secret'] ?? false)]);
+// ---------- Boîte secrète : l'administrateur colle la clé et le secret depuis /admin ----------
+// Première installation : libre. Ensuite, toute modification exige l'ancienne clé API (preuve de propriété).
+if ($action === 'installer') {
+  if ($_SERVER['REQUEST_METHOD'] !== 'POST') repondre(['error' => 'Méthode non autorisée.'], 405);
+  $in = json_decode((string) file_get_contents('php://input'), true);
+  if (!is_array($in)) repondre(['error' => 'Requête invalide.'], 400);
+  $cle = trim((string) ($in['api_key'] ?? ''));
+  $secret = trim((string) ($in['webhook_secret'] ?? ''));
+  if (!preg_match('/^mk_(test|live)_[a-f0-9]{48}$/', $cle)) repondre(['error' => 'Clé API invalide : elle commence par mk_test_ ou mk_live_.'], 400);
+  if (!preg_match('/^whsec_[a-f0-9]{20,}$/', $secret)) repondre(['error' => 'Secret du webhook invalide : il commence par whsec_.'], 400);
+  if ($conf) {
+    $ancienne = trim((string) ($in['ancienne_cle'] ?? ''));
+    if ($ancienne === '' || !hash_equals((string) $conf['api_key'], $ancienne)) repondre(['error' => 'MokeePay est déjà branché. Pour changer les clés, colle aussi l’ancienne clé API.'], 403);
+  }
+  $contenu = "<?php\n// Écrit par MokeeWork (Administration > Réglages). Ne pas partager.\nreturn " . var_export(['api_key' => $cle, 'webhook_secret' => $secret], true) . ";\n";
+  $cibles = [dirname(__DIR__, 2) . '/mokeepay-config.php'];
+  $d = __DIR__ . '/donnees';
+  $cibles[] = $d . '/mokeepay-config.php';
+  foreach ($cibles as $i => $c) {
+    if ($i === 1) { if (!is_dir($d)) @mkdir($d, 0700, true); @file_put_contents($d . '/.htaccess', "Require all denied\nDeny from all\n"); }
+    if (@file_put_contents($c, $contenu, LOCK_EX) !== false) { @chmod($c, 0600); repondre(['ok' => true, 'mode' => strpos($cle, 'mk_live_') === 0 ? 'live' : 'test']); }
+  }
+  repondre(['error' => 'Impossible d’enregistrer sur le serveur (droits d’écriture).'], 500);
+}
+
+if ($action === 'etat') repondre(['configure' => (bool) $conf, 'webhook' => (bool) ($conf['webhook_secret'] ?? false), 'mode' => $conf ? (strpos((string) $conf['api_key'], 'mk_live_') === 0 ? 'live' : 'test') : null]);
 
 repondre(['error' => 'Action inconnue.'], 404);

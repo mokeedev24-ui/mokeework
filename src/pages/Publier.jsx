@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { useDB, useMoi } from '../services/db'
 import { entreprisesDe } from '../services/selectors'
-import { creerOffre, majProfil } from '../services/api'
+import { creerOffre, majProfil, rubriquesDe, gratuiteDisponible } from '../services/api'
 import { compresserImage } from '../lib/image'
 import { useMonnaie, formatMontant } from '../lib/monnaie'
 import { Hammer, Building2, Loader2, TrendingUp, Users, Check, Smartphone, GraduationCap, ChevronRight } from 'lucide-react'
@@ -15,7 +15,13 @@ import { WhatsAppIcon } from '../components/Icons'
 
 export default function Publier() {
   const [params, setParams] = useSearchParams()
-  const onglet = params.get('onglet') === 'entreprise' ? 'entreprise' : 'artisan'
+  const moi = useMoi()
+  // Connecté : seulement les rubriques de son compte (2 au maximum)
+  const mes = moi && moi.role !== 'admin' ? rubriquesDe(moi) : null
+  const voitArtisan = !mes || mes.includes('artisan')
+  const voitEntreprise = !mes || mes.includes('entreprise')
+  const voitFormation = !mes || mes.includes('formateur')
+  const onglet = !voitArtisan ? 'entreprise' : !voitEntreprise ? 'artisan' : params.get('onglet') === 'entreprise' ? 'entreprise' : 'artisan'
   const choisir = (o) => setParams(o === 'entreprise' ? { onglet: o } : {}, { replace: true })
 
   return (
@@ -29,14 +35,14 @@ export default function Publier() {
 
       <section className="bg-slate-50 pb-16">
         <div className="container-x -mt-16 max-w-3xl">
-          <div role="tablist" className="grid grid-cols-2 gap-1.5 rounded-2xl bg-white p-1.5 shadow-card ring-1 ring-slate-900/5">
+          {voitArtisan && voitEntreprise && <div role="tablist" className="grid grid-cols-2 gap-1.5 rounded-2xl bg-white p-1.5 shadow-card ring-1 ring-slate-900/5">
             <Onglet actif={onglet === 'artisan'} onClick={() => choisir('artisan')} icon={Hammer}>Je suis artisan, je veux des clients</Onglet>
             <Onglet actif={onglet === 'entreprise'} onClick={() => choisir('entreprise')} icon={Building2}>Je suis entreprise, je recrute</Onglet>
-          </div>
+          </div>}
 
-          <Link to="/espace/formation" className="mt-3 flex items-center gap-3 rounded-2xl bg-violet-50 p-3 text-sm text-violet-900 ring-1 ring-violet-200">
+          {voitFormation && <Link to={mes ? '/formations/publier' : '/espace/formation'} className="mt-3 flex items-center gap-3 rounded-2xl bg-violet-50 p-3 text-sm text-violet-900 ring-1 ring-violet-200">
             <GraduationCap className="h-6 w-6 shrink-0" /><span className="flex-1"><b className="block">Tu es formateur ou centre de formation ?</b>Publie ta formation : les apprenants s'inscrivent gratuitement.</span><ChevronRight className="h-5 w-5 shrink-0" />
-          </Link>
+          </Link>}
           <BandeauCompte onglet={onglet} />
 
           <div className="card mt-5 p-5 sm:p-8">
@@ -238,7 +244,7 @@ function FormEntreprise() {
       </Field>
       <ErrorBox message={erreur} />
       <button type="submit" disabled={etat === 'envoi'} className="btn-cta w-full !py-4 text-base">
-        {etat === 'envoi' ? <><Loader2 className="h-5 w-5 animate-spin" /> Envoi…</> : `Publier une offre – ${formatMontant(reductionEnt ? TARIFS.offreEmploi * (1 - TARIFS.reductionAjout) : TARIFS.offreEmploi, 'USD')}`}
+        {etat === 'envoi' ? <><Loader2 className="h-5 w-5 animate-spin" /> Envoi…</> : gratuiteDisponible(moi, 'offre') ? 'Publier mon offre – 1re publication offerte' : `Publier une offre – ${formatMontant(reductionEnt ? TARIFS.offreEmploi * (1 - TARIFS.reductionAjout) : TARIFS.offreEmploi, 'USD')}`}
       </button>
       <p className="text-center text-xs text-slate-600">En publiant, tu acceptes les <Link to="/cgv" className="underline">CGV</Link>. L'offre reste en ligne 30 jours.</p>
     </form>

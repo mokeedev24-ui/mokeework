@@ -8,7 +8,7 @@ import { Badge, Vide, Onglets, Modal, toast, dateCourte } from '../components/ui
 import { useDB, useMoi } from '../services/db'
 import { BlocPartage } from '../components/Partage'
 import { lienFormation, etatFormation, inscritsFormation, formationsVisibles, trouverFormation, STATUTS_INSCRIPTION, STATUTS_FORMATION } from '../services/selectors'
-import { changerEspace, espaceComplet, changerStatutFormation, dupliquerFormation, repondreInscription, marquerPresence, annulerInscriptionFormation, majProfil, afficherTel } from '../services/api'
+import { changerEspace, espaceComplet, changerStatutFormation, dupliquerFormation, repondreInscription, marquerPresence, annulerInscriptionFormation, majProfil, afficherTel, gratuiteDisponible } from '../services/api'
 import { CarteFormation, PhotoFormation } from './Formations'
 import { DOMAINES_FORMATION, NIVEAUX_ETUDES } from '../data/formations'
 import { useMonnaie, formatMontant } from '../lib/monnaie'
@@ -129,7 +129,7 @@ export function BordFormateur({ onglet, setOnglet, Profil }) {
         <Stat icon={ClipboardCheck} label="À confirmer" valeur={aConfirmer} accent="text-rouge" />
         <Stat icon={Eye} label="Vues de mes formations" valeur={vues} />
       </div>
-      <Link to="/formations/publier" className="btn-cta w-full sm:w-auto"><Plus className="h-5 w-5" /> Publier une formation – {double(TARIFS.formation, 'USD')}</Link>
+      <Link to="/formations/publier" className="btn-cta w-full sm:w-auto"><Plus className="h-5 w-5" /> {gratuiteDisponible(moi, 'formation') ? 'Publier une formation – 1re offerte' : `Publier une formation – ${double(TARIFS.formation, 'USD')}`}</Link>
       <Onglets actif={onglet} onChange={setOnglet} items={[
         { id: 'formations', label: 'Mes formations' },
         { id: 'inscrits', label: 'Inscrits', n: aConfirmer },

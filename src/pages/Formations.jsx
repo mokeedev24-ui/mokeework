@@ -114,7 +114,7 @@ export function Formations() {
     if (tri === 'places') return etatFormation(db, b).restantes - etatFormation(db, a).restantes
     if (tri === 'populaires') return (b.vues || 0) - (a.vues || 0)
     // par date : d'abord celles où l'on peut encore s'inscrire
-    return Number(Boolean(b.reel)) - Number(Boolean(a.reel)) || Number(etatFormation(db, b).ouverte) - Number(etatFormation(db, a).ouverte) || a.dateDebut.localeCompare(b.dateDebut)
+    return Number(Boolean(b.reel || b.vrai)) - Number(Boolean(a.reel || a.vrai)) || Number(etatFormation(db, b).ouverte) - Number(etatFormation(db, a).ouverte) || a.dateDebut.localeCompare(b.dateDebut)
   }), [db, domaine, ville, mode, etat, q, tri]) // eslint-disable-line react-hooks/exhaustive-deps
   const centres = new Set(toutes.map((f) => f.formateurUserId)).size
   const ouvertes = toutes.filter((f) => etatFormation(db, f).ouverte).length

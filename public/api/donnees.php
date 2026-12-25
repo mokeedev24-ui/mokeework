@@ -1,0 +1,659 @@
+<?php
+/**
+ * MokeeWork – base de données partagée (SQLite, fichier privé hors de public_html).
+ *
+ * Tout ce que le site enregistrait dans le téléphone est maintenant gardé ici :
+ * comptes, artisans, offres, candidatures, messages, formations, paiements…
+ * Le serveur applique les règles : chacun ne lit que ce qui le concerne et ne modifie
+ * que ce qui lui appartient. Une publication n'est acceptée qu'après un paiement confirmé.
+ *
+ *   GET  ?action=etat                     → contrôle (base OK, nombre d'enregistrements)
+ *   POST ?action=auth_google              { credential, uidLocal? }
+ *   POST ?action=auth_creer               { email, mdp }
+ *   POST ?action=auth_mdp                 { email, mdp }
+ *   POST ?action=auth_migrer              { email, mdp, sel, hash, uid }   (ancien compte du téléphone)
+ *   POST ?action=auth_mdp_changer         { ancien, nouveau }
+ *   POST ?action=deconnexion
+ *   GET  ?action=lire&depuis=N            → enregistrements visibles modifiés depuis N
+ *   POST ?action=ecrire                   { changements: [{ col, id, data|null }] }
+ *   POST ?action=fichier_envoyer (multipart: cle, genre=image|cv, fichier)
+ *   GET  ?action=fichier&cle=…            → image publique, ou CV réservé aux personnes concernées
+ *   POST ?action=admin_compte             { email, mdp }   (admin : activer un autre administrateur)
+ *   GET  ?action=sauvegarde               (tâche quotidienne, déclenchée automatiquement)
+ */
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store');
+
+const GOOGLE_CLIENT_ID = '421518971187-0090upe6ukeol3089cmdm4e8bark35kf.apps.googleusercontent.com';
+const ADMINS = ['mokeedev24@gmail.com', 'contact@mokeework.com'];
+const DUREE_SESSION = 60 * 86400;
+// Collections synchronisées : tableaux (id) et dictionnaires (clé)
+const COLS = ['users', 'artisansCustom', 'emploisCustom', 'entreprises', 'formations', 'paiements', 'demandes', 'avis', 'conversations', 'messages',
+  'candidatures', 'inscriptionsFormation', 'notifications', 'alertes', 'signalements', 'devis',
+  'artisanPatch', 'emploiPatch', 'favoris', 'favorisEmplois', 'blocages', 'parametres', 'stats'];
+const PUBLIQUES = ['artisansCustom', 'emploisCustom', 'entreprises', 'formations', 'avis', 'artisanPatch', 'emploiPatch', 'parametres', 'stats', 'users'];
+const TESTS = [
+  'u_test_client' => 'test.client@mokeework.com', 'u_test_candidat' => 'test.candidat@mokeework.com', 'u_test_entreprise' => 'test.entreprise@mokeework.com',
+  'u_test_artisan' => 'test.artisan@mokeework.com', 'u_test_formateur' => 'test.formateur@mokeework.com', 'u_test_apprenant' => 'test.apprenant@mokeework.com',
+];
+
+function repondre($data, $code = 200) {
+  http_response_code($code);
+  header('Content-Type: application/json; charset=utf-8');
+  echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  exit;
+}
+function erreur($msg, $code = 400) { repondre(['error' => $msg], $code); }
+function corps() { $j = json_decode((string) file_get_contents('php://input'), true); return is_array($j) ? $j : []; }
+function ipHash() { return substr(hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . '|mw'), 0, 24); }
+
+// ---------- Dossier privé + base ----------
+function dossierPrive($nom) {
+  $d = dirname(__DIR__, 2) . '/' . $nom;
+  if (!is_dir($d)) @mkdir($d, 0700, true);
+  if (!is_dir($d) || !is_writable($d)) {
+    $base = __DIR__ . '/donnees';
+    if (!is_dir($base)) @mkdir($base, 0700, true);
+    @file_put_contents($base . '/.htaccess', "Require all denied\nDeny from all\n");
+    $d = $base . '/' . $nom;
+    if (!is_dir($d)) @mkdir($d, 0700, true);
+    @file_put_contents($d . '/.htaccess', "Require all denied\nDeny from all\n");
+  }
+  if (!is_dir($d) || !is_writable($d)) erreur('Stockage indisponible sur le serveur.', 500);
+  return $d;
+}
+function base() {
+  static $pdo = null;
+  if ($pdo) return $pdo;
+  if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) erreur('SQLite n’est pas disponible sur ce serveur.', 500);
+  $f = dossierPrive('mokeework-base') . '/mokeework.sqlite';
+  $pdo = new PDO('sqlite:' . $f, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+  @chmod($f, 0600);
+  $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=OFF;');
+  $pdo->exec('CREATE TABLE IF NOT EXISTS enreg (col TEXT NOT NULL, id TEXT NOT NULL, data TEXT, proprio TEXT, maj INTEGER NOT NULL, PRIMARY KEY (col, id))');
+  $pdo->exec('CREATE INDEX IF NOT EXISTS enreg_maj ON enreg (maj)');
+  $pdo->exec('CREATE TABLE IF NOT EXISTS journal (n INTEGER PRIMARY KEY AUTOINCREMENT, col TEXT, id TEXT, uid TEXT, at INTEGER)');
+  $pdo->exec('CREATE TABLE IF NOT EXISTS comptes (uid TEXT PRIMARY KEY, email TEXT UNIQUE, google_sub TEXT, mdp TEXT, admin INTEGER DEFAULT 0, test INTEGER DEFAULT 0, banni INTEGER DEFAULT 0, cree INTEGER)');
+  $pdo->exec('CREATE TABLE IF NOT EXISTS sessions (jeton TEXT PRIMARY KEY, uid TEXT, cree INTEGER, vu INTEGER)');
+  $pdo->exec('CREATE TABLE IF NOT EXISTS fichiers (cle TEXT PRIMARY KEY, genre TEXT, mime TEXT, nom TEXT, taille INTEGER, proprio TEXT, at INTEGER)');
+  $pdo->exec('CREATE TABLE IF NOT EXISTS essais (k TEXT, at INTEGER)');
+  // Comptes TEST (mot de passe commun MokeeTest2026)
+  $n = (int) $pdo->query('SELECT COUNT(*) FROM comptes WHERE test = 1')->fetchColumn();
+  if ($n < count(TESTS)) {
+    $h = password_hash('MokeeTest2026', PASSWORD_DEFAULT);
+    $st = $pdo->prepare('INSERT OR IGNORE INTO comptes (uid, email, mdp, test, cree) VALUES (?, ?, ?, 1, ?)');
+    foreach (TESTS as $uid => $email) $st->execute([$uid, $email, $h, time()]);
+  }
+  return $pdo;
+}
+function limiter($cle, $max, $fenetre) {
+  $db = base();
+  $k = $cle . ':' . ipHash();
+  $db->prepare('DELETE FROM essais WHERE at < ?')->execute([time() - 86400]);
+  $st = $db->prepare('SELECT COUNT(*) FROM essais WHERE k = ? AND at > ?');
+  $st->execute([$k, time() - $fenetre]);
+  if ((int) $st->fetchColumn() >= $max) erreur('Trop de tentatives. Réessaie dans quelques minutes.', 429);
+  $db->prepare('INSERT INTO essais (k, at) VALUES (?, ?)')->execute([$k, time()]);
+}
+
+// ---------- Sessions ----------
+function nouvelleSession($uid) {
+  $j = bin2hex(random_bytes(32));
+  base()->prepare('INSERT INTO sessions (jeton, uid, cree, vu) VALUES (?, ?, ?, ?)')->execute([hash('sha256', $j), $uid, time(), time()]);
+  return $j;
+}
+function compte($uid) {
+  $st = base()->prepare('SELECT * FROM comptes WHERE uid = ?');
+  $st->execute([$uid]);
+  return $st->fetch() ?: null;
+}
+function compteParEmail($email) {
+  $st = base()->prepare('SELECT * FROM comptes WHERE email = ?');
+  $st->execute([strtolower(trim($email))]);
+  return $st->fetch() ?: null;
+}
+// Utilisateur connecté (ou null pour un visiteur)
+function moi() {
+  static $m = false;
+  if ($m !== false) return $m;
+  $m = null;
+  $h = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? $_SERVER['HTTP_X_MW_SESSION'] ?? '');
+  if (preg_match('/^Bearer\s+([a-f0-9]{64})$/', trim($h), $x) || preg_match('/^([a-f0-9]{64})$/', trim($h), $x)) {
+    $st = base()->prepare('SELECT * FROM sessions WHERE jeton = ?');
+    $st->execute([hash('sha256', $x[1])]);
+    $s = $st->fetch();
+    if ($s && $s['vu'] > time() - DUREE_SESSION) {
+      $c = compte($s['uid']);
+      if ($c && !$c['banni']) {
+        if ($s['vu'] < time() - 3600) base()->prepare('UPDATE sessions SET vu = ? WHERE jeton = ?')->execute([time(), $s['jeton']]);
+        $m = ['uid' => $c['uid'], 'admin' => (bool) $c['admin'] || in_array($c['email'], ADMINS, true), 'test' => (bool) $c['test'], 'email' => $c['email']];
+      }
+    }
+  }
+  return $m;
+}
+function reponseSession($c, $nouveau = false) {
+  repondre(['jeton' => nouvelleSession($c['uid']), 'uid' => $c['uid'], 'email' => $c['email'], 'admin' => (bool) $c['admin'], 'test' => (bool) $c['test'], 'nouveau' => $nouveau,
+    'existe' => (bool) lire('users', $c['uid'])]);
+}
+function uidLibre($uid) {
+  if (!is_string($uid) || !preg_match('/^u_[A-Za-z0-9_]{3,40}$/', $uid) || str_starts_with($uid, 'u_test_')) return false;
+  return !compte($uid) && !lire('users', $uid);
+}
+function creerCompte($email, $mdp, $sub, $uidVoulu = null, $force = false) {
+  $libre = $force ? (is_string($uidVoulu) && preg_match('/^u_[A-Za-z0-9_]{3,40}$/', $uidVoulu) && !compte($uidVoulu)) : uidLibre($uidVoulu);
+  $uid = ($uidVoulu && $libre) ? $uidVoulu : 'u_' . base_convert((string) time(), 10, 36) . bin2hex(random_bytes(3));
+  $email = $email ? strtolower(trim($email)) : null;
+  base()->prepare('INSERT INTO comptes (uid, email, google_sub, mdp, admin, cree) VALUES (?, ?, ?, ?, ?, ?)')
+    ->execute([$uid, $email, $sub, $mdp ? password_hash($mdp, PASSWORD_DEFAULT) : null, in_array($email, ADMINS, true) ? 1 : 0, time()]);
+  return compte($uid);
+}
+
+// ---------- Enregistrements ----------
+function lire($col, $id) {
+  $st = base()->prepare('SELECT data FROM enreg WHERE col = ? AND id = ?');
+  $st->execute([$col, (string) $id]);
+  $d = $st->fetchColumn();
+  return $d ? json_decode($d, true) : null;
+}
+function chercher($col, $champ, $valeur) {
+  $st = base()->prepare("SELECT data FROM enreg WHERE col = ? AND data IS NOT NULL AND json_extract(data, ?) = ?");
+  $st->execute([$col, '$.' . $champ, (string) $valeur]);
+  return array_map(fn($r) => json_decode($r['data'], true), $st->fetchAll());
+}
+function ecrireEnreg($col, $id, $data, $proprio, $uid) {
+  $db = base();
+  $db->prepare('INSERT INTO journal (col, id, uid, at) VALUES (?, ?, ?, ?)')->execute([$col, (string) $id, $uid, time()]);
+  $n = (int) $db->lastInsertId();
+  $db->prepare('INSERT INTO enreg (col, id, data, proprio, maj) VALUES (?, ?, ?, ?, ?) ON CONFLICT(col, id) DO UPDATE SET data = excluded.data, proprio = excluded.proprio, maj = excluded.maj')
+    ->execute([$col, (string) $id, $data === null ? null : json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $proprio, $n]);
+}
+function eq($a, $b) { return $a !== null && $b !== null && (string) $a === (string) $b; }
+
+// Propriétaire(s) d'un enregistrement : ceux qui peuvent le modifier
+function proprietaires($col, $id, $d) {
+  if (!$d) return [];
+  switch ($col) {
+    case 'users': return [$id];
+    case 'artisansCustom':
+      $p = $d['proprietaireId'] ?? null;
+      if ($p) return [$p];
+      $u = chercher('users', 'artisanId', $id);
+      return $u ? [$u[0]['id']] : [];
+    case 'emploisCustom': return [$d['entrepriseUserId'] ?? null];
+    case 'entreprises': return [$d['proprietaireId'] ?? null];
+    case 'formations': return [$d['formateurUserId'] ?? null];
+    case 'paiements': case 'alertes': case 'devis': case 'notifications': return [$d['userId'] ?? null];
+    case 'signalements': return [$d['userId'] ?? null];
+    case 'demandes': case 'conversations': return [$d['clientId'] ?? null, $d['artisanUserId'] ?? null];
+    case 'avis':
+      $a = lire('artisansCustom', $d['artisanId'] ?? '');
+      return [$d['userId'] ?? null, $a ? (proprietaires('artisansCustom', $d['artisanId'], $a)[0] ?? null) : null];
+    case 'messages':
+      $c = lire('conversations', $d['convId'] ?? '');
+      return $c ? [$c['clientId'] ?? null, $c['artisanUserId'] ?? null] : [$d['from'] ?? null];
+    case 'candidatures':
+      $e = lire('emploisCustom', $d['emploiId'] ?? '');
+      return [$d['userId'] ?? null, $e['entrepriseUserId'] ?? ($d['entrepriseUserId'] ?? null)];
+    case 'inscriptionsFormation':
+      $f = lire('formations', $d['formationId'] ?? '');
+      return [$d['userId'] ?? null, $f['formateurUserId'] ?? ($d['formateurUserId'] ?? null)];
+    case 'favoris': case 'favorisEmplois': case 'blocages': return [$id];
+    case 'artisanPatch':
+      $a = lire('artisansCustom', $id);
+      return $a ? proprietaires('artisansCustom', $id, $a) : [];
+    default: return [];
+  }
+}
+function concerne($col, $id, $d, $m) { return $m && in_array($m['uid'], array_filter(proprietaires($col, $id, $d)), true); }
+
+function peutLire($col, $id, $d, $m) {
+  if ($m && $m['admin']) return true;
+  if ($col === 'signalements') return $m && eq($d['userId'] ?? null, $m['uid']);
+  if (in_array($col, PUBLIQUES, true)) return true;
+  return concerne($col, $id, $d, $m);
+}
+// Champs privés d'un utilisateur, retirés pour les autres
+function versionVisible($col, $id, $d, $m) {
+  if ($col !== 'users' || !$d) return $d;
+  unset($d['mdpHash'], $d['mdpSel']);
+  if ($m && ($m['admin'] || $m['uid'] === $id)) return $d;
+  unset($d['verifications'], $d['email'], $d['preferences'], $d['identite'], $d['adresse'], $d['dateNaissance'], $d['pieceIdentite'], $d['googleSub']);
+  if (!in_array($d['role'] ?? '', ['artisan', 'entreprise', 'formateur'], true)) unset($d['telephone']);
+  return $d;
+}
+
+// ---------- Vérification et paiements (contrôlés par le serveur) ----------
+function dossierExistant($nom) {
+  foreach ([dirname(__DIR__, 2) . '/' . $nom, __DIR__ . '/donnees/' . $nom] as $d) if (is_dir($d)) return $d;
+  return null;
+}
+function verificationApprouvee($u, $cle) {
+  $v = $u['verifications'][$cle] ?? null;
+  if (!$v || !preg_match('/^[a-f0-9]{20}$/', (string) ($v['id'] ?? ''))) return false;
+  $d = dossierExistant('mokeework-verifications') ?: dossierExistant('verifications');
+  if (!$d) return false;
+  $f = $d . '/demandes/' . $v['id'] . '/demande.json';
+  if (!is_readable($f)) return false;
+  $j = json_decode((string) file_get_contents($f), true);
+  return is_array($j) && ($j['statut'] ?? '') === 'approuvee' && hash_equals((string) ($j['jeton'] ?? ''), hash('sha256', (string) ($v['jeton'] ?? '')));
+}
+// Statut réel des demandes de vérification (jamais celui envoyé par le téléphone)
+function corrigerVerifications($vs) {
+  if (!is_array($vs)) return $vs;
+  $d = dossierExistant('mokeework-verifications') ?: dossierExistant('verifications');
+  foreach ($vs as $k => $v) {
+    $statut = 'en_attente'; $msg = '';
+    if ($d && preg_match('/^[a-f0-9]{20}$/', (string) ($v['id'] ?? '')) && is_readable($d . '/demandes/' . $v['id'] . '/demande.json')) {
+      $j = json_decode((string) file_get_contents($d . '/demandes/' . $v['id'] . '/demande.json'), true);
+      if (is_array($j) && hash_equals((string) ($j['jeton'] ?? ''), hash('sha256', (string) ($v['jeton'] ?? '')))) { $statut = $j['statut']; $msg = $j['message'] ?? ''; }
+      else $statut = 'invalide';
+    }
+    $vs[$k]['statut'] = $statut; $vs[$k]['message'] = $msg;
+  }
+  return $vs;
+}
+function dispense($m) {
+  if (!$m) return false;
+  if ($m['admin'] || $m['test']) return true;
+  return false;
+}
+function cleVerif($objet, $refId, $u) {
+  if ($objet === 'metier') return 'artisan';
+  if ($objet === 'formation') return 'formation';
+  if ($objet === 'offre') { $e = lire('emploisCustom', $refId); return 'entreprise:' . (($e['entrepriseId'] ?? '') ?: 'principale'); }
+  return null;
+}
+function sessionMokeePay($id) {
+  $d = dossierExistant('mokeepay-donnees') ?: (is_readable(__DIR__ . '/donnees/sessions.json') ? __DIR__ . '/donnees' : null);
+  if (!$d || !is_readable($d . '/sessions.json')) return null;
+  $j = json_decode((string) file_get_contents($d . '/sessions.json'), true);
+  return is_array($j) ? ($j[$id] ?? null) : null;
+}
+function taux() { $p = lire('parametres', 'global'); return (float) (($p['tauxUSD'] ?? 0) ?: 2300); }
+// Un paiement peut passer à « confirmé » : par l'admin, par MokeePay (SUCCESS, bon montant) ou en compte TEST
+function confirmationValide($p, $m) {
+  if ($m['admin']) return true;
+  $u = lire('users', $m['uid']);
+  $cle = cleVerif($p['objet'] ?? '', $p['refId'] ?? '', $u);
+  if ($cle && !dispense($m) && !verificationApprouvee($u ?: [], $cle)) return 'Ton compte doit d’abord être vérifié par MokeeWork.';
+  if ($m['test']) return true;
+  $s = sessionMokeePay((string) ($p['mokeepay']['session'] ?? ''));
+  if (!$s || ($s['status'] ?? '') !== 'SUCCESS') return 'MokeePay n’a pas confirmé ce paiement.';
+  if (($s['reference'] ?? '') !== 'MW-' . ($p['reference'] ?? '')) return 'Référence de paiement incorrecte.';
+  $attendu = round(($p['devise'] ?? 'USD') === 'CDF' ? (float) $p['montant'] : (float) $p['montant'] * taux());
+  if (abs((float) ($s['amount'] ?? 0) - $attendu) > max(1, $attendu * 0.02)) return 'Le montant reçu ne correspond pas.';
+  if (!empty($s['test']) && empty($p['test'])) return 'Paiement TEST : il ne peut pas valider une vraie publication.';
+  return true;
+}
+function paiementConfirme($objet, $refId) {
+  $st = base()->prepare("SELECT COUNT(*) FROM enreg WHERE col = 'paiements' AND json_extract(data, '$.objet') = ? AND json_extract(data, '$.refId') = ? AND json_extract(data, '$.statut') = 'confirme'");
+  $st->execute([$objet, (string) $refId]);
+  return (int) $st->fetchColumn() > 0;
+}
+
+// ---------- Règles d'écriture ----------
+// Retourne la version à enregistrer, ou une chaîne (raison du refus)
+function regle($col, $id, $ancien, $nouveau, $m) {
+  if (!in_array($col, COLS, true)) return 'Collection inconnue.';
+  if ($nouveau !== null && !empty($nouveau['demo'])) return 'Exemple : reste sur le téléphone.';
+  if ($nouveau !== null && strlen(json_encode($nouveau)) > 2500000) return 'Trop lourd.';
+  $admin = $m['admin'];
+  $siens = fn($d) => concerne($col, $id, $d, $m);
+
+  // Suppression
+  if ($nouveau === null) {
+    if (!$ancien) return true;
+    if ($admin) return true;
+    if (in_array($col, ['users', 'paiements', 'parametres', 'signalements'], true)) return $col === 'users' && $id === $m['uid'] ? true : 'Suppression non autorisée.';
+    return $siens($ancien) ? true : 'Ce n’est pas à toi.';
+  }
+
+  switch ($col) {
+    case 'users':
+      if (!$admin && $id !== $m['uid']) return 'Tu ne peux modifier que ton propre compte.';
+      unset($nouveau['mdpHash'], $nouveau['mdpSel']);
+      if (!$admin) {
+        foreach (['banni', 'compteTest', 'demo'] as $k) { if ($ancien && array_key_exists($k, $ancien)) $nouveau[$k] = $ancien[$k]; else unset($nouveau[$k]); }
+        if (($nouveau['role'] ?? '') === 'admin' && !$m['admin']) return 'Rôle refusé.';
+        $c = compte($m['uid']);
+        if ($c && $c['email']) $nouveau['email'] = $c['email'];
+        if ($c && $c['test']) $nouveau['compteTest'] = true;
+      }
+      if (isset($nouveau['verifications'])) $nouveau['verifications'] = corrigerVerifications($nouveau['verifications']);
+      return $nouveau;
+
+    case 'parametres':
+      return $admin ? $nouveau : 'Réservé à l’administrateur.';
+
+    case 'stats':
+      return $nouveau; // compteurs de vues (sans données personnelles)
+
+    case 'emploiPatch':
+      return $admin ? $nouveau : 'Réservé à l’administrateur.';
+
+    case 'artisanPatch':
+      if ($admin) return $nouveau;
+      if (!concerne('artisansCustom', $id, lire('artisansCustom', $id), $m)) return 'Ce n’est pas ton profil.';
+      // L'artisan ne change que sa disponibilité ; Premium seulement après un paiement confirmé
+      $a = $ancien ?: [];
+      foreach (['verifieAdmin', 'banni'] as $k) { if (array_key_exists($k, $a)) $nouveau[$k] = $a[$k]; else unset($nouveau[$k]); }
+      if (($nouveau['premiumJusquau'] ?? 0) != ($a['premiumJusquau'] ?? 0) && !paiementConfirme('abonnement', $id) && !$m['test']) $nouveau['premiumJusquau'] = $a['premiumJusquau'] ?? null;
+      return $nouveau;
+
+    case 'favoris': case 'favorisEmplois': case 'blocages':
+      return ($admin || $id === $m['uid']) ? $nouveau : 'Ce n’est pas à toi.';
+
+    case 'notifications':
+      // N'importe quel membre peut prévenir quelqu'un ; seul le destinataire la modifie ensuite
+      if (!$ancien) return $nouveau;
+      return ($admin || eq($ancien['userId'] ?? null, $m['uid'])) ? array_merge($ancien, ['lu' => !empty($nouveau['lu'])]) : 'Ce n’est pas à toi.';
+
+    case 'signalements':
+      if ($ancien && !$admin) return 'Réservé à l’administrateur.';
+      if (!$ancien) $nouveau['userId'] = $m['uid'];
+      return $nouveau;
+
+    case 'paiements':
+      if (!$admin && !eq($nouveau['userId'] ?? null, $m['uid'])) return 'Ce paiement n’est pas à toi.';
+      if ($ancien && !$admin && !eq($ancien['userId'] ?? null, $m['uid'])) return 'Ce paiement n’est pas à toi.';
+      if (!$admin) {
+        // Montant, objet, référence : non modifiables après création
+        if ($ancien) foreach (['montant', 'devise', 'objet', 'refId', 'reference', 'userId'] as $k) $nouveau[$k] = $ancien[$k] ?? null;
+        $nouveau['test'] = $m['test'] ? true : (!empty($ancien['test']) || !empty($nouveau['mokeepay']['test']));
+        $avant = $ancien['statut'] ?? 'en_attente';
+        if (($nouveau['statut'] ?? '') === 'confirme' && $avant !== 'confirme') {
+          $ok = confirmationValide($nouveau, $m);
+          if ($ok !== true) return $ok;
+        }
+        if ($avant === 'confirme' && ($nouveau['statut'] ?? '') !== 'confirme') return 'Un paiement confirmé ne peut pas être modifié.';
+        if (!$ancien && ($nouveau['statut'] ?? '') !== 'en_attente') { $ok = confirmationValide($nouveau, $m); if ($ok !== true) return $ok; }
+      }
+      return $nouveau;
+
+    case 'emploisCustom': case 'artisansCustom': case 'formations': case 'entreprises':
+      if (!$admin) {
+        if ($ancien && !$siens($ancien)) return 'Ce n’est pas à toi.';
+        if (!$siens($nouveau)) return 'Propriétaire incorrect.';
+        // Mise en ligne seulement après un paiement confirmé (ou compte TEST)
+        $enLigne = ['emploisCustom' => ['publiee', 'pause', 'cloturee', 'expiree'], 'artisansCustom' => ['validee'], 'formations' => ['publiee', 'pause', 'terminee'], 'entreprises' => ['validee']][$col];
+        $objet = ['emploisCustom' => 'offre', 'artisansCustom' => 'metier', 'formations' => 'formation', 'entreprises' => null][$col];
+        $etaitEnLigne = $ancien && in_array($ancien['statut'] ?? '', $enLigne, true);
+        if (in_array($nouveau['statut'] ?? '', $enLigne, true) && !$etaitEnLigne && !$m['test']) {
+          if ($col === 'entreprises') {
+            // Entreprise validée par sa 1re offre payée
+            $st = base()->prepare("SELECT data FROM enreg WHERE col = 'emploisCustom' AND json_extract(data, '$.entrepriseId') = ?");
+            $st->execute([$id]);
+            $ok = false;
+            foreach ($st->fetchAll() as $r) { $e = json_decode($r['data'], true); if (paiementConfirme('offre', $e['id'] ?? '')) { $ok = true; break; } }
+            if (!$ok) return 'L’entreprise est validée après sa première offre payée.';
+          } elseif (!paiementConfirme($objet, $id)) {
+            return 'Publication refusée : le paiement n’est pas confirmé.';
+          }
+        }
+        if ($col === 'artisansCustom') foreach (['verifieAdmin', 'banni'] as $k) { if ($ancien && array_key_exists($k, $ancien)) $nouveau[$k] = $ancien[$k]; else unset($nouveau[$k]); }
+      }
+      return $nouveau;
+
+    case 'candidatures': case 'inscriptionsFormation':
+      if ($admin) return $nouveau;
+      if (!$ancien) return eq($nouveau['userId'] ?? null, $m['uid']) ? $nouveau : 'Tu ne peux postuler que pour toi.';
+      return $siens($ancien) ? $nouveau : 'Ce n’est pas à toi.';
+
+    case 'demandes':
+      if ($admin) return $nouveau;
+      if (!$ancien) return eq($nouveau['clientId'] ?? null, $m['uid']) ? $nouveau : 'Demande refusée.';
+      return $siens($ancien) ? $nouveau : 'Ce n’est pas à toi.';
+
+    case 'conversations':
+      if ($admin) return $nouveau;
+      if (!$ancien) return eq($nouveau['clientId'] ?? null, $m['uid']) || eq($nouveau['artisanUserId'] ?? null, $m['uid']) ? $nouveau : 'Conversation refusée.';
+      return $siens($ancien) ? $nouveau : 'Ce n’est pas à toi.';
+
+    case 'messages':
+      if ($admin) return $nouveau;
+      if (!$ancien) return (eq($nouveau['from'] ?? null, $m['uid']) && $siens($nouveau)) ? $nouveau : 'Message refusé.';
+      if (!$siens($ancien)) return 'Ce n’est pas à toi.';
+      return array_merge($ancien, ['vu' => !empty($nouveau['vu'])]);
+
+    case 'avis':
+      if ($admin) return $nouveau;
+      if (!$ancien) {
+        if (!eq($nouveau['userId'] ?? null, $m['uid'])) return 'Avis refusé.';
+        $dem = lire('demandes', $nouveau['demandeId'] ?? '');
+        if (!$dem || !eq($dem['clientId'] ?? null, $m['uid'])) return 'Tu peux noter uniquement après une commande.';
+        return $nouveau;
+      }
+      return $siens($ancien) ? $nouveau : 'Ce n’est pas à toi.';
+
+    case 'alertes': case 'devis':
+      if ($admin) return $nouveau;
+      if ($ancien && !$siens($ancien)) return 'Ce n’est pas à toi.';
+      return eq($nouveau['userId'] ?? null, $m['uid']) ? $nouveau : 'Ce n’est pas à toi.';
+  }
+  return 'Non autorisé.';
+}
+// Ordre de traitement : le compte, puis les paiements, puis ce qui en dépend
+function ordre($col) { $o = array_flip(['users', 'paiements', 'entreprises', 'emploisCustom', 'artisansCustom', 'formations', 'artisanPatch']); return $o[$col] ?? 50; }
+
+function sauvegardeAuto() {
+  $dir = dossierPrive('mokeework-base');
+  $jour = date('Y-m-d');
+  $f = $dir . '/sauvegarde-' . $jour . '.sqlite';
+  if (is_file($f)) return;
+  try { base()->exec("VACUUM INTO " . base()->quote($f)); @chmod($f, 0600); } catch (Throwable $e) { @copy($dir . '/mokeework.sqlite', $f); }
+  // On garde 14 jours
+  $liste = glob($dir . '/sauvegarde-*.sqlite') ?: [];
+  sort($liste);
+  while (count($liste) > 14) @unlink(array_shift($liste));
+}
+
+$action = rtrim((string) ($_GET['action'] ?? ''), ". \t/");
+$methode = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+if ($methode !== 'GET' && $methode !== 'POST') erreur('Méthode non autorisée.', 405);
+
+try {
+switch ($action) {
+  case 'etat': {
+    $db = base();
+    repondre(['ok' => true, 'base' => 'SQLite ' . $db->query('select sqlite_version()')->fetchColumn(), 'enregistrements' => (int) $db->query('SELECT COUNT(*) FROM enreg WHERE data IS NOT NULL')->fetchColumn(),
+      'comptes' => (int) $db->query('SELECT COUNT(*) FROM comptes')->fetchColumn(), 'php' => PHP_VERSION, 'prive' => !str_contains(dossierPrive('mokeework-base'), '/api/donnees')]);
+  }
+
+  // ===== Connexion =====
+  case 'auth_google': {
+    limiter('auth', 30, 900);
+    $b = corps();
+    $cred = (string) ($b['credential'] ?? '');
+    if (!preg_match('/^[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+$/', $cred)) erreur('Jeton Google invalide.');
+    $ch = curl_init('https://oauth2.googleapis.com/tokeninfo?id_token=' . rawurlencode($cred));
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12]);
+    $r = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $g = json_decode((string) $r, true);
+    if ($code !== 200 || !is_array($g) || ($g['aud'] ?? '') !== GOOGLE_CLIENT_ID || !in_array($g['iss'] ?? '', ['accounts.google.com', 'https://accounts.google.com'], true)
+      || (string) ($g['email_verified'] ?? '') !== 'true' || (int) ($g['exp'] ?? 0) < time()) erreur('Connexion Google refusée. Réessaie.', 401);
+    $email = strtolower($g['email']);
+    $st = base()->prepare('SELECT * FROM comptes WHERE google_sub = ? OR email = ?');
+    $st->execute([$g['sub'], $email]);
+    $c = $st->fetch();
+    if ($c) {
+      if ($c['banni']) erreur('Ce compte a été suspendu. Contacte contact@mokeework.com.', 403);
+      if (!$c['google_sub']) base()->prepare('UPDATE comptes SET google_sub = ? WHERE uid = ?')->execute([$g['sub'], $c['uid']]);
+      reponseSession($c);
+    }
+    $c = creerCompte($email, null, $g['sub'], $b['uidLocal'] ?? null);
+    repondre(['jeton' => nouvelleSession($c['uid']), 'uid' => $c['uid'], 'email' => $email, 'admin' => (bool) $c['admin'], 'test' => false, 'nouveau' => true, 'existe' => (bool) lire('users', $c['uid']),
+      'profil' => ['sub' => $g['sub'], 'email' => $email, 'nom' => $g['name'] ?? '', 'photo' => $g['picture'] ?? null]]);
+  }
+  case 'auth_creer': {
+    limiter('auth_creer', 10, 3600);
+    $b = corps();
+    $email = strtolower(trim((string) ($b['email'] ?? '')));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) erreur('Adresse e-mail invalide.');
+    if (mb_strlen((string) ($b['mdp'] ?? '')) < 8) erreur('Le mot de passe doit avoir au moins 8 caractères.');
+    if (in_array($email, ADMINS, true)) erreur('Cette adresse est réservée à l’administration de MokeeWork.');
+    if (compteParEmail($email)) erreur('Un compte existe déjà avec cet e-mail. Connecte-toi.');
+    $c = creerCompte($email, (string) $b['mdp'], null, $b['uidLocal'] ?? null);
+    reponseSession($c, true);
+  }
+  case 'auth_mdp': {
+    limiter('auth', 30, 900);
+    $b = corps();
+    $c = compteParEmail((string) ($b['email'] ?? ''));
+    if (!$c) erreur('Aucun compte avec cet e-mail.', 404);
+    if (!$c['mdp']) erreur('Ce compte utilise Google. Appuie sur « Continuer avec Google ».', 400);
+    if (!password_verify((string) ($b['mdp'] ?? ''), $c['mdp'])) { usleep(300000); erreur('Mot de passe incorrect.', 401); }
+    if ($c['banni']) erreur('Ce compte a été suspendu. Contacte contact@mokeework.com.', 403);
+    reponseSession($c);
+  }
+  case 'auth_migrer': {
+    // Compte créé sur un téléphone avant la base de données : on vérifie le mot de passe avec l'empreinte gardée par le téléphone
+    limiter('auth', 30, 900);
+    $b = corps();
+    $email = strtolower(trim((string) ($b['email'] ?? '')));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || in_array($email, ADMINS, true) || str_ends_with($email, '@demo.mokeework.com')) erreur('Migration impossible pour ce compte.', 400);
+    if (compteParEmail($email)) erreur('Ce compte existe déjà. Connecte-toi normalement.', 409);
+    $mdp = (string) ($b['mdp'] ?? '');
+    if (!hash_equals((string) ($b['hash'] ?? ''), hash('sha256', ($b['sel'] ?? '') . ':' . $mdp))) erreur('Mot de passe incorrect.', 401);
+    $c = creerCompte($email, $mdp, null, $b['uid'] ?? null);
+    reponseSession($c, true);
+  }
+  case 'auth_mdp_changer': {
+    $m = moi() ?: erreur('Connecte-toi.', 401);
+    $b = corps();
+    $c = compte($m['uid']);
+    // Compte Google sans mot de passe : il peut en créer un
+    if ($c['mdp'] && !password_verify((string) ($b['ancien'] ?? ''), $c['mdp'])) erreur('Ancien mot de passe incorrect.', 401);
+    if (mb_strlen((string) ($b['nouveau'] ?? '')) < 8) erreur('Le nouveau mot de passe doit avoir au moins 8 caractères.');
+    base()->prepare('UPDATE comptes SET mdp = ? WHERE uid = ?')->execute([password_hash((string) $b['nouveau'], PASSWORD_DEFAULT), $m['uid']]);
+    repondre(['ok' => true]);
+  }
+  case 'admin_compte': {
+    // L'administrateur active le mot de passe de contact@mokeework.com (ou d'un autre admin)
+    $m = moi() ?: erreur('Connecte-toi.', 401);
+    if (!$m['admin']) erreur('Réservé à l’administrateur.', 403);
+    $b = corps();
+    $email = strtolower(trim((string) ($b['email'] ?? '')));
+    if (!in_array($email, ADMINS, true)) erreur('Adresse non autorisée.');
+    if (mb_strlen((string) ($b['mdp'] ?? '')) < 8) erreur('8 caractères minimum.');
+    $c = compteParEmail($email);
+    if ($c) base()->prepare('UPDATE comptes SET mdp = ?, admin = 1 WHERE uid = ?')->execute([password_hash((string) $b['mdp'], PASSWORD_DEFAULT), $c['uid']]);
+    else creerCompte($email, (string) $b['mdp'], null, $b['uid'] ?? null, true);
+    repondre(['ok' => true]);
+  }
+  case 'deconnexion': {
+    $h = (string) ($_SERVER['HTTP_X_MW_SESSION'] ?? '');
+    if (preg_match('/^[a-f0-9]{64}$/', $h)) base()->prepare('DELETE FROM sessions WHERE jeton = ?')->execute([hash('sha256', $h)]);
+    repondre(['ok' => true]);
+  }
+  case 'moi': {
+    $m = moi();
+    repondre(['connecte' => (bool) $m, 'uid' => $m['uid'] ?? null, 'admin' => $m['admin'] ?? false]);
+  }
+
+  // ===== Synchronisation =====
+  case 'lire': {
+    $m = moi();
+    $depuis = max(0, (int) ($_GET['depuis'] ?? 0));
+    $max = (int) base()->query('SELECT COALESCE(MAX(maj), 0) FROM enreg')->fetchColumn();
+    $st = base()->prepare('SELECT col, id, data FROM enreg WHERE maj > ? ORDER BY maj LIMIT 5000');
+    $st->execute([$depuis]);
+    $out = []; $dernier = $depuis;
+    $lignes = $st->fetchAll();
+    foreach ($lignes as $r) {
+      $d = $r['data'] === null ? null : json_decode($r['data'], true);
+      if ($d === null) { $out[] = ['c' => $r['col'], 'i' => $r['id'], 'd' => null]; continue; }
+      if (!peutLire($r['col'], $r['id'], $d, $m)) { if ($depuis > 0) $out[] = ['c' => $r['col'], 'i' => $r['id'], 'd' => null, 'cache' => true]; continue; }
+      $out[] = ['c' => $r['col'], 'i' => $r['id'], 'd' => versionVisible($r['col'], $r['id'], $d, $m)];
+    }
+    // Curseur : dernière modification lue (ou le maximum si tout a été lu)
+    $curseur = count($lignes) >= 5000 ? (int) base()->query('SELECT maj FROM enreg WHERE maj > ' . $depuis . ' ORDER BY maj LIMIT 1 OFFSET 4999')->fetchColumn() : $max;
+    if (rand(1, 50) === 1) sauvegardeAuto();
+    repondre(['enreg' => $out, 'curseur' => $curseur, 'suite' => count($lignes) >= 5000, 'uid' => $m['uid'] ?? null]);
+  }
+  case 'ecrire': {
+    if ($methode !== 'POST') erreur('Méthode non autorisée.', 405);
+    $m = moi() ?: erreur('Ta session a expiré. Reconnecte-toi.', 401);
+    limiter('ecrire', 600, 600);
+    $b = corps();
+    $ch = is_array($b['changements'] ?? null) ? array_slice($b['changements'], 0, 300) : [];
+    usort($ch, fn($a, $c) => ordre($a['col'] ?? '') <=> ordre($c['col'] ?? ''));
+    $res = [];
+    $db = base();
+    foreach ($ch as $x) {
+      $col = (string) ($x['col'] ?? ''); $id = (string) ($x['id'] ?? '');
+      if ($id === '' || strlen($id) > 120) { $res[] = ['col' => $col, 'id' => $id, 'ok' => false, 'raison' => 'Identifiant invalide.']; continue; }
+      $nouveau = array_key_exists('data', $x) ? $x['data'] : null;
+      if ($nouveau !== null && !is_array($nouveau)) $nouveau = ['v' => $nouveau];
+      $db->beginTransaction();
+      try {
+        $ancien = lire($col, $id);
+        $r = regle($col, $id, $ancien, $nouveau, $m);
+        if (is_string($r)) { $db->rollBack(); $res[] = ['col' => $col, 'id' => $id, 'ok' => false, 'raison' => $r, 'data' => $ancien && peutLire($col, $id, $ancien, $m) ? versionVisible($col, $id, $ancien, $m) : null]; continue; }
+        $final = $r === true ? null : $r;
+        if ($final !== null && $col !== 'users' && $col !== 'favoris' && $col !== 'favorisEmplois' && $col !== 'blocages' && !in_array($col, ['artisanPatch', 'emploiPatch', 'parametres', 'stats'], true)) $final['id'] = $final['id'] ?? $id;
+        if ($final === null && !$ancien) { $db->rollBack(); $res[] = ['col' => $col, 'id' => $id, 'ok' => true]; continue; }
+        if ($ancien !== null && $final !== null && json_encode($ancien) === json_encode($final)) { $db->rollBack(); $res[] = ['col' => $col, 'id' => $id, 'ok' => true]; continue; }
+        $pr = $final ? implode(',', array_filter(proprietaires($col, $id, $final))) : null;
+        ecrireEnreg($col, $id, $final, $pr, $m['uid']);
+        $db->commit();
+        $res[] = ['col' => $col, 'id' => $id, 'ok' => true, 'data' => $final === null ? null : versionVisible($col, $id, $final, $m)];
+      } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); $res[] = ['col' => $col, 'id' => $id, 'ok' => false, 'raison' => 'Erreur serveur.']; }
+    }
+    repondre(['resultats' => $res]);
+  }
+
+  // ===== Fichiers (photos, CV) =====
+  case 'fichier_envoyer': {
+    $m = moi() ?: erreur('Connecte-toi.', 401);
+    limiter('fichier', 300, 3600);
+    $cle = (string) ($_POST['cle'] ?? '');
+    $genre = ($_POST['genre'] ?? '') === 'cv' ? 'cv' : 'image';
+    if (!preg_match('/^[A-Za-z0-9_\-.:]{3,120}$/', $cle)) erreur('Clé invalide.');
+    $f = $_FILES['fichier'] ?? null;
+    if (!$f || $f['error'] !== UPLOAD_ERR_OK) erreur('Fichier manquant.');
+    if ($f['size'] > 8 * 1024 * 1024) erreur('Fichier trop lourd (8 Mo maximum).');
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
+    $ok = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'text/plain'];
+    if (!in_array($mime, $ok, true)) erreur('Format non accepté.');
+    $st = base()->prepare('SELECT proprio FROM fichiers WHERE cle = ?');
+    $st->execute([$cle]);
+    $p = $st->fetchColumn();
+    if ($p && $p !== $m['uid'] && !$m['admin']) erreur('Ce fichier n’est pas à toi.', 403);
+    $dir = dossierPrive('mokeework-base') . '/fichiers';
+    if (!is_dir($dir)) @mkdir($dir, 0700, true);
+    move_uploaded_file($f['tmp_name'], $dir . '/' . hash('sha256', $cle)) || erreur('Enregistrement impossible.', 500);
+    base()->prepare('INSERT OR REPLACE INTO fichiers (cle, genre, mime, nom, taille, proprio, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      ->execute([$cle, $genre, $mime, mb_substr((string) ($_POST['nom'] ?? $f['name']), 0, 120), (int) $f['size'], $m['uid'], time()]);
+    repondre(['ok' => true]);
+  }
+  case 'fichier': {
+    $cle = (string) ($_GET['cle'] ?? '');
+    $st = base()->prepare('SELECT * FROM fichiers WHERE cle = ?');
+    $st->execute([$cle]);
+    $f = $st->fetch() ?: erreur('Fichier introuvable.', 404);
+    if ($f['genre'] === 'cv') {
+      // CV : le candidat, l'administrateur, ou l'entreprise qui a reçu sa candidature
+      $m = moi() ?: erreur('Connecte-toi.', 401);
+      $permis = $m['admin'] || $m['uid'] === $f['proprio'];
+      if (!$permis) {
+        $q = base()->prepare("SELECT id, data FROM enreg WHERE col = 'candidatures' AND json_extract(data, '$.userId') = ?");
+        $q->execute([$f['proprio']]);
+        foreach ($q->fetchAll() as $r) { if (concerne('candidatures', $r['id'], json_decode($r['data'], true), $m)) { $permis = true; break; } }
+      }
+      if (!$permis) erreur('Accès refusé.', 403);
+    }
+    $chemin = dossierPrive('mokeework-base') . '/fichiers/' . hash('sha256', $cle);
+    if (!is_readable($chemin)) erreur('Fichier introuvable.', 404);
+    header('Content-Type: ' . $f['mime']);
+    header('Content-Length: ' . filesize($chemin));
+    header('X-Nom-Fichier: ' . rawurlencode($f['nom']));
+    header($f['genre'] === 'cv' ? 'Cache-Control: private, no-store' : 'Cache-Control: public, max-age=604800');
+    readfile($chemin);
+    exit;
+  }
+}
+} catch (PDOException $e) {
+  erreur('Base de données momentanément indisponible. Réessaie.', 503);
+}
+erreur('Action inconnue.', 404);

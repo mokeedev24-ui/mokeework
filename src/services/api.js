@@ -12,6 +12,7 @@ import { norm } from '../lib/utils'
 import { slugUnique } from '../lib/slug'
 import { estVerifie, cleVerification, candidatureServeur } from '../lib/verification'
 import { taux, formatMontant } from '../lib/monnaie'
+import { SYNC_ACTIF, authGoogle, authCreer, authMdp, authMigrer, apresConnexion, fermerSession, changerMdpServeur, activerAdminServeur } from './sync'
 
 const meme = (a, b) => String(a) === String(b)
 const pause = (ms = 250) => new Promise((r) => setTimeout(r, ms))
@@ -101,6 +102,12 @@ export async function creerCompteEmail({ email, motDePasse, confirmation }) {
   if (confirmation !== undefined && confirmation !== motDePasse) erreur('Les deux mots de passe ne sont pas identiques.')
   if (getDB().users.some((u) => u.email && u.email.toLowerCase() === e)) erreur('Un compte existe déjà avec cet e-mail. Connecte-toi.')
   if (estEmailAdmin(e)) erreur('Cette adresse est réservée à l’administration de MokeeWork.')
+  if (SYNC_ACTIF) {
+    // Compte créé sur le serveur : le mot de passe n'est jamais gardé sur le téléphone
+    const r = await authCreer(e, motDePasse)
+    modifier((d) => { d.connexionEnCours = { via: 'email', email: e, uid: r.uid } })
+    return { nouveau: true }
+  }
   const sel = uid('s')
   const hash = await empreinte(sel, motDePasse)
   await pause(300)
@@ -108,10 +115,43 @@ export async function creerCompteEmail({ email, motDePasse, confirmation }) {
   return { nouveau: true }
 }
 
+// Après une connexion acceptée par le serveur : le compte est récupéré (ou envoyé s'il n'existait que sur ce téléphone)
+async function entrerAvecServeur(r, { email, profil } = {}) {
+  await apresConnexion()
+  const d = getDB()
+  let u = d.users.find((x) => x.id === r.uid)
+  if (u?.banni) erreur('Ce compte a été suspendu. Contacte contact@mokeework.com.')
+  if (!u && r.admin) {
+    modifier((db) => {
+      db.users.push({ id: r.uid, role: 'admin', espace: 'admin', email: r.email, googleSub: profil?.sub, nom: profil?.nom || 'Administrateur', photo: profil?.photo || null, telephone: '', quartier: '', createdAt: Date.now() })
+    })
+    u = getDB().users.find((x) => x.id === r.uid)
+  }
+  if (u) {
+    modifier((db) => { db.session = u.id; db.connexionEnCours = null; db.otp = null })
+    return { nouveau: false, admin: u.role === 'admin', user: u }
+  }
+  // Nouveau compte : il choisit sa rubrique
+  modifier((db) => { db.connexionEnCours = { via: profil ? 'google' : 'email', email: r.email || email, uid: r.uid, ...(profil ? { sub: profil.sub, nom: profil.nom, photo: profil.photo || null } : {}) } })
+  return { nouveau: true }
+}
+
 export async function connexionEmail({ email, motDePasse }) {
   const e = String(email || '').trim().toLowerCase()
   if (!emailValide(e)) erreur('Adresse e-mail invalide.')
   if (!motDePasse) erreur('Écris ton mot de passe.')
+  if (SYNC_ACTIF) {
+    const local = getDB().users.find((x) => x.email && x.email.toLowerCase() === e)
+    try {
+      return await entrerAvecServeur(await authMdp(e, motDePasse), { email: e })
+    } catch (x) {
+      if (x.status !== 404) throw x
+      // Ancien compte enregistré seulement sur ce téléphone : on le place sur le serveur
+      if (local?.mdpHash && !local.demo) return entrerAvecServeur(await authMigrer(e, motDePasse, local.mdpSel, local.mdpHash, local.id), { email: e })
+      if (!local?.demo) throw x
+      // Comptes d'exemple : restent sur le téléphone
+    }
+  }
   const u = getDB().users.find((x) => x.email && x.email.toLowerCase() === e)
   await pause(400)
   if (!u) erreur('Aucun compte avec cet e-mail. Crée un compte.')
@@ -129,6 +169,13 @@ export const estAdmin = (u) => Boolean(u && (u.role === 'admin' || estEmailAdmin
 // profil = { sub, email, nom, photo } lu dans le jeton Google.
 // ATTENTION : en production, le serveur doit vérifier la signature du jeton Google.
 export async function connexionGoogle(profil) {
+  if (SYNC_ACTIF && profil?.credential) {
+    // Le serveur vérifie la signature du jeton Google
+    const e = String(profil.email || '').toLowerCase()
+    const local = getDB().users.find((x) => !x.demo && ((profil.sub && x.googleSub === profil.sub) || (x.email && x.email.toLowerCase() === e)))
+    const r = await authGoogle(profil.credential, local?.id)
+    return entrerAvecServeur(r, { profil: { sub: profil.sub, nom: profil.nom, photo: profil.photo, ...(r.profil || {}) } })
+  }
   await pause(300)
   return modifier((d) => {
     if (!profil?.email) erreur('Connexion Google impossible. Réessaie.')
@@ -248,8 +295,9 @@ export async function rejoindreEspace(espace, infos = {}) {
 
     const nouveau = !u
     if (nouveau) {
-      u = { id: uid('u'), telephone, email: c?.email || '', googleSub: c?.sub || null, photo: c?.photo || null, createdAt: Date.now() }
+      u = { id: c?.uid || uid('u'), telephone, email: c?.email || '', googleSub: c?.sub || null, photo: c?.photo || null, createdAt: Date.now() }
       if (c?.mdpHash) { u.mdpHash = c.mdpHash; u.mdpSel = c.mdpSel }
+      if (c?.via === 'email') u.motDePasse = true
       d.users.push(u)
     }
     Object.assign(u, { nom, quartier: commune, adresse, role: espace, espace })
@@ -324,6 +372,7 @@ function problemeRealisations(liste) {
 
 export async function deconnexion() {
   modifier((d) => { d.session = null })
+  await fermerSession()
 }
 
 export async function majProfil(patch) {
@@ -688,7 +737,7 @@ export async function postuler(emploiId, f) {
       erreur('Tu as déjà postulé à cette offre.')
     const now = Date.now()
     const c = {
-      id: uid('k'), emploiId: e.id, titre: e.titre, entreprise: e.entreprise, userId: moi?.id || null,
+      id: uid('k'), emploiId: e.id, titre: e.titre, entreprise: e.entreprise, entrepriseUserId: e.entrepriseUserId || null, userId: moi?.id || null,
       nom: f.nom, telephone: normaliserTel(f.telephone), quartier: f.quartier || moi?.quartier || '', email: f.email || '',
       experience: f.experience || '', disponibilite: f.disponibilite || '', message: f.message || '',
       cvNom: f.cvNom || '', statut: 'en_attente', vueLe: null, contrat: null, historique: [{ statut: 'en_attente', at: now }], at: now,
@@ -852,6 +901,11 @@ export async function changerMotDePasse({ ancien, nouveau, confirmation }) {
   if (u.mdpHash && (await empreinte(u.mdpSel, ancien || '')) !== u.mdpHash) erreur('Mot de passe actuel incorrect.')
   if (!nouveau || nouveau.length < 8) erreur('Le nouveau mot de passe doit avoir au moins 8 caractères.')
   if (nouveau !== confirmation) erreur('Les deux mots de passe ne sont pas identiques.')
+  if (SYNC_ACTIF && !u.demo) {
+    await changerMdpServeur(ancien || '', nouveau)
+    modifier((d) => { const x = d.users.find((k) => k.id === u.id); if (x) x.motDePasse = true })
+    return
+  }
   const sel = uid('s')
   const hash = await empreinte(sel, nouveau)
   modifier((d) => { const x = d.users.find((k) => k.id === u.id); x.mdpSel = sel; x.mdpHash = hash })
@@ -982,12 +1036,15 @@ export async function adminActiverAdmin(email, motDePasse) {
   if (!estEmailAdmin(e)) erreur('Cette adresse n’est pas dans la liste des administrateurs.')
   if (!motDePasse || motDePasse.length < 10) erreur('Mot de passe : 10 caractères minimum.')
   adminOuErreur(getDB())
+  const idAdmin = getDB().users.find((x) => x.email?.toLowerCase() === e)?.id || uid('u')
+  if (SYNC_ACTIF) await activerAdminServeur(e, motDePasse, idAdmin)
   const sel = uid('s')
   const hash = await empreinte(sel, motDePasse)
   modifier((d) => {
     let u = d.users.find((x) => x.email?.toLowerCase() === e)
-    if (!u) { u = { id: uid('u'), role: 'admin', espace: 'admin', email: e, nom: 'Administration MokeeWork', telephone: '', quartier: 'Gombe', photo: null, createdAt: Date.now() }; d.users.push(u) }
-    u.role = 'admin'; u.mdpSel = sel; u.mdpHash = hash
+    if (!u) { u = { id: idAdmin, role: 'admin', espace: 'admin', email: e, nom: 'Administration MokeeWork', telephone: '', quartier: 'Gombe', photo: null, createdAt: Date.now() }; d.users.push(u) }
+    u.role = 'admin'; u.motDePasse = true
+    if (!SYNC_ACTIF) { u.mdpSel = sel; u.mdpHash = hash }
   })
 }
 // Suppression définitive d'un compte et de ce qu'il a publié

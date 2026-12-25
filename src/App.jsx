@@ -29,8 +29,12 @@ import { Formations, FormationDetail, PublierFormation } from './pages/Formation
 import { ChoixFormation } from './pages/EspaceFormation'
 import { BarreApercu } from './lib/apercu'
 import { MesEntreprises, SuiviEntreprise, NouvelleEntreprise, MesMetiers, NouveauMetier } from './pages/MesActivites'
-import { Protege, ToastHost } from './components/ui'
+import { Protege, ToastHost, toast } from './components/ui'
 import Verification from './pages/Verification'
+import { SYNC_ACTIF, demarrerSync, jetonServeur, quandRefus } from './services/sync'
+import { renvoyerFichiersEnAttente } from './services/fichiers'
+import { getDB, modifier } from './services/db'
+
 import { chargerReels, actualiserMesVerifications, synchroniserPublications, enAttenteApprobation, clePro } from './lib/verification'
 
 const TITRES = {
@@ -79,6 +83,26 @@ export default function App() {
 
   const moi = useMoi()
   const db = useDB()
+  // Base de données du serveur : envoi et réception automatiques
+  useEffect(() => {
+    if (!SYNC_ACTIF) return undefined
+    const d = getDB()
+    const u = d.users.find((x) => x.id === d.session)
+    // Compte connecté avant la base de données : une reconnexion l'enregistre sur le serveur
+    if (u && (!u.demo || u.compteTest) && !jetonServeur()) {
+      modifier((x) => { x.session = null })
+      toast('Reconnecte-toi une fois : ton compte va être enregistré sur le serveur MokeeWork.')
+    }
+    quandRefus(({ refus, session }) => {
+      if (session) { modifier((x) => { x.session = null }); toast('Ta session a expiré. Reconnecte-toi.', 'err'); return }
+      const r = (refus || []).find((x) => x.raison && !/Exemple/.test(x.raison))
+      if (r) toast(r.raison, 'err')
+    })
+    demarrerSync()
+    renvoyerFichiersEnAttente()
+    const t = setInterval(renvoyerFichiersEnAttente, 60000)
+    return () => clearInterval(t)
+  }, [])
   // Profils réels vérifiés (serveur) + suivi des demandes de vérification
   useEffect(() => {
     chargerReels()

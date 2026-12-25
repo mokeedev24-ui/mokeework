@@ -4,6 +4,8 @@
 //  Avec le serveur : saveFichier = upload, lireFichier = téléchargement
 //  protégé (réservé à l'entreprise qui a publié l'offre).
 // ============================================================
+import { envoyerFichierServeur, lireFichierServeur, jetonServeur } from './sync'
+
 const DB = 'mokeework_fichiers'
 const STORE = 'cv'
 const IMAGES = 'images' // photos des réalisations (trop lourdes pour localStorage)
@@ -27,19 +29,51 @@ export async function saveFichier(id, file) {
   return new Promise((ok, ko) => {
     const tx = db.transaction(STORE, 'readwrite')
     tx.objectStore(STORE).put(data, id)
-    tx.oncomplete = () => ok(true)
+    tx.oncomplete = () => { envoyer(id, 'cv'); ok(true) }
     tx.onerror = () => ko(tx.error)
   })
 }
 
-// Retourne { nom, type, taille, blob } ou null
-export async function lireFichier(id) {
-  const db = await ouvrir()
-  return new Promise((ok, ko) => {
-    const r = db.transaction(STORE).objectStore(STORE).get(id)
+// ---------- Copie sur le serveur (visible depuis les autres téléphones) ----------
+const CLE_ATTENTE = 'mw_fichiers_a_envoyer'
+const attente = () => { try { return JSON.parse(localStorage.getItem(CLE_ATTENTE) || '[]') } catch { return [] } }
+const garderAttente = (l) => { try { localStorage.setItem(CLE_ATTENTE, JSON.stringify([...new Set(l)].slice(-200))) } catch { /* plein */ } }
+async function envoyer(id, genre) {
+  try {
+    let blob, nom = id
+    if (genre === 'cv') { const f = await lireLocal(STORE, id); if (!f) return; blob = f.blob; nom = f.nom }
+    else { const u = await lireLocal(IMAGES, id); if (!u) return; blob = await (await fetch(u)).blob() }
+    const ok = await envoyerFichierServeur(id, blob, genre, nom)
+    garderAttente(ok ? attente().filter((x) => x.id !== id) : [...attente().filter((x) => x.id !== id), { id, genre }])
+  } catch { garderAttente([...attente(), { id, genre }]) }
+}
+export async function renvoyerFichiersEnAttente() {
+  if (!jetonServeur()) return
+  for (const x of attente()) await envoyer(x.id, x.genre)
+}
+function lireLocal(store, id) {
+  return ouvrir().then((db) => new Promise((ok, ko) => {
+    const r = db.transaction(store).objectStore(store).get(id)
     r.onsuccess = () => ok(r.result || null)
     r.onerror = () => ko(r.error)
-  })
+  }))
+}
+function ecrireLocal(store, id, v) {
+  return ouvrir().then((db) => new Promise((ok) => {
+    const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).put(v, id); tx.oncomplete = () => ok(true); tx.onerror = () => ok(false)
+  })).catch(() => false)
+}
+const enDataUrl = (blob) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(r.error); r.readAsDataURL(blob) })
+
+// Retourne { nom, type, taille, blob } ou null (pris sur le serveur s'il n'est pas sur ce téléphone)
+export async function lireFichier(id) {
+  const local = await lireLocal(STORE, id).catch(() => null)
+  if (local) return local
+  const s = await lireFichierServeur(id)
+  if (!s) return null
+  const f = { nom: s.nom, type: s.type || typeDepuisNom(s.nom), taille: s.blob.size, blob: s.blob }
+  ecrireLocal(STORE, id, f)
+  return f
 }
 
 export async function supprimerFichier(id) {
@@ -69,7 +103,7 @@ export async function saveImage(id, dataUrl) {
   return new Promise((ok, ko) => {
     const tx = db.transaction(IMAGES, 'readwrite')
     tx.objectStore(IMAGES).put(dataUrl, id)
-    tx.oncomplete = () => ok(id)
+    tx.oncomplete = () => { envoyer(id, 'image'); ok(id) }
     tx.onerror = () => ko(tx.error)
   })
 }
@@ -82,8 +116,14 @@ export async function lireImage(id) {
     r.onsuccess = () => ok(r.result || null)
     r.onerror = () => ko(r.error)
   })
-  if (v) cacheImages.set(id, v)
-  return v
+  if (v) { cacheImages.set(id, v); return v }
+  // Photo enregistrée depuis un autre téléphone
+  const s = await lireFichierServeur(id)
+  if (!s) return null
+  const url = await enDataUrl(s.blob)
+  cacheImages.set(id, url)
+  ecrireLocal(IMAGES, id, url)
+  return url
 }
 export async function supprimerImage(id) {
   cacheImages.delete(id)

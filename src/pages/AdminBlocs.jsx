@@ -243,7 +243,7 @@ export function BlocUtilisateurs() {
               <RoleChip role={u.role} />
             </div>
             <Contact u={u} />
-            <p className="text-xs text-slate-500">Connexion : {u.googleSub ? 'Google' : u.mdpHash ? 'e-mail + mot de passe' : u.demo ? 'compte d’exemple' : '—'}</p>
+            <p className="text-xs text-slate-500">Connexion : {u.googleSub ? 'Google' : (u.mdpHash || u.motDePasse) ? 'e-mail + mot de passe' : u.demo ? 'compte d’exemple' : '—'}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {u.artisanId && <Link to={`/artisan/${u.artisanId}`} className="btn-ghost !px-3 !py-2 text-sm"><Eye className="h-4 w-4" /> Profil</Link>}
               {u.role === 'entreprise' && <Link to={`/entreprise/${u.id}`} className="btn-ghost !px-3 !py-2 text-sm"><Eye className="h-4 w-4" /> Page</Link>}
@@ -264,7 +264,7 @@ export function ActivationAdmin() {
   const [mdp, setMdp] = useState('')
   const [mdp2, setMdp2] = useState('')
   const [envoi, setEnvoi] = useState(false)
-  const actif = (e) => db.users.some((u) => u.email?.toLowerCase() === e && u.mdpHash)
+  const actif = (e) => db.users.some((u) => u.email?.toLowerCase() === e && (u.mdpHash || u.motDePasse))
   async function activer(ev) {
     ev.preventDefault()
     if (mdp !== mdp2) return toast('Les deux mots de passe ne sont pas identiques.', 'err')

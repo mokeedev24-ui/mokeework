@@ -217,7 +217,26 @@ export function modifier(fn) {
   db = copie
   sauver()
   abonnes.forEach((l) => l())
+  ecouteurs.forEach((l) => l())
   return r
+}
+// Envoi au serveur après chaque modification (voir sync.js)
+const ecouteurs = new Set()
+export const surModification = (l) => { ecouteurs.add(l); return () => ecouteurs.delete(l) }
+// Données reçues du serveur : appliquées sans être renvoyées
+export function appliquer(fn) {
+  const copie = structuredClone(db)
+  fn(copie)
+  db = copie
+  sauver()
+  abonnes.forEach((l) => l())
+}
+// Déconnexion : on repart des exemples ; les préférences de l'appareil restent
+export function reinitialiserPartage() {
+  const garde = { devise: db.devise, position: db.position }
+  db = { ...seed(), ...garde }
+  sauver()
+  abonnes.forEach((l) => l())
 }
 
 const subscribe = (l) => { abonnes.add(l); return () => abonnes.delete(l) }

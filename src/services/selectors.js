@@ -66,9 +66,13 @@ export function enrichirArtisan(a0, db) {
 
 export function tousLesArtisans(db) {
   const reels = artisansReels(db)
-  // Chaque artisan réel approuvé retire un artisan d'exemple (jusqu'à ce qu'il n'en reste plus)
-  const demo = ARTISANS.map((a, i) => (i >= ARTISANS.length - reels.length ? { ...a, retireDemo: true } : a))
-  return [...reels, ...demo, ...db.artisansCustom].map((a) => enrichirArtisan(a, db))
+  // Vrais artisans de la base de données (en ligne, hors comptes TEST) : ils passent devant
+  const vrais = db.artisansCustom.filter((a) => a.statut === 'validee' && !a.compteTest && !a.demo).map((a) => ({ ...a, vrai: true }))
+  const autres = db.artisansCustom.filter((a) => !(a.statut === 'validee' && !a.compteTest && !a.demo))
+  // Chaque vrai artisan retire un artisan d'exemple (jusqu'à ce qu'il n'en reste plus)
+  const n = reels.length + vrais.length
+  const demo = ARTISANS.map((a, i) => (i >= ARTISANS.length - n ? { ...a, retireDemo: true } : a))
+  return [...reels, ...vrais, ...demo, ...autres].map((a) => enrichirArtisan(a, db))
 }
 
 // Artisans visibles par l'utilisateur (sans les bannis ni ceux qu'il a bloqués)
@@ -97,12 +101,14 @@ export function tousLesEmplois(db) {
   const base = EMPLOIS.map((e) => ({ ...e, ...(db.emploiPatch[e.id] || {}), statut: db.emploiPatch[e.id]?.statut || 'publiee', entrepriseUserId: entUser(e.entreprise) }))
   const custom = db.emploisCustom.map((e) => ({
     ...e,
+    vrai: !String(e.entrepriseUserId || '').startsWith('u_test_'),
     joursDepuis: e.publieLe ? Math.floor((now - e.publieLe) / JOUR) : 0,
     statut: e.statut === 'publiee' && e.expireLe && e.expireLe < now ? 'expiree' : e.statut,
   }))
   const reelles = offresReelles(db, now)
   // Chaque entreprise réelle avec une offre en ligne retire une entreprise d'exemple
-  const nbEnt = new Set(reelles.filter((e) => e.statut === 'publiee').map((e) => e.demande)).size
+  const nbEnt = new Set([...reelles.filter((e) => e.statut === 'publiee').map((e) => e.demande),
+    ...custom.filter((e) => e.statut === 'publiee' && !e.test && !String(e.entrepriseUserId || '').startsWith('u_test_')).map((e) => e.entrepriseUserId)]).size
   const nomsDemo = [...new Set(EMPLOIS.map((e) => e.entreprise))]
   const retirees = new Set(nbEnt ? nomsDemo.slice(-nbEnt) : [])
   return [...custom, ...reelles, ...base.map((e) => (retirees.has(e.entreprise) ? { ...e, retireDemo: true } : e))]
@@ -254,11 +260,12 @@ export function toutesFormations(db) {
   const locaux = new Set((db.formations || []).map((f) => String(f.id)))
   const reelles = (getReels().formations || []).filter((f) => !locaux.has(idLocal(f.id))).map((f) => ({ ...f, reel: true, verifie: true, formateurUserId: null, programme: Array.isArray(f.programme) ? f.programme : [] }))
   // Chaque centre réel avec une formation en ligne retire un centre d'exemple
-  const nb = new Set(reelles.filter((f) => ['publiee', 'pause'].includes(f.statut)).map((f) => f.demande)).size
+  const nb = new Set([...reelles.filter((f) => ['publiee', 'pause'].includes(f.statut)).map((f) => f.demande),
+    ...(db.formations || []).filter((f) => !f.demo && ['publiee', 'pause'].includes(f.statut) && !String(f.formateurUserId || '').startsWith('u_test_')).map((f) => f.formateurUserId)]).size
   const demo = (db.formations || []).filter((f) => f.demo)
   const centres = [...new Set(demo.map((f) => f.organisme))]
   const retires = new Set(nb ? centres.slice(-nb) : [])
-  return [...reelles, ...(db.formations || []).map((f) => (f.demo && retires.has(f.organisme) ? { ...f, retireDemo: true } : f))]
+  return [...reelles, ...(db.formations || []).map((f) => (f.demo && retires.has(f.organisme) ? { ...f, retireDemo: true } : !f.demo && !String(f.formateurUserId || '').startsWith('u_test_') ? { ...f, vrai: true } : f))]
 }
 export const trouverFormation = (db, id) => toutesFormations(db).find((f) => String(f.id) === String(id) || (f.slug && f.slug === String(id).toLowerCase()))
 // Lien court permanent d'une formation

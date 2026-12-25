@@ -8,3 +8,6 @@ public/api/donnees/
 
 # Dossiers de vérification (documents privés)
 mokeework-verifications/
+
+# Base de données du serveur (privée)
+mokeework-base/

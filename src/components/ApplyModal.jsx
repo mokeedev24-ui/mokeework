@@ -53,7 +53,8 @@ function FormulaireCandidature({ job, onClose }) {
       const pbCv = cvAccepte(cv?.size ? cv : null)
       if (pbCv) throw new Error(pbCv)
       // 1) envoi du dossier (e-mail avec CV via PHP) 2) enregistrement pour le suivi dans le tableau de bord
-      await envoyerFormulaire('candidature', form, { cv })
+      // Copie par e-mail : facultative, la candidature arrive par la base de données
+      await envoyerFormulaire('candidature', form, { cv }).catch(() => {})
       const c = await postuler(job.id, {
         nom: f.get('nom'), telephone: f.get('telephone'), quartier: f.get('quartier'), experience: f.get('experience'),
         disponibilite: f.get('disponibilite'), message: f.get('message'), cvNom: cv.name,

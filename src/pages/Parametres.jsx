@@ -31,9 +31,9 @@ export default function Parametres() {
       <div className="container-x mt-6 max-w-2xl space-y-4">
         {moi.role !== 'admin' && <MesRubriques moi={moi} />}
         <form onSubmit={changerMdp} className="card space-y-4 p-5">
-          <h2 className="flex items-center gap-2 text-lg font-extrabold"><Lock className="h-5 w-5 text-night-600" /> {moi.mdpHash ? 'Changer mon mot de passe' : 'Créer un mot de passe'}</h2>
-          {!moi.mdpHash && <p className="text-sm text-slate-600">Ton compte utilise Google. Tu peux aussi créer un mot de passe pour te connecter avec ton e-mail.</p>}
-          {moi.mdpHash && <Field label="Mot de passe actuel"><input name="ancien" type={voir ? 'text' : 'password'} required autoComplete="current-password" className="field" /></Field>}
+          <h2 className="flex items-center gap-2 text-lg font-extrabold"><Lock className="h-5 w-5 text-night-600" /> {(moi.mdpHash || moi.motDePasse) ? 'Changer mon mot de passe' : 'Créer un mot de passe'}</h2>
+          {!(moi.mdpHash || moi.motDePasse) && <p className="text-sm text-slate-600">Ton compte utilise Google. Tu peux aussi créer un mot de passe pour te connecter avec ton e-mail.</p>}
+          {(moi.mdpHash || moi.motDePasse) && <Field label="Mot de passe actuel"><input name="ancien" type={voir ? 'text' : 'password'} required autoComplete="current-password" className="field" /></Field>}
           <Field label="Nouveau mot de passe" hint="8 caractères minimum"><input name="nouveau" type={voir ? 'text' : 'password'} required minLength={8} autoComplete="new-password" className="field" /></Field>
           <Field label="Confirme le nouveau mot de passe"><input name="confirmation" type={voir ? 'text' : 'password'} required minLength={8} autoComplete="new-password" className="field" /></Field>
           <button type="button" onClick={() => setVoir(!voir)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-night-600">{voir ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />} {voir ? 'Cacher' : 'Afficher'} les mots de passe</button>

@@ -174,3 +174,13 @@ Mot de passe commun : `MokeeTest2026` — test.client@, test.candidat@, test.ent
 - Code de vérification du téléphone : affiché à la personne, l'admin l'appelle ou le reçoit sur WhatsApp (numéro réglé dans l'onglet).
 - Profils, offres et formations **approuvés** sont partagés pour tous les visiteurs, passent devant, et chacun retire un exemple (test) jusqu'à ce qu'il n'en reste plus.
 - 3 signalements de visiteurs différents = élément caché jusqu'à la décision de l'admin.
+
+## Base de données partagée (serveur)
+
+- `public/api/donnees.php` : base **SQLite** gardée dans `mokeework-base/` **en dehors de public_html** (sinon `api/donnees/mokeework-base`, interdit d'accès). Rien à installer.
+- Comptes vérifiés par le serveur : Google (signature du jeton contrôlée par Google), e-mail + mot de passe (bcrypt). Session de 60 jours.
+- `src/services/sync.js` envoie chaque modification et récupère toutes les 12 s ce qui concerne l'utilisateur : comptes, artisans, offres, candidatures, demandes, messages, formations, inscriptions, notifications, paiements. Photos et CV sont copiés sur le serveur.
+- Règles appliquées par le serveur : chacun ne lit que ce qui le concerne (téléphones, candidatures, messages privés) et ne modifie que ce qui lui appartient. Une publication n'est acceptée qu'après un paiement confirmé (MokeePay SUCCESS avec le bon montant, l'admin, ou un compte TEST) et un compte vérifié.
+- Anciens comptes du téléphone : envoyés sur le serveur à la première reconnexion.
+- Sauvegarde automatique quotidienne (14 jours) dans `mokeework-base/`.
+- Contrôle : `https://mokeework.com/api/donnees.php?action=etat`.

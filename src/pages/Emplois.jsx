@@ -77,7 +77,7 @@ export default function Emplois() {
       if (f.exp === 'avec' && !(e.experience > 0)) return false
       return true
     })
-    return liste.sort(f.tri === 'salaire' ? (a, b) => mensuel(b) - mensuel(a) : (a, b) => Number(Boolean(b.reel)) - Number(Boolean(a.reel)) || a.joursDepuis - b.joursDepuis)
+    return liste.sort(f.tri === 'salaire' ? (a, b) => mensuel(b) - mensuel(a) : (a, b) => Number(Boolean(b.reel || b.vrai)) - Number(Boolean(a.reel || a.vrai)) || a.joursDepuis - b.joursDepuis)
   }, [f.q, f.domaine, f.type, f.quartier, f.salaire, f.tri, f.smin, f.date, f.exp, db, devise]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

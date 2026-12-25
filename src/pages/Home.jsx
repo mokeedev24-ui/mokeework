@@ -26,10 +26,10 @@ export default function Home() {
   const moi = useMoi()
   // 8 artisans (2 rangées pleines sur grand écran) : populaires/Premium d'abord, puis les mieux notés
   const tousArtisans = artisansVisibles(db, moi?.id)
-  const triArtisans = (a, b) => Number(Boolean(b.reel)) - Number(Boolean(a.reel)) || Number(b.premium) - Number(a.premium) || b.note - a.note || b.avis - a.avis
-  const tete = tousArtisans.filter((a) => a.reel || a.populaire || a.premium).sort(triArtisans)
+  const triArtisans = (a, b) => Number(Boolean(b.reel || b.vrai)) - Number(Boolean(a.reel || a.vrai)) || Number(b.premium) - Number(a.premium) || b.note - a.note || b.avis - a.avis
+  const tete = tousArtisans.filter((a) => a.reel || a.vrai || a.populaire || a.premium).sort(triArtisans)
   const populaires = [...tete, ...tousArtisans.filter((a) => !tete.includes(a)).sort(triArtisans)].slice(0, 8)
-  const dernieres = emploisPublies(db).sort((a, b) => Number(Boolean(b.reel)) - Number(Boolean(a.reel)) || a.joursDepuis - b.joursDepuis).slice(0, 8)
+  const dernieres = emploisPublies(db).sort((a, b) => Number(Boolean(b.reel || b.vrai)) - Number(Boolean(a.reel || a.vrai)) || a.joursDepuis - b.joursDepuis).slice(0, 8)
   // Chaque espace ne voit que ce qui le concerne : candidat = offres, client = artisans, pros = tout
   const voitArtisans = !['candidat', 'apprenant', 'formateur'].includes(moi?.role)
   const voitEmplois = !['client', 'formateur'].includes(moi?.role)
@@ -258,7 +258,7 @@ function GrilleMetiers({ artisans }) {
 function EntreprisesQuiRecrutent({ db, offres }) {
   const ids = [...new Set(offres.map((e) => e.entrepriseReelle || e.entrepriseUserId).filter(Boolean))]
   const ents = ids.map((id) => entreprisePublique(db, id)).filter((x) => x && !x.banni && x.offresEnLigne.length)
-    .sort((a, b) => Number(Boolean(b.reel)) - Number(Boolean(a.reel)) || Number(b.verifiee) - Number(a.verifiee) || b.offresEnLigne.length - a.offresEnLigne.length).slice(0, 8)
+    .sort((a, b) => Number(Boolean(b.reel || b.vrai)) - Number(Boolean(a.reel || a.vrai)) || Number(b.verifiee) - Number(a.verifiee) || b.offresEnLigne.length - a.offresEnLigne.length).slice(0, 8)
   if (!ents.length) return null
   return (
     <section className="bg-white py-14 sm:py-20">
@@ -311,7 +311,7 @@ function Conseils({ voitArtisans, voitEmplois }) {
 
 // ---------- Formations gratuites ----------
 function SectionFormations({ db }) {
-  const liste = formationsVisibles(db).filter((f) => etatFormation(db, f).ouverte).sort((a, b) => Number(Boolean(b.reel)) - Number(Boolean(a.reel)) || a.dateDebut.localeCompare(b.dateDebut)).slice(0, 8)
+  const liste = formationsVisibles(db).filter((f) => etatFormation(db, f).ouverte).sort((a, b) => Number(Boolean(b.reel || b.vrai)) - Number(Boolean(a.reel || a.vrai)) || a.dateDebut.localeCompare(b.dateDebut)).slice(0, 8)
   if (!liste.length) return null
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-violet-50 to-white py-14 sm:py-20">

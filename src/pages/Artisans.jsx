@@ -89,7 +89,7 @@ export default function Artisans() {
       return true
     })
       // Les profils Premium (abonnement payé) passent devant, puis le tri choisi
-      .sort((a, b) => Number(Boolean(b.reel)) - Number(Boolean(a.reel)) || Number(b.premium) - Number(a.premium) || (TRIS[f.tri] || TRIS.pertinence)(a, b))
+      .sort((a, b) => Number(Boolean(b.reel || b.vrai)) - Number(Boolean(a.reel || a.vrai)) || Number(b.premium) - Number(a.premium) || (TRIS[f.tri] || TRIS.pertinence)(a, b))
   }, [f.q, f.metier, f.quartier, f.prix, f.note, f.dispo, f.tri, f.min, f.max, db, moi, pos?.[0], pos?.[1], devise]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

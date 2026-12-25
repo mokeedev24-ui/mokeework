@@ -169,7 +169,7 @@ function BoutonGoogle({ onProfil }) {
               try {
                 const b64 = rep.credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
                 const p = JSON.parse(decodeURIComponent(escape(atob(b64))))
-                rappel.current({ sub: p.sub, email: p.email, nom: p.name, photo: p.picture })
+                rappel.current({ sub: p.sub, email: p.email, nom: p.name, photo: p.picture, credential: rep.credential })
               } catch { setEtat('erreur') }
             },
           })

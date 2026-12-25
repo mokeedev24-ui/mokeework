@@ -31,7 +31,7 @@ import { BarreApercu } from './lib/apercu'
 import { MesEntreprises, SuiviEntreprise, NouvelleEntreprise, MesMetiers, NouveauMetier } from './pages/MesActivites'
 import { Protege, ToastHost } from './components/ui'
 import Verification from './pages/Verification'
-import { chargerReels, actualiserMesVerifications, synchroniserPublications } from './lib/verification'
+import { chargerReels, actualiserMesVerifications, synchroniserPublications, enAttenteApprobation, clePro } from './lib/verification'
 
 const TITRES = {
   '/': 'MokeeWork – Trouve un artisan. Trouve un emploi. En RDC.',
@@ -57,6 +57,8 @@ const TITRES = {
 const VITRINE = ['/artisans', '/artisan/:id', '/emplois', '/offre/:id', '/entreprise/:id', '/formations', '/formation', '/formation/:id', '/f/:id']
 const PUBLIQUES = [...VITRINE, '/bienvenue', '/connexion', '/espace', '/espace/:type', '/mentions-legales', '/cgv', '/confidentialite', '/politique-utilisation', '/aide', '/contact', '/a-propos', '/securite', '/admin']
 const PRE_SITE = ['/bienvenue', '/espace', '/espace/:type']
+// Pages ouvertes pendant l'attente de l'approbation
+const PAGES_ATTENTE = ['/verification', '/espace', '/espace/:type', '/parametres', '/notifications', '/aide', '/contact', '/securite', '/politique-utilisation', '/cgv', '/confidentialite', '/mentions-legales', '/admin']
 const correspond = (liste, p) => liste.some((m) => matchPath(m, p))
 
 // Une page réservée à certains espaces
@@ -94,6 +96,11 @@ export default function App() {
   if (!moi && !correspond(PUBLIQUES, pathname)) {
     if (db.connexionEnCours) return <Navigate to="/espace" replace />
     return <Navigate to={`/bienvenue?suite=${encodeURIComponent(pathname + location.search)}`} replace />
+  }
+  // Compte pro (artisan, entreprise, centre) pas encore approuvé : page d'attente obligatoire
+  if (moi && enAttenteApprobation(moi) && !correspond(PAGES_ATTENTE, pathname)) {
+    const cle = clePro(moi)
+    return <Navigate to={`/verification?cle=${encodeURIComponent(cle)}${moi.verifications?.[cle] ? '' : '&form=1'}`} replace />
   }
   const accueil = pathname === '/'
   const preSite = correspond(PRE_SITE, pathname) && !moi

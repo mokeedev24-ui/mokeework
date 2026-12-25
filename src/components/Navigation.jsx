@@ -11,6 +11,7 @@ import Logo from './Logo'
 import { Avatar } from './ui'
 import { useDB, useMoi } from '../services/db'
 import { notifsNonLues, messagesNonLus } from '../services/selectors'
+import { enAttenteApprobation } from '../lib/verification'
 import { deconnexion, definirDevise, ESPACES, estAdmin, rubriquesDe, MAX_RUBRIQUES } from '../services/api'
 import { toast } from './ui'
 
@@ -260,7 +261,7 @@ function MenuContenu({ onClose, mode = 'general' }) {
   ].filter(Boolean)
   // Dans un espace : seulement le menu personnel (+ accueil et déconnexion)
   // Pages d'arrivée (choix de la rubrique, inscription) : seulement l'aide, rien d'autre avant l'inscription
-  const arrivee = !moi && ['/bienvenue', '/connexion', '/espace', '/espace/:type', '/espace/pro', '/espace/formation'].some((m) => matchPath(m, loc.pathname))
+  const arrivee = (enAttenteApprobation(moi) || !moi) && ['/verification', '/bienvenue', '/connexion', '/espace', '/espace/:type', '/espace/pro', '/espace/formation'].some((m) => matchPath(m, loc.pathname))
   const groupes = arrivee ? groupesTous.filter((g) => g.titre === 'Aide')
     : mode === 'perso' && moi
     ? [{ titre: null, liens: [{ to: '/', label: 'Accueil', icon: Home }, { to: '/compte', label: 'Mon espace', icon: LayoutDashboard }] }, ...groupesTous.slice(1, 3)]
@@ -315,8 +316,8 @@ function MenuContenu({ onClose, mode = 'general' }) {
             <p className="mt-1.5 text-xs text-slate-400">1 $ = {new Intl.NumberFormat('fr-FR').format(db.parametres?.tauxUSD || 0).replace(/\s/g, '.')} CDF</p>
           </li>}
         </ul>
-        {!arrivee && <div className="border-t border-slate-100 p-3">
-          <Link to={moi?.role === 'formateur' ? '/formations/publier' : '/publier'} className="btn-cta w-full"><Plus className="h-5 w-5" /> Publier</Link>
+        {(!arrivee || moi) && <div className="border-t border-slate-100 p-3">
+          {!arrivee && <Link to={moi?.role === 'formateur' ? '/formations/publier' : '/publier'} className="btn-cta w-full"><Plus className="h-5 w-5" /> Publier</Link>}
           {moi && (
             <button onClick={async () => { await deconnexion(); onClose(); toast('Tu es déconnecté'); nav('/bienvenue', { replace: true }) }} className="btn-ghost mt-2 w-full"><LogOut className="h-5 w-5" /> Déconnexion</button>
           )}

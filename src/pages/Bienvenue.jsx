@@ -11,7 +11,8 @@ import Logo from '../components/Logo'
 import { WhatsAppIcon } from '../components/Icons'
 import { Field, ErrorBox } from '../components/FormBits'
 import { Avatar, Modal, toast } from '../components/ui'
-import { useDB, useMoi } from '../services/db'
+import { useDB, useMoi, getDB } from '../services/db'
+import { dispense } from '../lib/verification'
 import { connexionGoogle, connexionEmail, creerCompteEmail, rejoindreEspace, changerEspace, espaceComplet, annulerConnexion, afficherTel, ESPACES, rubriquesDe, MAX_RUBRIQUES } from '../services/api'
 import { compresserImage } from '../lib/image'
 import { EditeurRealisations, problemeRealisations, EditeurPhotosEntreprise } from '../components/Realisations'
@@ -402,6 +403,12 @@ export function FormulaireEspace() {
     setErreur(''); setEnvoi(true)
     try {
       await rejoindreEspace(espace, { ...f, photo, pieceIdentite: piece, realisations, photosEntreprise: photosEnt })
+      // Rubriques pro : formulaire de vérification complet, puis page d'attente jusqu'à l'approbation
+      const cle = { artisan: 'artisan', entreprise: 'entreprise:principale', formateur: 'formation' }[espace]
+      if (cle && !dispense(getDB().users.find((u) => u.id === getDB().session))) {
+        toast('Étape suivante : vérification de ton compte')
+        return nav(`/verification?cle=${encodeURIComponent(cle)}&form=1`, { replace: true })
+      }
       toast('Profil enregistré. Bienvenue !')
       nav(reprendreSuite() || SUITE[espace], { replace: true })
     } catch (x) { setErreur(x.message); window.scrollTo({ top: 0, behavior: 'smooth' }) }

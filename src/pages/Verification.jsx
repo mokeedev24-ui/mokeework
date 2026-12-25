@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ShieldCheck, Lock, Upload, X, Loader2, RefreshCw, Phone, BadgeCheck, Camera, FileText, AlertTriangle, CheckCircle2, ArrowLeft, Building2, Hammer, GraduationCap } from 'lucide-react'
 import { Field, ErrorBox } from '../components/FormBits'
@@ -7,10 +7,11 @@ import { Vide, dateHeure, toast } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
 import { METIERS, QUARTIERS } from '../data/referentiels'
 import { compresserImage } from '../lib/image'
+import { DOMAINES, NOMS_DOMAINES, FONCTIONS_ENTREPRISE, FONCTIONS_CENTRE, NIVEAUX_ETUDES, AUTRE } from '../data/domaines'
 import { waLink } from '../lib/utils'
 import {
   envoyerVerification, actualiserMesVerifications, maVerification, derniereDemande, typeDeCle, STATUTS_VERIF, LIBELLES_TYPE,
-  etatVerification, dispense, APERCU,
+  etatVerification, dispense, APERCU, enAttenteApprobation,
 } from '../lib/verification'
 
 export const PROVINCES_RDC = ['Kinshasa', 'Kongo-Central', 'Kwango', 'Kwilu', 'Maï-Ndombe', 'Kasaï', 'Kasaï-Central', 'Kasaï-Oriental', 'Lomami', 'Sankuru',
@@ -45,7 +46,16 @@ export default function Verification() {
   const db = useDB()
   const cle = params.get('cle') || ''
   const formulaire = params.get('form') === '1'
+  const nav = useNavigate()
   useEffect(() => { actualiserMesVerifications() }, [])
+  // Page d'attente : on vérifie toutes les 30 secondes ; dès l'approbation, direction l'accueil
+  const attente = enAttenteApprobation(moi)
+  useEffect(() => { if (!attente) return undefined; const t = setInterval(() => actualiserMesVerifications(), 30000); return () => clearInterval(t) }, [attente])
+  const etait = useRef(attente)
+  useEffect(() => {
+    if (etait.current && !attente && moi) { toast('Ton compte est approuvé ✔ Bienvenue sur MokeeWork !'); nav('/', { replace: true }) }
+    etait.current = attente
+  }, [attente]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!moi) return <section className="bg-slate-50 py-12"><div className="container-x max-w-md"><Vide titre="Connecte-toi" texte="La vérification se fait depuis ton compte." action={<Link to="/bienvenue" className="btn-cta">Se connecter</Link>} /></div></section>
   // Vérifications utiles pour ce compte
@@ -62,7 +72,8 @@ export default function Verification() {
       <div className="bg-night py-8 text-white">
         <div className="container-x">
           <p className="chip bg-white/10 text-white"><ShieldCheck className="h-4 w-4" /> Sécurité MokeeWork</p>
-          <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">Vérification de ton compte</h1>
+          <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">{attente && !montrerForm && maVerification(moi, cle || '')?.statut === 'en_attente' ? 'Ton compte est en attente d’approbation' : 'Vérification de ton compte'}</h1>
+          {attente && <p className="mt-2 max-w-2xl rounded-xl bg-white/10 p-3 text-sm text-white">Tu pourras entrer dans le site dès que l’administrateur de MokeeWork aura approuvé ta demande. Cette page se met à jour toute seule.</p>}
           <p className="mt-1 max-w-2xl text-slate-300">Pour protéger les chercheurs d’emploi, les clients et les apprenants, chaque entreprise, artisan et centre de formation est vérifié par MokeeWork avant de publier.</p>
         </div>
       </div>
@@ -163,6 +174,7 @@ function Formulaire({ cle, moi }) {
   const [erreur, setErreur] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const set = (groupe, k) => (e) => setF((x) => ({ ...x, [groupe]: { ...x[groupe], [k]: e.target.value } }))
+  const setVal = (groupe, k, v) => setF((x) => ({ ...x, [groupe]: { ...x[groupe], [k]: v } }))
   useEffect(() => { try { localStorage.setItem(CLE_BROUILLON(cle), JSON.stringify(f)) } catch { /* plein */ } }, [f, cle])
 
   async function choisirFichier(k, file, photo) {
@@ -191,6 +203,14 @@ function Formulaire({ cle, moi }) {
   async function envoyer(e) {
     e.preventDefault()
     setErreur('')
+    const I = f.identite, A = f.adresse, P = f.pro
+    const requis = [
+      [I.nom, 'ton nom'], [I.prenom, 'ton prénom'], [I.telephone, 'ton téléphone'], [I.niveau, 'ton niveau d’études'], [I.domaine, 'ton domaine'], [I.profession, 'ta profession'],
+      [A.commune, 'la commune'], [A.quartier, 'le quartier'], [A.avenue, 'l’avenue et le numéro'], [P.experience, 'les années d’expérience'], [P.parcours, 'le parcours'], [P.presentation, 'la présentation publique'],
+      ...(type === 'artisan' ? [[P.metier, 'ton métier']] : [[I.fonction, 'qui tu es dans la structure'], [P.raisonSociale, 'le nom de la structure'], [P.forme, 'la forme juridique'], [type === 'formation' ? P.domaines : P.secteur, 'le domaine']]),
+    ]
+    const vide = requis.find(([v]) => !String(v || '').trim())
+    if (vide) return setErreur(`Indique ${vide[1]}.`)
     const manque = DOCS.filter((d) => d.oblig && !fichiers[d.k] && !(absents[d.k] !== undefined && absents[d.k].trim().length >= 15))
     if (manque.length) return setErreur(`Ajoute « ${manque[0].label} » ou coche « Je n’ai pas ce document » et explique pourquoi (au moins 15 caractères).`)
     if (photos.length < 2) return setErreur('Ajoute au moins 2 photos.')
@@ -233,7 +253,12 @@ function Formulaire({ cle, moi }) {
           <Field label="WhatsApp (si différent)"><input className="field" inputMode="tel" value={f.identite.whatsapp} onChange={set('identite', 'whatsapp')} /></Field>
           <Field label="E-mail"><input type="email" className="field" value={f.identite.email} onChange={set('identite', 'email')} /></Field>
         </div>
-        {type !== 'artisan' && <Field label="Ta fonction *" hint="Ex. gérant, directeur, promoteur"><input className="field" value={f.identite.fonction || ''} onChange={set('identite', 'fonction')} /></Field>}
+        {type !== 'artisan' && <ChoixAvecAutre label={type === 'formation' ? 'Qui es-tu dans le centre ? *' : 'Qui es-tu dans l’entreprise ? *'} options={type === 'formation' ? FONCTIONS_CENTRE.filter((x) => x !== 'Autre') : FONCTIONS_ENTREPRISE.filter((x) => x !== 'Autre')} value={f.identite.fonction || ''} onChange={(v) => setVal('identite', 'fonction', v)} />}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <ChoixAvecAutre label="Niveau d’études *" options={NIVEAUX_ETUDES.filter((x) => x !== 'Autre')} value={f.identite.niveau || ''} onChange={(v) => setVal('identite', 'niveau', v)} />
+          <ChoixAvecAutre label="Ton domaine *" hint="Ex. Construction et BTP" options={NOMS_DOMAINES} value={f.identite.domaine || ''} onChange={(v) => setF((x) => ({ ...x, identite: { ...x.identite, domaine: v, profession: '' } }))} />
+          <ChoixAvecAutre label="Ta profession *" hint="Ex. ingénieur, architecte, maçon…" options={DOMAINES[f.identite.domaine] || []} value={f.identite.profession || ''} onChange={(v) => setVal('identite', 'profession', v)} />
+        </div>
       </Section>
 
       <Section titre={`2. Adresse ${type === 'artisan' ? '(atelier ou domicile)' : 'du siège / des locaux'}`}>
@@ -268,7 +293,7 @@ function Formulaire({ cle, moi }) {
               <Field label="Forme juridique"><select className="field" value={f.pro.forme || ''} onChange={set('pro', 'forme')}><option value="">—</option>{FORMES.map((x) => <option key={x}>{x}</option>)}</select></Field>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label={type === 'formation' ? 'Domaines de formation *' : 'Secteur d’activité *'}><input className="field" value={(type === 'formation' ? f.pro.domaines : f.pro.secteur) || ''} onChange={set('pro', type === 'formation' ? 'domaines' : 'secteur')} /></Field>
+              <ChoixAvecAutre label={type === 'formation' ? 'Domaine de formation *' : 'Domaine de l’entreprise *'} options={NOMS_DOMAINES} value={(type === 'formation' ? f.pro.domaines : f.pro.secteur) || ''} onChange={(v) => setVal('pro', type === 'formation' ? 'domaines' : 'secteur', v)} />
               <Field label="Date de création"><input type="date" className="field" value={f.pro.creation || ''} onChange={set('pro', 'creation')} /></Field>
               <Field label="Années d’expérience *"><input type="number" min="0" max="100" className="field" value={f.pro.experience || ''} onChange={set('pro', 'experience')} /></Field>
             </div>
@@ -389,5 +414,21 @@ export function BlocVerification({ cle, retour }) {
         <p className="flex items-center gap-2 text-xs text-slate-500"><AlertTriangle className="h-4 w-4" /> Tes documents restent confidentiels : seul l’administrateur les voit.</p>
       </div>
     </div>
+  )
+}
+
+// Liste déroulante avec « Autre » : un champ apparaît pour écrire soi-même
+function ChoixAvecAutre({ label, hint, options, value, onChange }) {
+  const [libre, setLibre] = useState(Boolean(value) && !options.includes(value))
+  const autre = libre || (Boolean(value) && !options.includes(value))
+  return (
+    <Field label={label} hint={hint}>
+      <select className="field" value={autre ? AUTRE : value} onChange={(e) => { if (e.target.value === AUTRE) { setLibre(true); onChange('') } else { setLibre(false); onChange(e.target.value) } }}>
+        <option value="">— Choisir —</option>
+        {options.map((o) => <option key={o}>{o}</option>)}
+        <option>{AUTRE}</option>
+      </select>
+      {autre && <input className="field mt-2" autoFocus placeholder="Écris ici" value={value} onChange={(e) => onChange(e.target.value)} />}
+    </Field>
   )
 }

@@ -14,7 +14,7 @@ const NOMS_DOCS = {
 }
 const CHAMPS = {
   nom: 'Nom', postnom: 'Postnom', prenom: 'Prénom', sexe: 'Sexe', naissance: 'Date de naissance', nationalite: 'Nationalité', telephone: 'Téléphone', whatsapp: 'WhatsApp',
-  email: 'E-mail', fonction: 'Fonction', province: 'Province', ville: 'Ville / territoire', commune: 'Commune', quartier: 'Quartier', avenue: 'Avenue et numéro',
+  email: 'E-mail', fonction: 'Fonction dans la structure', niveau: 'Niveau d’études', domaine: 'Domaine', profession: 'Profession', province: 'Province', ville: 'Ville / territoire', commune: 'Commune', quartier: 'Quartier', avenue: 'Avenue et numéro',
   repere: 'Point de repère', metier: 'Métier', experience: 'Années d’expérience', langues: 'Langues', specialites: 'Spécialités', parcours: 'Parcours', references: 'Références',
   raisonSociale: 'Raison sociale / nom', forme: 'Forme juridique', secteur: 'Secteur', domaines: 'Domaines de formation', creation: 'Date de création', rccm: 'N° RCCM',
   idnat: 'N° Id. Nat.', nif: 'N° impôt (NIF)', employes: 'Employés / formateurs', capacite: 'Places dans la salle', emailPro: 'E-mail pro', site: 'Site / Facebook',

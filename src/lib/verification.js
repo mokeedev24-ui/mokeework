@@ -35,7 +35,16 @@ export function cleVerification(objet, refId, d = getDB()) {
   return null // abonnement Premium : le profil est déjà vérifié
 }
 export const typeDeCle = (cle = '') => cle.split(':')[0]
-export const dispense = (moi) => Boolean(moi?.compteTest || ADMINS.includes(String(moi?.email || '').toLowerCase()))
+export const dispense = (moi) => Boolean(moi?.compteTest || moi?.demo || ADMINS.includes(String(moi?.email || '').toLowerCase()))
+// Vérification de la rubrique pro actuelle (artisan, entreprise, centre de formation)
+export function clePro(moi) {
+  if (moi?.role === 'artisan') return 'artisan'
+  if (moi?.role === 'formateur') return 'formation'
+  if (moi?.role === 'entreprise') return 'entreprise:principale'
+  return null
+}
+// Compte pro pas encore approuvé : il reste sur la page d'attente
+export const enAttenteApprobation = (moi) => { const c = clePro(moi); return Boolean(c && !dispense(moi) && maVerification(moi, c)?.statut !== 'approuvee') }
 export const maVerification = (moi, cle) => (cle ? moi?.verifications?.[cle] || null : null)
 export function estVerifie(moi, cle) {
   if (!cle || dispense(moi)) return true

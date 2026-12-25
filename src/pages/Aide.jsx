@@ -18,7 +18,7 @@ const FAQ = [
   ['Général', [
     ['MokeeWork est-il gratuit ?', 'Oui pour les clients et les chercheurs d’emploi. Les artisans paient un abonnement Premium pour apparaître en haut, et les entreprises paient la publication de leurs offres.'],
     ['Dans quelles villes MokeeWork fonctionne-t-il ?', 'MokeeWork est ouvert à toute la RDC. Les communes de Kinshasa sont disponibles en premier ; les autres villes arrivent progressivement.'],
-    ['Comment changer d’espace ?', 'Menu ☰ > « Changer d’espace ». Vous gardez le même compte : passez par exemple de « Trouver un emploi » à « Trouver un artisan » sans tout recommencer.'],
+    ['Comment changer de rubrique ?', 'Un compte peut avoir 2 rubriques : celle choisie à l’inscription et une autre, facultative, à ajouter dans Paramètres > Mes rubriques. Ensuite, Menu ☰ > « Changer de rubrique ».'],
   ]],
   ['Clients', [
     ['Comment choisir un bon artisan ?', 'Regardez le badge vert « Vérifié », ses réalisations en photo, sa note et les avis. Les avis viennent uniquement de clients qui ont terminé une commande.'],

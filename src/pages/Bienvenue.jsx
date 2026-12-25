@@ -6,13 +6,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { GraduationCap } from 'lucide-react'
 import { ChampsApprenant, ChampsFormateur } from './EspaceFormation'
-import { Briefcase, Hammer, Building2, Loader2, ShieldCheck, Eye, EyeOff, TrendingUp, Users, Check, Camera, UserRound, ChevronRight, ArrowLeft } from 'lucide-react'
+import { Briefcase, Hammer, Building2, Plus, BookOpen, Loader2, ShieldCheck, Eye, EyeOff, TrendingUp, Users, Check, Camera, UserRound, ChevronRight, ArrowLeft } from 'lucide-react'
 import Logo from '../components/Logo'
 import { WhatsAppIcon } from '../components/Icons'
 import { Field, ErrorBox } from '../components/FormBits'
 import { Avatar, Modal, toast } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
-import { connexionGoogle, connexionEmail, creerCompteEmail, rejoindreEspace, changerEspace, espaceComplet, annulerConnexion, afficherTel, ESPACES } from '../services/api'
+import { connexionGoogle, connexionEmail, creerCompteEmail, rejoindreEspace, changerEspace, espaceComplet, annulerConnexion, afficherTel, ESPACES, rubriquesDe, MAX_RUBRIQUES } from '../services/api'
 import { compresserImage } from '../lib/image'
 import { EditeurRealisations, problemeRealisations, EditeurPhotosEntreprise } from '../components/Realisations'
 import { TYPES_PHOTOS_ENTREPRISE } from '../data/entreprises'
@@ -217,11 +217,14 @@ function BoutonGoogle({ onProfil }) {
 }
 
 // ======================= 2. Choix de l'espace =======================
-const BLOCS = [
-  { id: 'candidat', titre: 'Trouver un emploi', texte: 'Je cherche du travail. Je veux voir les offres et postuler.', icon: Briefcase, couleur: 'bg-brand' },
-  { id: 'client', titre: 'Trouver un artisan', texte: "J'ai besoin d'un service : plombier, électricien, coiffeuse…", icon: Hammer, couleur: 'bg-cta' },
-  { id: 'pro', titre: 'Proposer mes services / Recruter', texte: 'Je suis artisan ou une entreprise. Je veux publier.', icon: Building2, couleur: 'bg-amber-500' },
-  { id: 'formation', titre: 'Formation', texte: 'Me former gratuitement, ou proposer une formation dans mon domaine.', icon: GraduationCap, couleur: 'bg-violet-600' },
+// Les 6 rubriques, toutes visibles dès l'arrivée
+export const BLOCS = [
+  { id: 'candidat', type: 'emploi', titre: 'Trouver un emploi', texte: 'Je cherche du travail. Je veux voir les offres et postuler.', icon: Briefcase, couleur: 'bg-brand' },
+  { id: 'client', type: 'client', titre: 'Trouver un artisan', texte: "J'ai besoin d'un service : plombier, électricien, coiffeuse…", icon: Hammer, couleur: 'bg-cta' },
+  { id: 'artisan', type: 'artisan', titre: 'Je propose mes services', texte: 'Je suis artisan : plombier, électricien, coiffeuse… Je publie mon profil et je reçois des clients.', icon: TrendingUp, couleur: 'bg-amber-500' },
+  { id: 'entreprise', type: 'entreprise', titre: 'Je recrute', texte: 'Je suis une entreprise. Je publie mes offres d’emploi et je reçois des candidatures.', icon: Building2, couleur: 'bg-night' },
+  { id: 'apprenant', type: 'apprenant', titre: 'Me former', texte: 'Je veux apprendre un métier ou suivre une formation près de chez moi.', icon: GraduationCap, couleur: 'bg-violet-600' },
+  { id: 'formateur', type: 'formateur', titre: 'Proposer une formation', texte: 'Je suis un centre de formation ou un formateur. Je publie mes formations.', icon: BookOpen, couleur: 'bg-fuchsia-600' },
 ]
 
 export function ChoixEspace() {
@@ -229,18 +232,20 @@ export function ChoixEspace() {
   const db = useDB()
   const nav = useNavigate()
   const c = db.connexionEnCours
-  const conseil = espacePourSuite(lireSuite())
+  const suite = espacePourSuite(lireSuite())
+  const conseil = suite === 'formation' ? 'apprenant' : suite
   if (!moi && !c) return <Navigate to="/bienvenue" replace />
+  // Connecté : seulement ses rubriques (2 au maximum)
+  const mes = rubriquesDe(moi)
+  const blocs = moi ? BLOCS.filter((b) => mes.includes(b.id)) : BLOCS
 
-  async function choisir(id) {
-    if (id === 'pro') return nav('/espace/pro')
-    if (id === 'formation') return nav('/espace/formation')
-    if (moi && espaceComplet(moi, id)) {
-      await changerEspace(id)
-      toast(`Tu es dans l'espace « ${ESPACES[id]} »`)
-      return nav(reprendreSuite() || (id === 'candidat' ? '/emplois' : '/artisans'), { replace: true })
+  async function choisir(b) {
+    if (moi && espaceComplet(moi, b.id)) {
+      try { await changerEspace(b.id) } catch (e) { return toast(e.message, 'err') }
+      toast(`Tu es dans la rubrique « ${b.titre} »`)
+      return nav(reprendreSuite() || SUITE[b.id] || '/compte', { replace: true })
     }
-    nav(`/espace/${id === 'candidat' ? 'emploi' : 'client'}`)
+    nav(`/espace/${b.type}`)
   }
 
   return (
@@ -248,27 +253,36 @@ export function ChoixEspace() {
       <div className="bg-night pb-16 pt-8 text-white">
         <div className="container-x max-w-xl">
           <p className="text-sm text-slate-300">{moi ? `Connecté : ${moi.nom}` : c?.email ? `Connecté avec ${c.email}` : `Numéro vérifié : ${afficherTel(c.telephone)}`}</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight">{moi ? "Changer d'espace" : 'Tu viens pour…'}</h1>
-          {moi && <p className="mt-1 text-slate-300">Espace actuel : <b className="text-white">{ESPACES[moi.role]}</b></p>}
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight">{moi ? 'Mes rubriques' : 'Tu viens pour…'}</h1>
+          {moi ? <p className="mt-1 text-slate-300">Rubrique actuelle : <b className="text-white">{BLOCS.find((b) => b.id === moi.role)?.titre || ESPACES[moi.role]}</b></p>
+            : <p className="mt-1 text-slate-300">Choisis une rubrique. Tu pourras en ajouter une deuxième plus tard dans les paramètres de ton profil.</p>}
         </div>
       </div>
       <div className="container-x -mt-10 max-w-xl space-y-3">
-        {conseil && <p className="card flex items-start gap-2 p-4 text-sm font-semibold text-night ring-2 ring-brand"><Check className="mt-0.5 h-4 w-4 shrink-0 text-brand" /> Pour continuer là où tu étais, choisis « {BLOCS.find((b) => b.id === conseil)?.titre} ». Tu y reviens juste après.</p>}
-        {BLOCS.map(({ id, titre, texte, icon: Icon, couleur }) => {
-          const actif = moi && (id === moi.role || (id === 'pro' && ['artisan', 'entreprise'].includes(moi.role)) || (id === 'formation' && ['apprenant', 'formateur'].includes(moi.role)))
+        {conseil && !moi && <p className="card flex items-start gap-2 p-4 text-sm font-semibold text-night ring-2 ring-brand"><Check className="mt-0.5 h-4 w-4 shrink-0 text-brand" /> Pour continuer là où tu étais, choisis « {BLOCS.find((b) => b.id === conseil)?.titre} ».</p>}
+        {blocs.map((b) => {
+          const { id, titre, texte, icon: Icon, couleur } = b
+          const actif = moi && id === moi.role
           return (
-            <button key={id} onClick={() => choisir(id)} className={`card flex w-full items-center gap-4 p-5 text-left transition hover:-translate-y-0.5 ${actif ? 'ring-2 ring-night' : ''}`}>
+            <button key={id} onClick={() => choisir(b)} className={`card flex w-full items-center gap-4 p-5 text-left transition hover:-translate-y-0.5 ${actif ? 'ring-2 ring-night' : ''}`}>
               <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-white ${couleur}`}><Icon className="h-7 w-7" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-lg font-extrabold">{titre}</span>
                 <span className="text-sm text-slate-600">{texte}</span>
-                {actif && <span className="chip mt-1 bg-night text-white">Espace actuel</span>}
-                {!actif && conseil === id && <span className="chip mt-1 bg-brand text-white">Conseillé pour continuer</span>}
+                {actif && <span className="chip mt-1 bg-night text-white">Rubrique actuelle</span>}
+                {!actif && !moi && conseil === id && <span className="chip mt-1 bg-brand text-white">Conseillé pour continuer</span>}
               </span>
               <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
             </button>
           )
         })}
+        {moi && mes.length < MAX_RUBRIQUES && (
+          <Link to="/parametres#rubriques" className="card flex w-full items-center gap-4 border-2 border-dashed border-slate-300 p-5 text-left">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-slate-100 text-night"><Plus className="h-7 w-7" /></span>
+            <span className="min-w-0 flex-1"><span className="block text-lg font-extrabold">Ajouter une 2e rubrique</span><span className="text-sm text-slate-600">Facultatif, dans les paramètres de ton profil.</span></span>
+          </Link>
+        )}
+        {moi && mes.length >= MAX_RUBRIQUES && <p className="text-center text-sm text-slate-500">2 rubriques par compte au maximum.</p>}
         {!moi && <button onClick={async () => { await annulerConnexion(); nav('/bienvenue', { replace: true }) }} className="w-full py-3 text-sm font-semibold text-slate-600">Utiliser un autre compte</button>}
       </div>
     </section>
@@ -342,6 +356,18 @@ export function FormulaireEspace() {
   const [photosEnt, setPhotosEnt] = useState({})
   if (!espace) return <Navigate to="/espace" replace />
   if (!moi && !c) return <Navigate to="/bienvenue" replace />
+  // 2 rubriques par compte au maximum
+  if (moi && !rubriquesDe(moi).includes(espace) && rubriquesDe(moi).length >= MAX_RUBRIQUES) {
+    return (
+      <section className="min-h-[60vh] bg-slate-50 py-12"><div className="container-x max-w-md">
+        <div className="card space-y-3 p-6 text-center">
+          <p className="text-lg font-extrabold">Tu as déjà 2 rubriques</p>
+          <p className="text-slate-600">Un compte MokeeWork peut avoir 2 rubriques au maximum : une choisie à l’inscription et une autre ajoutée dans les paramètres.</p>
+          <Link to="/espace" className="btn-cta w-full">Voir mes rubriques</Link>
+        </div>
+      </div></section>
+    )
+  }
 
   const telConnu = moi?.telephone || c?.telephone
   const id = moi?.identite || {}
@@ -518,7 +544,7 @@ export function FormulaireEspace() {
         </Section>
 
         <button disabled={envoi} className="btn-cta w-full !py-4 text-base">{envoi && <Loader2 className="h-5 w-5 animate-spin" />} {moi ? 'Enregistrer et continuer' : 'Créer mon profil'}</button>
-        <button type="button" onClick={() => nav(espace === 'artisan' || espace === 'entreprise' ? '/espace/pro' : ['apprenant', 'formateur'].includes(espace) ? '/espace/formation' : '/espace')} className="flex w-full items-center justify-center gap-1 py-2 text-sm font-semibold text-slate-600"><ArrowLeft className="h-4 w-4" /> Choisir un autre espace</button>
+        <button type="button" onClick={() => nav(moi ? '/parametres#rubriques' : '/espace')} className="flex w-full items-center justify-center gap-1 py-2 text-sm font-semibold text-slate-600"><ArrowLeft className="h-4 w-4" /> Choisir un autre espace</button>
       </form>
     </section>
   )
@@ -545,8 +571,10 @@ export function HorsEspace({ pour }) {
       <div className="container-x max-w-md text-center">
         <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-night text-white">{pour === 'candidat' ? <Briefcase className="h-8 w-8" /> : <Hammer className="h-8 w-8" />}</span>
         <h1 className="mt-4 text-2xl font-extrabold">Cette page est dans l'espace « {cible} »</h1>
-        <p className="mt-2 text-slate-600">Tu es dans l'espace « {ESPACES[moi?.role]} ». Change d'espace pour y accéder, avec le même compte.</p>
-        <button onClick={() => nav('/espace')} className="btn-cta mt-5 w-full">Changer d'espace</button>
+        <p className="mt-2 text-slate-600">Tu es dans la rubrique « {ESPACES[moi?.role]} ». {rubriquesDe(moi).includes(pour) ? 'Change de rubrique pour y accéder, avec le même compte.' : rubriquesDe(moi).length < MAX_RUBRIQUES ? 'Ajoute cette rubrique dans les paramètres de ton profil (2 rubriques au maximum).' : 'Ton compte a déjà 2 rubriques, le maximum.'}</p>
+        {rubriquesDe(moi).includes(pour) ? <button onClick={() => nav('/espace')} className="btn-cta mt-5 w-full">Changer de rubrique</button>
+          : rubriquesDe(moi).length < MAX_RUBRIQUES ? <button onClick={() => nav('/parametres#rubriques')} className="btn-cta mt-5 w-full">Ajouter cette rubrique</button>
+          : <button onClick={() => nav('/compte')} className="btn-ghost mt-5 w-full">Retour à mon espace</button>}
       </div>
     </section>
   )

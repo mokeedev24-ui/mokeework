@@ -494,7 +494,7 @@ function LiensRapides() {
   const liens = [
     ...(['client', 'artisan'].includes(moi.role) ? [{ to: '/messages', label: 'Messages' }] : []), { to: '/favoris', label: 'Mes favoris' },
     ...(['artisan', 'entreprise'].includes(moi.role) ? [{ to: '/paiements', label: 'Mes paiements' }] : []),
-    { to: '/notifications', label: 'Notifications' }, { to: '/espace', label: "Changer d'espace" }, { to: '/securite', label: 'Éviter les arnaques' },
+    { to: '/notifications', label: 'Notifications' }, { to: '/parametres#rubriques', label: 'Mes rubriques' }, { to: '/securite', label: 'Éviter les arnaques' },
   ]
   return (
     <div className="flex flex-wrap gap-2 pt-2">

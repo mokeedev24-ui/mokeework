@@ -167,6 +167,15 @@ export const ESPACES = {
   formateur: 'Espace formateur',
 }
 
+// Rubriques d'un compte : 1 choisie à l'inscription + 1 facultative ajoutée dans les paramètres
+export const MAX_RUBRIQUES = 2
+export function rubriquesDe(u) {
+  if (!u || u.role === 'admin') return []
+  if (Array.isArray(u.rubriques) && u.rubriques.length) return u.rubriques
+  // Anciens comptes : on garde les espaces déjà remplis (rien n'est retiré)
+  return [...new Set([u.role, ...Object.keys(ESPACES).filter((e) => espaceComplet(u, e))])].filter((e) => ESPACES[e])
+}
+
 // L'utilisateur a-t-il déjà rempli ce qu'il faut pour cet espace ?
 export function espaceComplet(u, espace) {
   if (!u) return false
@@ -194,6 +203,8 @@ export async function rejoindreEspace(espace, infos = {}) {
     let u = d.users.find((x) => x.id === d.session && !x.banni)
     const c = d.connexionEnCours || (d.otp?.valide ? { via: 'whatsapp', telephone: d.otp.telephone } : null)
     if (!u && !c) erreur('Connecte-toi d’abord.')
+    const rubriquesAvant = u ? rubriquesDe(u) : []
+    if (!rubriquesAvant.includes(espace) && rubriquesAvant.length >= MAX_RUBRIQUES) erreur('Tu as déjà 2 rubriques. C’est le maximum pour un compte.')
 
     // Téléphone WhatsApp : déjà vérifié par code, ou saisi (connexion Google)
     let telephone = u?.telephone || c?.telephone
@@ -242,6 +253,7 @@ export async function rejoindreEspace(espace, infos = {}) {
       d.users.push(u)
     }
     Object.assign(u, { nom, quartier: commune, adresse, role: espace, espace })
+    u.rubriques = [...new Set([...rubriquesAvant, espace])]
     if (infos.photo) u.photo = infos.photo
     if (infos.description !== undefined && infos.description !== '') u.description = infos.description
     if (u.description === undefined) u.description = ''
@@ -274,6 +286,7 @@ export async function rejoindreEspace(espace, infos = {}) {
 export async function changerEspace(espace) {
   return modifier((d) => {
     const u = moiOuErreur(d)
+    if (!rubriquesDe(u).includes(espace)) erreur('Ajoute d’abord cette rubrique dans les paramètres de ton profil.')
     if (!espaceComplet(u, espace)) erreur('Complète d’abord ton profil pour cet espace.')
     u.role = espace; u.espace = espace
     return u

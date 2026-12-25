@@ -11,7 +11,7 @@ import Logo from './Logo'
 import { Avatar } from './ui'
 import { useDB, useMoi } from '../services/db'
 import { notifsNonLues, messagesNonLus } from '../services/selectors'
-import { deconnexion, definirDevise, ESPACES, estAdmin } from '../services/api'
+import { deconnexion, definirDevise, ESPACES, estAdmin, rubriquesDe, MAX_RUBRIQUES } from '../services/api'
 import { toast } from './ui'
 
 // ---------------- Pile de navigation interne (pour un « Retour » qui ne tourne pas en rond) ----------------
@@ -91,7 +91,7 @@ const TITRES = [
   ['/demande', 'Nouvelle demande'], ['/demandes/:id', 'Ma demande'], ['/messages', 'Messages'], ['/messages/:id', 'Discussion'],
   ['/paiement', 'Paiement'], ['/paiements', 'Mes paiements'], ['/favoris', 'Mes favoris'], ['/notifications', 'Notifications'],
   ['/securite', 'Éviter les arnaques'], ['/admin', 'Administration'], ['/candidature/:id', 'Vérifier le candidat'],
-  ['/espace', 'Choisir mon espace'], ['/espace/:type', 'Mon profil'],
+  ['/espace', 'Choisir ma rubrique'], ['/espace/:type', 'Mon profil'],
   ['/aide', 'Aide'], ['/parametres', 'Paramètres'], ['/politique-utilisation', "Politique d'utilisation"],
   ['/offre/:id', "Offre d'emploi"], ['/entreprise/:id', 'Entreprise'],
   ['/formations', 'Formations'], ['/formations/publier', 'Publier une formation'], ['/formation/:id', 'Formation'], ['/f/:id', 'Formation'], ['/mes-entreprises', 'Mes entreprises'], ['/mes-entreprises/nouvelle', 'Nouvelle entreprise'], ['/mes-entreprises/:id', 'Mon entreprise'], ['/mes-metiers', 'Mes métiers'], ['/mes-metiers/nouveau', 'Nouveau métier'], ['/formation', 'Formations'], ['/espace/formation', 'Formation'],
@@ -239,13 +239,14 @@ function MenuContenu({ onClose, mode = 'general' }) {
     ],
   }
   const groupesTous = [
-    { titre: null, liens: [{ to: '/', label: 'Accueil', icon: Home }, moi ? { to: '/compte', label: 'Mon profil', icon: LayoutDashboard } : { to: '/bienvenue', label: 'Se connecter', icon: LogIn }, { to: '/formations', label: 'Formations gratuites', icon: GraduationCap }] },
+    { titre: null, liens: [{ to: '/', label: 'Accueil', icon: Home }, moi ? { to: '/compte', label: 'Mon profil', icon: LayoutDashboard } : { to: '/bienvenue', label: 'Se connecter', icon: LogIn }, (!moi || role === 'admin' || rubriquesDe(moi).some((r) => ['apprenant', 'formateur'].includes(r))) && { to: '/formations', label: 'Formations gratuites', icon: GraduationCap }].filter(Boolean) },
     moi && { titre: ESPACES[role] || 'Administration', liens: parEspace[role] || [] },
     moi && { titre: 'Mon compte', liens: [
       { to: '/notifications', label: 'Notifications', icon: Bell, n: nNotifs },
       !['client', 'candidat'].includes(role) && { to: '/favoris', label: 'Mes favoris', icon: Heart },
       { to: '/parametres', label: 'Paramètres du compte', icon: Settings },
-      role !== 'admin' && { to: '/espace', label: "Changer d'espace", icon: Repeat },
+      role !== 'admin' && rubriquesDe(moi).length > 1 && { to: '/espace', label: 'Changer de rubrique', icon: Repeat },
+      role !== 'admin' && rubriquesDe(moi).length < MAX_RUBRIQUES && { to: '/parametres#rubriques', label: 'Ajouter une rubrique', icon: Plus },
       estAdmin(moi) && role !== 'admin' && { to: '/admin', label: 'Espace administrateur', icon: ShieldCheck },
     ].filter(Boolean) },
     { titre: 'Aide', liens: [
@@ -258,7 +259,10 @@ function MenuContenu({ onClose, mode = 'general' }) {
     ] },
   ].filter(Boolean)
   // Dans un espace : seulement le menu personnel (+ accueil et déconnexion)
-  const groupes = mode === 'perso' && moi
+  // Pages d'arrivée (choix de la rubrique, inscription) : seulement l'aide, rien d'autre avant l'inscription
+  const arrivee = !moi && ['/bienvenue', '/connexion', '/espace', '/espace/:type', '/espace/pro', '/espace/formation'].some((m) => matchPath(m, loc.pathname))
+  const groupes = arrivee ? groupesTous.filter((g) => g.titre === 'Aide')
+    : mode === 'perso' && moi
     ? [{ titre: null, liens: [{ to: '/', label: 'Accueil', icon: Home }, { to: '/compte', label: 'Mon espace', icon: LayoutDashboard }] }, ...groupesTous.slice(1, 3)]
     : groupesTous
 
@@ -298,7 +302,7 @@ function MenuContenu({ onClose, mode = 'general' }) {
               </ul>
             </li>
           ))}
-          <li className="mt-2 border-t border-slate-100 px-3 pt-4">
+          {!arrivee && <li className="mt-2 border-t border-slate-100 px-3 pt-4">
             <p className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-600"><Coins className="h-4 w-4" /> Devise d'affichage</p>
             <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
               {['CDF', 'USD'].map((d) => (
@@ -309,14 +313,14 @@ function MenuContenu({ onClose, mode = 'general' }) {
               ))}
             </div>
             <p className="mt-1.5 text-xs text-slate-400">1 $ = {new Intl.NumberFormat('fr-FR').format(db.parametres?.tauxUSD || 0).replace(/\s/g, '.')} CDF</p>
-          </li>
+          </li>}
         </ul>
-        <div className="border-t border-slate-100 p-3">
+        {!arrivee && <div className="border-t border-slate-100 p-3">
           <Link to={moi?.role === 'formateur' ? '/formations/publier' : '/publier'} className="btn-cta w-full"><Plus className="h-5 w-5" /> Publier</Link>
           {moi && (
             <button onClick={async () => { await deconnexion(); onClose(); toast('Tu es déconnecté'); nav('/bienvenue', { replace: true }) }} className="btn-ghost mt-2 w-full"><LogOut className="h-5 w-5" /> Déconnexion</button>
           )}
-        </div>
+        </div>}
       </nav>
     </div>
   )

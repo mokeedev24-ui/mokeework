@@ -8,7 +8,7 @@ import MiniMap from '../components/MiniMap'
 import SignalerBloquer from '../components/SignalerBloquer'
 import { PremiumBadge, toast, dateCourte } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
-import { trouverArtisan, artisansVisibles, positionReference, distanceArtisan } from '../services/selectors'
+import { estMasque, trouverArtisan, artisansVisibles, positionReference, distanceArtisan } from '../services/selectors'
 import { formatKm } from '../services/geo'
 import { ouvrirConversation, compter } from '../services/api'
 import Img from '../components/Img'
@@ -31,7 +31,7 @@ export default function ArtisanProfile() {
   const { fmt } = useMonnaie()
   const aId = a?.id
   useEffect(() => { if (aId != null && String(moi?.artisanId) !== String(aId)) compter('vuesArtisan', aId) }, [aId]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!a || a.banni || (a.enAttente && a.userId !== moi?.id)) return <NotFound />
+  if (!a || a.banni || estMasque('artisan', a.id) || (a.enAttente && a.userId !== moi?.id)) return <NotFound />
   if (moi && (db.blocages[moi.id] || []).some((x) => String(x) === String(a.id))) {
     return (
       <section className="bg-slate-50 py-20"><div className="container-x max-w-md text-center">
@@ -45,7 +45,7 @@ export default function ArtisanProfile() {
   const km = distanceArtisan(a, pos)
   // Réalisations (photo au travail en premier), sinon ancienne galerie
   const galerie = a.realisations?.length
-    ? [...a.realisations].sort((x, y) => Number(y.auTravail) - Number(x.auTravail)).map((r) => ({ cle: r.cle, id: r.unsplash, legende: r.legende, auTravail: r.auTravail }))
+    ? [...a.realisations].sort((x, y) => Number(y.auTravail) - Number(x.auTravail)).map((r) => ({ cle: r.cle, id: r.unsplash, url: r.url, legende: r.legende, auTravail: r.auTravail }))
     : a.galerieData?.length ? a.galerieData.map((src) => ({ src })) : a.galerie.map((g) => ({ id: g }))
   const monProfil = moi && a.userId === moi.id
   // Avis : un client ne peut noter que s'il a une commande terminée avec cet artisan
@@ -129,7 +129,7 @@ export default function ArtisanProfile() {
                   <button key={i} onClick={() => setZoom(i)} className="group overflow-hidden rounded-xl bg-slate-100 text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-night/20" aria-label={`Agrandir : ${g.legende || `photo ${i + 1}`}`}>
                     <span className="relative block overflow-hidden">
                       {g.src ? <Img src={g.src} alt="" w={500} className="aspect-square w-full transition group-hover:scale-105" />
-                        : <ImageStockee cle={g.cle} unsplash={g.id} alt={g.legende || `Travail de ${a.prenom}`} w={500} className="aspect-square w-full transition group-hover:scale-105" />}
+                        : <ImageStockee cle={g.cle} unsplash={g.id} url={g.url} alt={g.legende || `Travail de ${a.prenom}`} w={500} className="aspect-square w-full transition group-hover:scale-105" />}
                       {g.auTravail && <span className="chip absolute left-2 top-2 bg-amber-400 text-amber-950"><HardHat className="h-3 w-3" /> Au travail</span>}
                     </span>
                     {g.legende && <span className="block truncate px-2 py-1.5 text-xs font-semibold text-slate-700">{g.legende}</span>}
@@ -223,7 +223,7 @@ export default function ArtisanProfile() {
           <button onClick={(e) => { e.stopPropagation(); setZoom((zoom + galerie.length - 1) % galerie.length) }} className="absolute left-3 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white" aria-label="Précédente"><ChevronLeft /></button>
           <div onClick={(e) => e.stopPropagation()} className="w-full max-w-3xl overflow-hidden rounded-2xl">
             {galerie[zoom].src ? <Img src={galerie[zoom].src} alt="" w={1400} className="max-h-[80vh] w-full" />
-              : <ImageStockee cle={galerie[zoom].cle} unsplash={galerie[zoom].id} alt={galerie[zoom].legende || ''} w={1400} className="max-h-[75vh] w-full !object-contain" />}
+              : <ImageStockee cle={galerie[zoom].cle} unsplash={galerie[zoom].id} url={galerie[zoom].url} alt={galerie[zoom].legende || ''} w={1400} className="max-h-[75vh] w-full !object-contain" />}
             {galerie[zoom].legende && <p className="bg-black/60 px-4 py-3 text-center text-sm font-semibold text-white">{galerie[zoom].legende}</p>}
           </div>
           <button onClick={(e) => { e.stopPropagation(); setZoom((zoom + 1) % galerie.length) }} className="absolute right-3 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white" aria-label="Suivante"><ChevronRight /></button>

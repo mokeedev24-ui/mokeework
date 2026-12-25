@@ -10,6 +10,7 @@ import { trouverArtisan, trouverEmploi, tousLesEmplois, trouverFormation, etatFo
 import { TARIFS, DEMO_MODE, DUREE_PREMIUM_JOURS, DUREE_OFFRE_JOURS, ADMINS } from '../config'
 import { norm } from '../lib/utils'
 import { slugUnique } from '../lib/slug'
+import { estVerifie, cleVerification, candidatureServeur } from '../lib/verification'
 import { taux, formatMontant } from '../lib/monnaie'
 
 const meme = (a, b) => String(a) === String(b)
@@ -571,6 +572,8 @@ export async function creerPaiement({ objet, refId, methode, numero, devise = 'U
       if (!a || a.userId !== moi.id) erreur('Métier introuvable.')
       if (!a.enAttente) erreur('Ce métier est déjà validé.')
     }
+    // Publication réservée aux comptes vérifiés et approuvés par l'administrateur
+    if (!estVerifie(moi, cleVerification(objet, refId, d))) erreur('Ton compte doit d’abord être vérifié par MokeeWork avant de publier.')
     const p = {
       id: uid('p'), reference: `PAY-${Date.now().toString(36).toUpperCase().slice(-6)}`, userId: moi.id, userNom: moi.nom,
       objet, refId, montant: montantPour(objet, devise, refId), reduction: tarifPour(objet, refId, d).reduction, devise: devise === 'CDF' ? 'CDF' : 'USD', methode, numero: methode === 'especes' || !telValide(numero) ? '' : normaliserTel(numero),
@@ -662,6 +665,9 @@ export async function creerOffre(f) {
 
 export async function postuler(emploiId, f) {
   await pause()
+  // Offre d'une entreprise vérifiée (sur le serveur) : la candidature lui est transmise par e-mail
+  const reelle = trouverEmploi(getDB(), emploiId)
+  if (reelle?.reel) await candidatureServeur(reelle.id, f)
   return modifier((d) => {
     const moi = d.users.find((x) => x.id === d.session) || null
     const e = trouverEmploi(d, emploiId) || erreur('Offre introuvable.')
@@ -675,7 +681,7 @@ export async function postuler(emploiId, f) {
       cvNom: f.cvNom || '', statut: 'en_attente', vueLe: null, contrat: null, historique: [{ statut: 'en_attente', at: now }], at: now,
     }
     d.candidatures.unshift(c)
-    notifier(d, e.entrepriseUserId, 'candidature', 'Nouvelle candidature', `${f.nom} a postulé : ${e.titre}`, '/compte')
+    if (e.entrepriseUserId) notifier(d, e.entrepriseUserId, 'candidature', 'Nouvelle candidature', `${f.nom} a postulé : ${e.titre}`, '/compte')
     return c
   })
 }
@@ -1089,6 +1095,9 @@ export async function dupliquerFormation(id) {
 // Inscription d'un apprenant : GRATUITE
 export async function inscrireFormation(id, f) {
   await pause()
+  // Formation d'un centre vérifié (sur le serveur) : l'inscription lui est transmise par e-mail
+  const reelle = trouverFormation(getDB(), id)
+  if (reelle?.reel) await candidatureServeur(reelle.id, { ...f, message: [f.motivation && `Motivation : ${f.motivation}`, f.niveau && `Niveau : ${f.niveau}`, f.commune && `Commune : ${f.commune}`].filter(Boolean).join('\n') }, 'formation')
   return modifier((d) => {
     const moi = moiOuErreur(d)
     const x = trouverFormation(d, id) || erreur('Formation introuvable.')
@@ -1107,7 +1116,7 @@ export async function inscrireFormation(id, f) {
       motivation: (f.motivation || '').trim(), statut: 'inscrit', at: Date.now(), historique: [{ statut: 'inscrit', at: Date.now() }],
     }
     d.inscriptionsFormation.unshift(i)
-    notifier(d, x.formateurUserId, 'formation', 'Nouvelle inscription', `${i.nom} s’est inscrit(e) à « ${x.titre} ».`, '/compte?onglet=inscrits')
+    if (x.formateurUserId) notifier(d, x.formateurUserId, 'formation', 'Nouvelle inscription', `${i.nom} s’est inscrit(e) à « ${x.titre} ».`, '/compte?onglet=inscrits')
     notifier(d, moi.id, 'formation', 'Inscription enregistrée ✔', `Tu es inscrit(e) à « ${x.titre} ». ${x.organisme} va confirmer ta place.`, `/formation/${x.id}`)
     return i
   })

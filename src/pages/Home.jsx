@@ -26,10 +26,10 @@ export default function Home() {
   const moi = useMoi()
   // 8 artisans (2 rangées pleines sur grand écran) : populaires/Premium d'abord, puis les mieux notés
   const tousArtisans = artisansVisibles(db, moi?.id)
-  const triArtisans = (a, b) => Number(b.premium) - Number(a.premium) || b.note - a.note || b.avis - a.avis
-  const tete = tousArtisans.filter((a) => a.populaire || a.premium).sort(triArtisans)
+  const triArtisans = (a, b) => Number(Boolean(b.reel)) - Number(Boolean(a.reel)) || Number(b.premium) - Number(a.premium) || b.note - a.note || b.avis - a.avis
+  const tete = tousArtisans.filter((a) => a.reel || a.populaire || a.premium).sort(triArtisans)
   const populaires = [...tete, ...tousArtisans.filter((a) => !tete.includes(a)).sort(triArtisans)].slice(0, 8)
-  const dernieres = emploisPublies(db).sort((a, b) => a.joursDepuis - b.joursDepuis).slice(0, 8)
+  const dernieres = emploisPublies(db).sort((a, b) => Number(Boolean(b.reel)) - Number(Boolean(a.reel)) || a.joursDepuis - b.joursDepuis).slice(0, 8)
   // Chaque espace ne voit que ce qui le concerne : candidat = offres, client = artisans, pros = tout
   const voitArtisans = !['candidat', 'apprenant', 'formateur'].includes(moi?.role)
   const voitEmplois = !['client', 'formateur'].includes(moi?.role)
@@ -256,9 +256,9 @@ function GrilleMetiers({ artisans }) {
 
 // ---------- Entreprises qui recrutent ----------
 function EntreprisesQuiRecrutent({ db, offres }) {
-  const ids = [...new Set(offres.map((e) => e.entrepriseUserId).filter(Boolean))]
+  const ids = [...new Set(offres.map((e) => e.entrepriseReelle || e.entrepriseUserId).filter(Boolean))]
   const ents = ids.map((id) => entreprisePublique(db, id)).filter((x) => x && !x.banni && x.offresEnLigne.length)
-    .sort((a, b) => Number(b.verifiee) - Number(a.verifiee) || b.offresEnLigne.length - a.offresEnLigne.length).slice(0, 8)
+    .sort((a, b) => Number(Boolean(b.reel)) - Number(Boolean(a.reel)) || Number(b.verifiee) - Number(a.verifiee) || b.offresEnLigne.length - a.offresEnLigne.length).slice(0, 8)
   if (!ents.length) return null
   return (
     <section className="bg-white py-14 sm:py-20">
@@ -269,7 +269,7 @@ function EntreprisesQuiRecrutent({ db, offres }) {
           {ents.map((x) => (
             <Link key={x.id} to={`/entreprise/${x.id}`} className="card w-64 shrink-0 snap-start overflow-hidden">
               <div className="relative">
-                {x.photos.facade ? <ImageStockee cle={x.photos.facade.cle} unsplash={x.photos.facade.unsplash} alt={`Façade de ${x.nom}`} w={500} className="aspect-[16/9] w-full" fallbackText={x.nom} /> : <div className="aspect-[16/9] w-full bg-night" />}
+                {x.photos.facade ? <ImageStockee cle={x.photos.facade.cle} unsplash={x.photos.facade.unsplash} url={x.photos.facade.url} alt={`Façade de ${x.nom}`} w={500} className="aspect-[16/9] w-full" fallbackText={x.nom} /> : <div className="aspect-[16/9] w-full bg-night" />}
                 <span className="absolute -bottom-5 left-3 rounded-xl bg-white p-1 shadow"><CompanyLogo e={{ entreprise: x.nom, couleur: x.couleur }} logo={x.logo} size="h-10 w-10 text-sm" /></span>
               </div>
               <div className="p-4 pt-7">
@@ -311,7 +311,7 @@ function Conseils({ voitArtisans, voitEmplois }) {
 
 // ---------- Formations gratuites ----------
 function SectionFormations({ db }) {
-  const liste = formationsVisibles(db).filter((f) => etatFormation(db, f).ouverte).sort((a, b) => a.dateDebut.localeCompare(b.dateDebut)).slice(0, 8)
+  const liste = formationsVisibles(db).filter((f) => etatFormation(db, f).ouverte).sort((a, b) => Number(Boolean(b.reel)) - Number(Boolean(a.reel)) || a.dateDebut.localeCompare(b.dateDebut)).slice(0, 8)
   if (!liste.length) return null
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-violet-50 to-white py-14 sm:py-20">

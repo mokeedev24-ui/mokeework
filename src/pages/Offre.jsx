@@ -4,11 +4,12 @@ import { useParams, Link, useSearchParams } from 'react-router-dom'
 import { MapPin, Clock, GraduationCap, BadgeCheck, Building2, Users, Globe, Briefcase, CheckCircle2, Share2, ShieldCheck, X } from 'lucide-react'
 import NotFound from './NotFound'
 import ApplyModal from '../components/ApplyModal'
+import SignalerBloquer from '../components/SignalerBloquer'
 import JobCard, { CompanyLogo } from '../components/JobCard'
 import FavButton from '../components/FavButton'
 import { ImageStockee } from '../components/Realisations'
 import { useDB, useMoi } from '../services/db'
-import { trouverEmploi, entreprisePublique, dejaPostule } from '../services/selectors'
+import { trouverEmploi, entreprisePublique, entrepriseDeLOffre, dejaPostule, estMasque } from '../services/selectors'
 import { compter } from '../services/api'
 import { useMonnaie } from '../lib/monnaie'
 import { ilYA, waLink } from '../lib/utils'
@@ -25,7 +26,7 @@ export function GaleriePhotosEntreprise({ ent }) {
       <div className="grid grid-cols-2 gap-2">
         {photos.map((p, i) => (
           <button key={p.type} onClick={() => setZoom(i)} className="overflow-hidden rounded-xl bg-slate-100 text-left" aria-label={`Agrandir : ${p.label}`}>
-            <ImageStockee cle={p.src.cle} unsplash={p.src.unsplash} alt={p.label} w={600} className="aspect-[4/3] w-full" fallbackText={ent.nom} />
+            <ImageStockee cle={p.src.cle} unsplash={p.src.unsplash} url={p.src.url} alt={p.label} w={600} className="aspect-[4/3] w-full" fallbackText={ent.nom} />
             <span className="block px-2 py-1.5 text-xs font-bold text-slate-700">{p.label}</span>
           </button>
         ))}
@@ -34,7 +35,7 @@ export function GaleriePhotosEntreprise({ ent }) {
         <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-black/90 p-4" onClick={() => setZoom(null)} role="dialog" aria-modal="true">
           <button className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white" aria-label="Fermer"><X /></button>
           <div className="w-full max-w-3xl overflow-hidden rounded-2xl" onClick={(e) => e.stopPropagation()}>
-            <ImageStockee cle={photos[zoom].src.cle} unsplash={photos[zoom].src.unsplash} alt={photos[zoom].label} w={1400} className="max-h-[75vh] w-full !object-contain" />
+            <ImageStockee cle={photos[zoom].src.cle} unsplash={photos[zoom].src.unsplash} url={photos[zoom].src.url} alt={photos[zoom].label} w={1400} className="max-h-[75vh] w-full !object-contain" />
             <p className="bg-black/60 px-4 py-3 text-center text-sm font-semibold text-white">{photos[zoom].label} · {ent.nom}</p>
           </div>
         </div>
@@ -58,8 +59,8 @@ export function Offre() {
     }
   }, [moi?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (e) compter('vuesOffre', e.id) }, [e?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!e || !['publiee'].includes(e.statut)) return <NotFound />
-  const ent = entreprisePublique(db, e.entrepriseUserId)
+  if (!e || !['publiee'].includes(e.statut) || estMasque('offre', e.id)) return <NotFound />
+  const ent = e.entrepriseReelle ? entrepriseDeLOffre(db, e) : entreprisePublique(db, e.entrepriseUserId)
   if (ent?.banni) return <NotFound />
   const postule = dejaPostule(db, e.id, moi?.id)
   const facade = ent?.photos?.facade
@@ -67,7 +68,7 @@ export function Offre() {
   return (
     <section className="bg-slate-50 pb-28">
       <div className="relative">
-        {facade ? <ImageStockee cle={facade.cle} unsplash={facade.unsplash} alt={`Façade de ${e.entreprise}`} w={1400} className="aspect-[16/8] max-h-[340px] w-full" fallbackText={e.entreprise} />
+        {facade ? <ImageStockee cle={facade.cle} unsplash={facade.unsplash} url={facade.url} alt={`Façade de ${e.entreprise}`} w={1400} className="aspect-[16/8] max-h-[340px] w-full" fallbackText={e.entreprise} />
           : <div className="aspect-[16/8] max-h-[340px] w-full" style={{ background: e.couleur }} />}
         <div className="absolute inset-0 bg-gradient-to-t from-night/80 via-night/10 to-transparent" />
         <div className="container-x absolute inset-x-0 bottom-0 flex items-end gap-3 pb-4 text-white">
@@ -117,6 +118,7 @@ export function Offre() {
         )}
 
         <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /> Un vrai employeur ne demande jamais d'argent pour un emploi. <Link to="/securite" className="font-bold underline">Nos conseils</Link></p>
+        <SignalerBloquer cible="offre" cibleId={e.id} nom={`l’offre « ${e.titre} »`} />
       </div>
 
       {/* Barre d'action fixe */}
@@ -143,7 +145,7 @@ export function PageEntreprise() {
   return (
     <section className="bg-slate-50 pb-16">
       <div className="relative">
-        {facade ? <ImageStockee cle={facade.cle} unsplash={facade.unsplash} alt={`Façade de ${ent.nom}`} w={1400} className="aspect-[16/8] max-h-[340px] w-full" fallbackText={ent.nom} />
+        {facade ? <ImageStockee cle={facade.cle} unsplash={facade.unsplash} url={facade.url} alt={`Façade de ${ent.nom}`} w={1400} className="aspect-[16/8] max-h-[340px] w-full" fallbackText={ent.nom} />
           : <div className="aspect-[16/8] max-h-[340px] w-full bg-night" />}
         <div className="absolute inset-0 bg-gradient-to-t from-night/85 to-transparent" />
         <div className="container-x absolute inset-x-0 bottom-0 flex items-end gap-3 pb-4 text-white">

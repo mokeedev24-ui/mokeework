@@ -22,7 +22,7 @@ export default function ArtisanCard({ a, full = false, distance }) {
         <Link to={`/artisan/${a.id}`} className="block overflow-hidden bg-night" aria-label={`Voir le profil de ${a.nom}`}>
           <div className="grid aspect-[4/3] grid-cols-3 grid-rows-2 gap-0.5">
             {reals.slice(0, 3).map((r, i) => (
-              <ImageStockee key={r.id} cle={r.cle} unsplash={r.unsplash} alt={r.legende || `Réalisation de ${a.prenom}`} w={i ? 300 : 640}
+              <ImageStockee key={r.id} cle={r.cle} unsplash={r.unsplash} url={r.url} alt={r.legende || `Réalisation de ${a.prenom}`} w={i ? 300 : 640}
                 className={`h-full w-full transition duration-500 group-hover:scale-[1.03] ${i === 0 ? 'col-span-2 row-span-2' : ''} ${reals.length === 1 ? 'col-span-3' : ''}`} fallbackText={a.metier} />
             ))}
             {reals.length === 2 && <div className="bg-night-800" />}
@@ -56,7 +56,7 @@ export default function ArtisanCard({ a, full = false, distance }) {
             {a.disponible ? "Disponible aujourd'hui" : 'Disponible sur rendez-vous'}
           </p>
         )}
-        <p className="mt-3 text-sm text-slate-600">À partir de <span className="whitespace-nowrap text-lg font-extrabold text-night">{fmt(a.prix, a.devise)}</span></p>
+        {a.reel && !a.prix ? <p className="mt-3 text-sm font-bold text-slate-600">Prix sur devis</p> : <p className="mt-3 text-sm text-slate-600">À partir de <span className="whitespace-nowrap text-lg font-extrabold text-night">{fmt(a.prix, a.devise)}</span></p>}
         <div className={`mt-4 grid gap-2 ${full ? 'grid-cols-[auto_auto_1fr]' : 'grid-cols-[auto_1fr]'} mt-auto pt-4`}>
           <a href={waArtisan(a)} onClick={(ev) => avecCompte(ev, () => compter('clicsWa', a.id))} target="_blank" rel="noopener noreferrer" className="btn-wa !px-3.5" aria-label={`Contacter ${a.prenom} sur WhatsApp`}>
             <WhatsAppIcon />{!full && <span>WhatsApp</span>}

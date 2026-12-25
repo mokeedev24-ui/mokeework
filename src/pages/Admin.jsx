@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { Lock, Users, Hammer, Building2, ClipboardList, Wallet, Flag, BadgeCheck, Ban, Check, X, Crown, Search, RotateCcw, Eye } from 'lucide-react'
+import AdminVerifications from './AdminVerifications'
 import { Badge, Onglets, Modal, Vide, toast, dateHeure, PremiumBadge } from '../components/ui'
 import Img from '../components/Img'
 import { useDB, useMoi, reinitialiser } from '../services/db'
@@ -72,6 +73,7 @@ function Tableau() {
         </div>
         <Onglets actif={onglet} onChange={setOnglet} items={[
           { id: 'accueil', label: 'Vue générale' },
+          { id: 'verifications', label: 'Vérifications' },
           { id: 'entreprises', label: 'Suivre les entreprises' },
           { id: 'artisans', label: 'Suivre les artisans', n: enAttenteVerif.length },
           { id: 'candidats', label: 'Suivre les candidats' },
@@ -88,6 +90,7 @@ function Tableau() {
         )}
 
         {onglet === 'accueil' && <><LienGeneralFormation /><Inscriptions ouvrir={setOnglet} /></>}
+        {onglet === 'verifications' && <AdminVerifications />}
         {onglet === 'entreprises' && <BlocEntreprises />}
         {onglet === 'candidats' && <BlocCandidats />}
         {onglet === 'candidatures' && <BlocCandidatures />}

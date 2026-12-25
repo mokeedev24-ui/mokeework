@@ -10,13 +10,14 @@ export const MIN_REALISATIONS = 3
 export const MAX_REALISATIONS = 8
 
 // Image stockée dans le téléphone (IndexedDB) ou photo d'exemple (Unsplash)
-export function ImageStockee({ cle, unsplash, alt = '', className = '', w = 800, fallbackText }) {
+export function ImageStockee({ cle, unsplash, url, alt = '', className = '', w = 800, fallbackText }) {
   const [src, setSrc] = useState(null)
   useEffect(() => {
     let ok = true
     if (cle) lireImage(cle).then((v) => ok && setSrc(v)).catch(() => {})
     return () => { ok = false }
   }, [cle])
+  if (url) return <Img src={url} alt={alt} fallbackText={fallbackText} className={className} />
   if (cle) return src ? <img src={src} alt={alt} loading="lazy" className={`object-cover ${className}`} /> : <div className={`animate-pulse bg-slate-200 ${className}`} aria-label={alt} />
   return <Img id={unsplash} alt={alt} w={w} fallbackText={fallbackText} className={className} />
 }
@@ -89,7 +90,7 @@ export function EditeurRealisations({ valeur, onChange, metier }) {
           {liste.map((r, i) => (
             <li key={r.id} className={`overflow-hidden rounded-xl bg-white ring-1 ${r.auTravail ? 'ring-2 ring-amber-400' : 'ring-slate-200'}`}>
               <div className="relative">
-                <ImageStockee cle={r.cle} unsplash={r.unsplash} alt={r.legende || `Réalisation ${i + 1}`} className="aspect-square w-full" />
+                <ImageStockee cle={r.cle} unsplash={r.unsplash} url={r.url} alt={r.legende || `Réalisation ${i + 1}`} className="aspect-square w-full" />
                 {r.auTravail && <span className="chip absolute left-2 top-2 bg-amber-400 text-amber-950"><HardHat className="h-3 w-3" /> Au travail</span>}
                 <button type="button" onClick={() => retirer(r.id)} className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-rouge shadow" aria-label="Retirer la photo"><Trash2 className="h-4 w-4" /></button>
               </div>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { ClipboardList, Heart, Briefcase, Wallet, Users, Star, Crown, BadgeCheck, LogOut, Trash2, Loader2, Plus, Check, X, BellRing, Eye, ShieldAlert, Camera, Phone, ScanSearch, PartyPopper, FileText, Building2, Hammer } from 'lucide-react'
+import { ClipboardList, Heart, Briefcase, Wallet, Users, Star, Crown, BadgeCheck, LogOut, Trash2, Loader2, Plus, Check, X, BellRing, Eye, ShieldAlert, Camera, Phone, ScanSearch, PartyPopper, FileText, Building2, Hammer, ShieldCheck } from 'lucide-react'
+import { dispense, maVerification, STATUTS_VERIF } from '../lib/verification'
 import { Contrat } from './Candidature'
 import { BandeauMetierAPayer } from './MesActivites'
 import { entreprisesDe, metiersDe } from '../services/selectors'
@@ -38,9 +39,26 @@ export default function Compte() {
         </div>
       </div>
       <div className="container-x -mt-10">
+        <BandeauVerification moi={moi} />
         {moi.role === 'artisan' ? <BordArtisan /> : moi.role === 'entreprise' ? <BordEntreprise /> : moi.role === 'candidat' ? <BordCandidat /> : moi.role === 'formateur' ? <BordFormation type="formateur" /> : moi.role === 'apprenant' ? <BordFormation type="apprenant" /> : <BordClient />}
       </div>
     </section>
+  )
+}
+
+// Statut de la vérification du compte pro (obligatoire avant de publier)
+function BandeauVerification({ moi }) {
+  if (!['artisan', 'entreprise', 'formateur'].includes(moi.role) || dispense(moi)) return null
+  const cle = moi.role === 'artisan' ? 'artisan' : moi.role === 'formateur' ? 'formation' : 'entreprise:principale'
+  const v = maVerification(moi, cle)
+  if (v?.statut === 'approuvee') return <p className="card mb-4 flex items-center gap-2 p-3 text-sm font-bold text-brand-700"><BadgeCheck className="h-5 w-5 text-brand" /> Compte vérifié par MokeeWork</p>
+  const st = STATUTS_VERIF[v?.statut]
+  return (
+    <Link to={`/verification?cle=${encodeURIComponent(cle)}${v ? '' : '&form=1'}`} className="card mb-4 flex items-center gap-3 p-4 ring-2 ring-amber-300">
+      <ShieldCheck className="h-7 w-7 shrink-0 text-amber-600" />
+      <span className="min-w-0 flex-1"><b className="block">{v ? st?.label : 'Vérifie ton compte pour pouvoir publier'}</b><span className="text-sm text-slate-600">{v ? 'Touche pour voir ta demande' : 'Identité, adresse, documents et photos – approuvé par MokeeWork'}</span></span>
+      <span className="btn-cta !px-3 !py-2 text-sm">{v ? 'Voir' : 'Commencer'}</span>
+    </Link>
   )
 }
 

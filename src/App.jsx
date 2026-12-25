@@ -30,6 +30,8 @@ import { ChoixFormation } from './pages/EspaceFormation'
 import { BarreApercu } from './lib/apercu'
 import { MesEntreprises, SuiviEntreprise, NouvelleEntreprise, MesMetiers, NouveauMetier } from './pages/MesActivites'
 import { Protege, ToastHost } from './components/ui'
+import Verification from './pages/Verification'
+import { chargerReels, actualiserMesVerifications, synchroniserPublications } from './lib/verification'
 
 const TITRES = {
   '/': 'MokeeWork – Trouve un artisan. Trouve un emploi. En RDC.',
@@ -47,6 +49,7 @@ const TITRES = {
   '/espace': 'Choisis ton espace – MokeeWork',
   '/formations': 'Formations gratuites en RDC – MokeeWork',
   '/formation': 'Formations gratuites en RDC – MokeeWork',
+  '/verification': 'Vérification de mon compte – MokeeWork',
 }
 
 // Pages visibles sans être connecté (le reste passe d'abord par le pré-site)
@@ -74,6 +77,19 @@ export default function App() {
 
   const moi = useMoi()
   const db = useDB()
+  // Profils réels vérifiés (serveur) + suivi des demandes de vérification
+  useEffect(() => {
+    chargerReels()
+    const t = setInterval(() => chargerReels(), 5 * 60 * 1000)
+    return () => clearInterval(t)
+  }, [])
+  useEffect(() => { if (moi?.id) actualiserMesVerifications() }, [moi?.id])
+  // Offres et formations des comptes approuvés : envoyées au serveur pour être vues par tous
+  useEffect(() => {
+    if (!moi?.verifications) return
+    const t = setTimeout(() => synchroniserPublications(), 2000)
+    return () => clearTimeout(t)
+  }, [db, moi?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   // Pré-site : il faut d'abord se connecter (Google ou WhatsApp) puis choisir son espace
   if (!moi && !correspond(PUBLIQUES, pathname)) {
     if (db.connexionEnCours) return <Navigate to="/espace" replace />
@@ -133,6 +149,7 @@ export default function App() {
           <Route path="/notifications" element={<Protege><Notifications /></Protege>} />
           <Route path="/securite" element={<Securite />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/verification" element={<Protege><Verification /></Protege>} />
           <Route path="/candidature/:id" element={<Protege roles={['entreprise']}><Candidature /></Protege>} />
           <Route path="*" element={<NotFound />} />
         </Routes>

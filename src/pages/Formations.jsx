@@ -14,7 +14,8 @@ import { WhatsAppIcon } from '../components/Icons'
 import { Field, ErrorBox } from '../components/FormBits'
 import { Modal, Badge, Vide, toast, dateCourte } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
-import { formationsVisibles, trouverFormation, etatFormation, formateurDe, monInscription, STATUTS_INSCRIPTION, lienFormation } from '../services/selectors'
+import SignalerBloquer from '../components/SignalerBloquer'
+import { estMasque, formationsVisibles, trouverFormation, etatFormation, formateurDe, monInscription, STATUTS_INSCRIPTION, lienFormation } from '../services/selectors'
 import { BlocPartage } from '../components/Partage'
 import { exigerCompte } from '../lib/compte'
 import { inscrireFormation, annulerInscriptionFormation, publierFormation, modifierFormation, compter, afficherTel } from '../services/api'
@@ -113,7 +114,7 @@ export function Formations() {
     if (tri === 'places') return etatFormation(db, b).restantes - etatFormation(db, a).restantes
     if (tri === 'populaires') return (b.vues || 0) - (a.vues || 0)
     // par date : d'abord celles où l'on peut encore s'inscrire
-    return Number(etatFormation(db, b).ouverte) - Number(etatFormation(db, a).ouverte) || a.dateDebut.localeCompare(b.dateDebut)
+    return Number(Boolean(b.reel)) - Number(Boolean(a.reel)) || Number(etatFormation(db, b).ouverte) - Number(etatFormation(db, a).ouverte) || a.dateDebut.localeCompare(b.dateDebut)
   }), [db, domaine, ville, mode, etat, q, tri]) // eslint-disable-line react-hooks/exhaustive-deps
   const centres = new Set(toutes.map((f) => f.formateurUserId)).size
   const ouvertes = toutes.filter((f) => etatFormation(db, f).ouverte).length
@@ -233,7 +234,7 @@ export function FormationDetail() {
     if (paramsDetail.get('inscrire') && moi && f && !proprietaire && !monInscription(db, f.id, moi.id) && etatFormation(db, f).ouverte) setInscrire(true)
     if (paramsDetail.get('inscrire')) { const p = new URLSearchParams(paramsDetail); p.delete('inscrire'); setParamsDetail(p, { replace: true }) }
   }, [moi?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!f || (!proprietaire && (!['publiee', 'pause'].includes(f.statut) || formateur?.banni))) return <NotFound />
+  if (!f || (!proprietaire && (!['publiee', 'pause'].includes(f.statut) || formateur?.banni || estMasque('formation', f.id)))) return <NotFound />
   const et = etatFormation(db, f)
   const dom = domaineFormation(f.domaine)
   const insc = monInscription(db, f.id, moi?.id)
@@ -360,6 +361,7 @@ export function FormationDetail() {
             </div>
           )}
           <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /> L'inscription sur MokeeWork est gratuite. Si quelqu'un te demande de l'argent pour t'inscrire, signale-le à {SITE.email}.</p>
+          {!proprietaire && <SignalerBloquer cible="formation" cibleId={f.id} nom={`la formation « ${f.titre} »`} />}
         </aside>
       </div>
 

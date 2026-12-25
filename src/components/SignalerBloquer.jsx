@@ -4,7 +4,10 @@ import { Flag, Ban, Loader2 } from 'lucide-react'
 import { Modal, toast } from './ui'
 import { useDB, useMoi } from '../services/db'
 import { signaler, basculerBlocage } from '../services/api'
+import { signalerServeur } from '../lib/verification'
 
+const RAISONS_OFFRE = ['Fausse offre / arnaque', 'On m’a demandé de l’argent pour ce travail', 'Entreprise qui n’existe pas', 'Informations trompeuses (salaire, lieu…)', 'Autre']
+const RAISONS_FORMATION = ['Faux centre / arnaque', 'On m’a demandé de l’argent pour m’inscrire', 'Formation qui n’a pas eu lieu', 'Informations trompeuses', 'Autre']
 const RAISONS = ['Faux profil / arnaque', 'Demande d’argent à l’avance', 'Comportement irrespectueux', 'Travail non fait après paiement', 'Photos ou infos trompeuses', 'Autre']
 
 export default function SignalerBloquer({ cible = 'artisan', cibleId, nom }) {
@@ -21,7 +24,9 @@ export default function SignalerBloquer({ cible = 'artisan', cibleId, nom }) {
     setEnvoi(true)
     try {
       await signaler({ cible, cibleId, raison: f.get('raison'), details: f.get('details') })
-      setOuvert(false); toast('Merci. Notre équipe va vérifier ce profil sous 24 h.')
+      // Signalement partagé : après 3 signalements, l'élément est caché jusqu'à la décision de l'admin
+      await signalerServeur(`${cible}:${cibleId}`, f.get('raison'), f.get('details'), nom)
+      setOuvert(false); toast('Merci. Notre équipe va vérifier sous 24 h.')
     } catch (e) { toast(e.message, 'err') }
     setEnvoi(false)
   }
@@ -35,7 +40,7 @@ export default function SignalerBloquer({ cible = 'artisan', cibleId, nom }) {
   return (
     <>
       <div className="flex flex-wrap justify-center gap-x-5 gap-y-1">
-        <button onClick={() => setOuvert(true)} className="inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-slate-600 hover:text-rouge"><Flag className="h-4 w-4" /> Signaler ce profil</button>
+        <button onClick={() => setOuvert(true)} className="inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-slate-600 hover:text-rouge"><Flag className="h-4 w-4" /> {cible === 'offre' ? 'Signaler cette offre' : cible === 'formation' ? 'Signaler cette formation' : 'Signaler ce profil'}</button>
         {cible === 'artisan' && (
           <button onClick={bloquer} className="inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-slate-600 hover:text-rouge"><Ban className="h-4 w-4" /> {bloque ? 'Débloquer' : 'Bloquer'}</button>
         )}
@@ -45,7 +50,7 @@ export default function SignalerBloquer({ cible = 'artisan', cibleId, nom }) {
           <form onSubmit={envoyer} className="space-y-3">
             <p className="text-sm text-slate-600">Ton signalement est anonyme pour la personne signalée.</p>
             <fieldset className="space-y-2">
-              {RAISONS.map((r) => (
+              {(cible === 'offre' ? RAISONS_OFFRE : cible === 'formation' ? RAISONS_FORMATION : RAISONS).map((r) => (
                 <label key={r} className="flex cursor-pointer items-center gap-3 rounded-xl p-3 ring-1 ring-slate-200 has-[:checked]:bg-rouge-50 has-[:checked]:ring-rouge">
                   <input type="radio" name="raison" value={r} required className="h-4 w-4 accent-[#DC2626]" />
                   <span className="text-[15px]">{r}</span>

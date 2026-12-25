@@ -165,3 +165,12 @@ Ne jamais mettre ces clés dans GitHub. Tant que l'API MokeePay est en mode TEST
 ## Comptes TEST
 
 Mot de passe commun : `MokeeTest2026` — test.client@, test.candidat@, test.entreprise@, test.artisan@, test.formateur@, test.apprenant@mokeework.com. Leurs paiements sont marqués TEST et ne comptent pas dans le chiffre d'affaires de l'administration.
+
+## Vérification des comptes pro (anti-arnaque)
+
+- Chaque **entreprise**, **artisan** et **centre de formation** remplit le formulaire `/verification` : identité, adresse, parcours, années d'expérience, carte d'électeur recto/verso, selfie avec la carte, CV (artisan), statuts/RCCM/Id. Nat./NIF (entreprise, centre) et au moins 2 photos. Un document manquant doit être expliqué.
+- **Personne ne peut payer ni publier avant l'approbation** de l'administrateur (Administration > Vérifications).
+- Les documents sont stockés par `public/api/verification.php` dans `mokeework-verifications/` **en dehors de public_html** (sinon `api/donnees/verifications`, interdit d'accès). Ils ne sont visibles qu'avec le code d'accès administrateur (créé au premier passage dans l'onglet).
+- Code de vérification du téléphone : affiché à la personne, l'admin l'appelle ou le reçoit sur WhatsApp (numéro réglé dans l'onglet).
+- Profils, offres et formations **approuvés** sont partagés pour tous les visiteurs, passent devant, et chacun retire un exemple (test) jusqu'à ce qu'il n'en reste plus.
+- 3 signalements de visiteurs différents = élément caché jusqu'à la décision de l'admin.

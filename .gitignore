@@ -5,3 +5,6 @@ dist
 mokeepay-config.php
 mokeepay-donnees/
 public/api/donnees/
+
+# Dossiers de vérification (documents privés)
+mokeework-verifications/

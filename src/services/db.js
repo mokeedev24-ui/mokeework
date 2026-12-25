@@ -238,6 +238,11 @@ export const useMoi = () => {
   return d.users.find((u) => u.id === d.session && !u.banni) || null
 }
 
+// Redessine les pages sans changer la base (ex. profils réels reçus du serveur)
+export function rafraichir() {
+  db = { ...db }; abonnes.forEach((l) => l())
+}
+
 export function reinitialiser() {
   db = seed(); sauver(); abonnes.forEach((l) => l())
 }

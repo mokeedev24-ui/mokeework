@@ -37,7 +37,7 @@ export default function JobCard({ e, onApply, detailed = false }) {
     <article className="card flex flex-col overflow-hidden">
       {/* D'abord l'entreprise : sa façade et son logo, pour rassurer le candidat */}
       <Link to={`/offre/${e.id}`} className="relative block" aria-label={`Voir l'offre ${e.titre}`}>
-        {facade ? <ImageStockee cle={facade.cle} unsplash={facade.unsplash} alt={`Façade de ${e.entreprise}`} w={700} className="aspect-[16/7] w-full" fallbackText={e.entreprise} />
+        {facade ? <ImageStockee cle={facade.cle} unsplash={facade.unsplash} url={facade.url} alt={`Façade de ${e.entreprise}`} w={700} className="aspect-[16/7] w-full" fallbackText={e.entreprise} />
           : <div className="aspect-[16/7] w-full" style={{ background: e.couleur }} />}
         <span className="absolute -bottom-6 left-4 rounded-2xl bg-white p-1 shadow-md"><CompanyLogo e={e} logo={ent?.logo} size="h-12 w-12 text-base" /></span>
       </Link>

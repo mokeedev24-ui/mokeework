@@ -9,6 +9,8 @@ import { trouverArtisan, STATUTS_PAIEMENT, METHODES, lienFormation, entrepriseAj
 import { BlocPartage } from '../components/Partage'
 import { creerPaiement, confirmerPaiement, montantPour, tarifPour, afficherTel, lierSessionMokeePay, confirmerPaiementMokeePay, validerPaiementTest } from '../services/api'
 import { creerSessionMokeePay, statutMokeePay } from '../lib/mokeepay'
+import { cleVerification, estVerifie } from '../lib/verification'
+import { BlocVerification } from './Verification'
 import { waLink } from '../lib/utils'
 import { useMonnaie, formatMontant, taux as lireTaux } from '../lib/monnaie'
 import { getDB } from '../services/db'
@@ -105,6 +107,14 @@ export function Paiement() {
     setCharge(true); setErreur('')
     try { await validerPaiementTest(paiement.id); setEtape('fini') } catch (x) { setErreur(x.message) }
     setCharge(false)
+  }
+
+  // Vérification obligatoire : pas de publication sans compte approuvé par MokeeWork
+  const cleVerif = cleVerification(objet, refId, db)
+  if (etape === 'choix' && !estVerifie(moi, cleVerif)) {
+    return (
+      <section className="bg-slate-50 py-8"><div className="container-x max-w-xl"><BlocVerification cle={cleVerif} retour={`/paiement?objet=${objet}&ref=${refId}`} /></div></section>
+    )
   }
 
   return (

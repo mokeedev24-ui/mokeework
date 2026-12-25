@@ -28,10 +28,10 @@ const GOOGLE_CLIENT_ID = '421518971187-0090upe6ukeol3089cmdm4e8bark35kf.apps.goo
 const ADMINS = ['mokeedev24@gmail.com', 'contact@mokeework.com'];
 const DUREE_SESSION = 60 * 86400;
 // Collections synchronisées : tableaux (id) et dictionnaires (clé)
-const COLS = ['users', 'artisansCustom', 'emploisCustom', 'entreprises', 'formations', 'paiements', 'demandes', 'avis', 'conversations', 'messages',
+const COLS = ['users', 'artisansCustom', 'emploisCustom', 'entreprises', 'formations', 'produits', 'paiements', 'demandes', 'avis', 'conversations', 'messages',
   'candidatures', 'inscriptionsFormation', 'notifications', 'alertes', 'signalements', 'devis',
   'artisanPatch', 'emploiPatch', 'favoris', 'favorisEmplois', 'blocages', 'parametres', 'stats'];
-const PUBLIQUES = ['artisansCustom', 'emploisCustom', 'entreprises', 'formations', 'avis', 'artisanPatch', 'emploiPatch', 'parametres', 'stats', 'users'];
+const PUBLIQUES = ['artisansCustom', 'emploisCustom', 'entreprises', 'formations', 'produits', 'avis', 'artisanPatch', 'emploiPatch', 'parametres', 'stats', 'users'];
 const TESTS = [
   'u_test_client' => 'test.client@mokeework.com', 'u_test_candidat' => 'test.candidat@mokeework.com', 'u_test_entreprise' => 'test.entreprise@mokeework.com',
   'u_test_artisan' => 'test.artisan@mokeework.com', 'u_test_formateur' => 'test.formateur@mokeework.com', 'u_test_apprenant' => 'test.apprenant@mokeework.com',
@@ -77,6 +77,8 @@ function base() {
   $pdo->exec('CREATE TABLE IF NOT EXISTS sessions (jeton TEXT PRIMARY KEY, uid TEXT, cree INTEGER, vu INTEGER)');
   $pdo->exec('CREATE TABLE IF NOT EXISTS fichiers (cle TEXT PRIMARY KEY, genre TEXT, mime TEXT, nom TEXT, taille INTEGER, proprio TEXT, at INTEGER)');
   $pdo->exec('CREATE TABLE IF NOT EXISTS essais (k TEXT, at INTEGER)');
+  // 1re publication offerte : trace permanente (même si l'annonce est supprimée)
+  $pdo->exec('CREATE TABLE IF NOT EXISTS gratuites (uid TEXT, objet TEXT, refId TEXT, at INTEGER, PRIMARY KEY (uid, objet))');
   // Comptes TEST (mot de passe commun MokeeTest2026)
   $n = (int) $pdo->query('SELECT COUNT(*) FROM comptes WHERE test = 1')->fetchColumn();
   if ($n < count(TESTS)) {
@@ -180,7 +182,7 @@ function proprietaires($col, $id, $d) {
       if ($p) return [$p];
       $u = chercher('users', 'artisanId', $id);
       return $u ? [$u[0]['id']] : [];
-    case 'emploisCustom': return [$d['entrepriseUserId'] ?? null];
+    case 'emploisCustom': case 'produits': return [$d['entrepriseUserId'] ?? null];
     case 'entreprises': return [$d['proprietaireId'] ?? null];
     case 'formations': return [$d['formateurUserId'] ?? null];
     case 'paiements': case 'alertes': case 'devis': case 'notifications': return [$d['userId'] ?? null];
@@ -277,6 +279,16 @@ function confirmationValide($p, $m) {
   $u = lire('users', $m['uid']);
   $cle = cleVerif($p['objet'] ?? '', $p['refId'] ?? '', $u);
   if ($cle && !dispense($m) && !verificationApprouvee($u ?: [], $cle)) return 'Ton compte doit d’abord être vérifié par MokeeWork.';
+  // 1re publication offerte : une seule fois par compte et par type, pour toujours
+  if (($p['methode'] ?? '') === 'gratuit') {
+    if (!in_array($p['objet'] ?? '', ['metier', 'offre', 'produit', 'formation'], true) || (float) ($p['montant'] ?? 1) != 0) return 'Publication gratuite impossible.';
+    if (!$m['test'] && in_array($p['objet'], gratuitesDe($m['uid']), true)) return 'Ta publication gratuite a déjà été utilisée. Les suivantes sont payantes.';
+    base()->prepare('INSERT OR IGNORE INTO gratuites (uid, objet, refId, at) VALUES (?, ?, ?, ?)')->execute([$m['uid'], $p['objet'], (string) ($p['refId'] ?? ''), time()]);
+    // Le compte garde la trace (visible sur tous ses téléphones)
+    $u2 = lire('users', $m['uid']);
+    if ($u2) { $u2['gratuites'] = gratuitesDe($m['uid']); ecrireEnreg('users', $m['uid'], $u2, $m['uid'], $m['uid']); }
+    return true;
+  }
   if ($m['test']) return true;
   $s = sessionMokeePay((string) ($p['mokeepay']['session'] ?? ''));
   if (!$s || ($s['status'] ?? '') !== 'SUCCESS') return 'MokeePay n’a pas confirmé ce paiement.';
@@ -285,6 +297,11 @@ function confirmationValide($p, $m) {
   if (abs((float) ($s['amount'] ?? 0) - $attendu) > max(1, $attendu * 0.02)) return 'Le montant reçu ne correspond pas.';
   if (!empty($s['test']) && empty($p['test'])) return 'Paiement TEST : il ne peut pas valider une vraie publication.';
   return true;
+}
+function gratuitesDe($uid) {
+  $st = base()->prepare('SELECT objet FROM gratuites WHERE uid = ?');
+  $st->execute([$uid]);
+  return array_column($st->fetchAll(), 'objet');
 }
 function paiementConfirme($objet, $refId) {
   $st = base()->prepare("SELECT COUNT(*) FROM enreg WHERE col = 'paiements' AND json_extract(data, '$.objet') = ? AND json_extract(data, '$.refId') = ? AND json_extract(data, '$.statut') = 'confirme'");
@@ -321,6 +338,9 @@ function regle($col, $id, $ancien, $nouveau, $m) {
         if ($c && $c['test']) $nouveau['compteTest'] = true;
       }
       if (isset($nouveau['verifications'])) $nouveau['verifications'] = corrigerVerifications($nouveau['verifications']);
+      // Gratuités déjà utilisées : décidées par le serveur uniquement
+      $g = gratuitesDe($id);
+      if ($g || isset($nouveau['gratuites'])) $nouveau['gratuites'] = (compte($id)['test'] ?? 0) ? ($nouveau['gratuites'] ?? []) : $g;
       return $nouveau;
 
     case 'parametres':
@@ -362,22 +382,24 @@ function regle($col, $id, $ancien, $nouveau, $m) {
         if ($ancien) foreach (['montant', 'devise', 'objet', 'refId', 'reference', 'userId'] as $k) $nouveau[$k] = $ancien[$k] ?? null;
         $nouveau['test'] = $m['test'] ? true : (!empty($ancien['test']) || !empty($nouveau['mokeepay']['test']));
         $avant = $ancien['statut'] ?? 'en_attente';
-        if (($nouveau['statut'] ?? '') === 'confirme' && $avant !== 'confirme') {
+        if ($avant === 'confirme' && ($nouveau['statut'] ?? '') !== 'confirme') return 'Un paiement confirmé ne peut pas être modifié.';
+        // Un seul contrôle : confirmation (ou création directement dans un autre état que « en attente »)
+        $statut = $nouveau['statut'] ?? 'en_attente';
+        if ($statut !== $avant && $statut !== 'en_attente' && $statut !== 'refuse') {
           $ok = confirmationValide($nouveau, $m);
           if ($ok !== true) return $ok;
         }
-        if ($avant === 'confirme' && ($nouveau['statut'] ?? '') !== 'confirme') return 'Un paiement confirmé ne peut pas être modifié.';
-        if (!$ancien && ($nouveau['statut'] ?? '') !== 'en_attente') { $ok = confirmationValide($nouveau, $m); if ($ok !== true) return $ok; }
+        if ($statut === 'refuse' && $avant !== 'refuse' && !$admin) return 'Seul l’administrateur peut refuser un paiement.';
       }
       return $nouveau;
 
-    case 'emploisCustom': case 'artisansCustom': case 'formations': case 'entreprises':
+    case 'emploisCustom': case 'artisansCustom': case 'formations': case 'entreprises': case 'produits':
       if (!$admin) {
         if ($ancien && !$siens($ancien)) return 'Ce n’est pas à toi.';
         if (!$siens($nouveau)) return 'Propriétaire incorrect.';
         // Mise en ligne seulement après un paiement confirmé (ou compte TEST)
-        $enLigne = ['emploisCustom' => ['publiee', 'pause', 'cloturee', 'expiree'], 'artisansCustom' => ['validee'], 'formations' => ['publiee', 'pause', 'terminee'], 'entreprises' => ['validee']][$col];
-        $objet = ['emploisCustom' => 'offre', 'artisansCustom' => 'metier', 'formations' => 'formation', 'entreprises' => null][$col];
+        $enLigne = ['emploisCustom' => ['publiee', 'pause', 'cloturee', 'expiree'], 'artisansCustom' => ['validee'], 'formations' => ['publiee', 'pause', 'terminee'], 'entreprises' => ['validee'], 'produits' => ['publiee', 'pause', 'expiree']][$col];
+        $objet = ['emploisCustom' => 'offre', 'artisansCustom' => 'metier', 'formations' => 'formation', 'entreprises' => null, 'produits' => 'produit'][$col];
         $etaitEnLigne = $ancien && in_array($ancien['statut'] ?? '', $enLigne, true);
         if (in_array($nouveau['statut'] ?? '', $enLigne, true) && !$etaitEnLigne && !$m['test']) {
           if ($col === 'entreprises') {
@@ -391,6 +413,7 @@ function regle($col, $id, $ancien, $nouveau, $m) {
             return 'Publication refusée : le paiement n’est pas confirmé.';
           }
         }
+        if ($col === 'produits') { if ($ancien && array_key_exists('retireAdmin', $ancien)) $nouveau['retireAdmin'] = $ancien['retireAdmin']; else unset($nouveau['retireAdmin']); }
         if ($col === 'artisansCustom') foreach (['verifieAdmin', 'banni'] as $k) { if ($ancien && array_key_exists($k, $ancien)) $nouveau[$k] = $ancien[$k]; else unset($nouveau[$k]); }
       }
       return $nouveau;
@@ -434,7 +457,7 @@ function regle($col, $id, $ancien, $nouveau, $m) {
   return 'Non autorisé.';
 }
 // Ordre de traitement : le compte, puis les paiements, puis ce qui en dépend
-function ordre($col) { $o = array_flip(['users', 'paiements', 'entreprises', 'emploisCustom', 'artisansCustom', 'formations', 'artisanPatch']); return $o[$col] ?? 50; }
+function ordre($col) { $o = array_flip(['users', 'paiements', 'entreprises', 'emploisCustom', 'artisansCustom', 'formations', 'produits', 'artisanPatch']); return $o[$col] ?? 50; }
 
 function sauvegardeAuto() {
   $dir = dossierPrive('mokeework-base');
@@ -446,6 +469,28 @@ function sauvegardeAuto() {
   $liste = glob($dir . '/sauvegarde-*.sqlite') ?: [];
   sort($liste);
   while (count($liste) > 14) @unlink(array_shift($liste));
+}
+
+function ecrireUn($x, $m) {
+  $db = base();
+  $col = (string) ($x['col'] ?? ''); $id = (string) ($x['id'] ?? '');
+  if ($id === '' || strlen($id) > 120) return ['col' => $col, 'id' => $id, 'ok' => false, 'raison' => 'Identifiant invalide.', 'definitif' => true];
+  $nouveau = array_key_exists('data', $x) ? $x['data'] : null;
+  if ($nouveau !== null && !is_array($nouveau)) $nouveau = ['v' => $nouveau];
+  $db->beginTransaction();
+  try {
+    $ancien = lire($col, $id);
+    $r = regle($col, $id, $ancien, $nouveau, $m);
+    if (is_string($r)) { $db->rollBack(); return ['col' => $col, 'id' => $id, 'ok' => false, 'raison' => $r, 'data' => $ancien && peutLire($col, $id, $ancien, $m) ? versionVisible($col, $id, $ancien, $m) : null]; }
+    $final = $r === true ? null : $r;
+    if ($final !== null && !in_array($col, ['favoris', 'favorisEmplois', 'blocages', 'artisanPatch', 'emploiPatch', 'parametres', 'stats'], true)) $final['id'] = $final['id'] ?? $id;
+    if ($final === null && !$ancien) { $db->rollBack(); return ['col' => $col, 'id' => $id, 'ok' => true]; }
+    if ($ancien !== null && $final !== null && json_encode($ancien) === json_encode($final)) { $db->rollBack(); return ['col' => $col, 'id' => $id, 'ok' => true]; }
+    $pr = $final ? implode(',', array_filter(proprietaires($col, $id, $final))) : null;
+    ecrireEnreg($col, $id, $final, $pr, $m['uid']);
+    $db->commit();
+    return ['col' => $col, 'id' => $id, 'ok' => true, 'data' => $final === null ? null : versionVisible($col, $id, $final, $m)];
+  } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); return ['col' => $col, 'id' => $id, 'ok' => false, 'raison' => 'Erreur serveur.', 'definitif' => true]; }
 }
 
 $action = rtrim((string) ($_GET['action'] ?? ''), ". \t/");
@@ -578,28 +623,21 @@ switch ($action) {
     $b = corps();
     $ch = is_array($b['changements'] ?? null) ? array_slice($b['changements'], 0, 300) : [];
     usort($ch, fn($a, $c) => ordre($a['col'] ?? '') <=> ordre($c['col'] ?? ''));
-    $res = [];
     $db = base();
-    foreach ($ch as $x) {
-      $col = (string) ($x['col'] ?? ''); $id = (string) ($x['id'] ?? '');
-      if ($id === '' || strlen($id) > 120) { $res[] = ['col' => $col, 'id' => $id, 'ok' => false, 'raison' => 'Identifiant invalide.']; continue; }
-      $nouveau = array_key_exists('data', $x) ? $x['data'] : null;
-      if ($nouveau !== null && !is_array($nouveau)) $nouveau = ['v' => $nouveau];
-      $db->beginTransaction();
-      try {
-        $ancien = lire($col, $id);
-        $r = regle($col, $id, $ancien, $nouveau, $m);
-        if (is_string($r)) { $db->rollBack(); $res[] = ['col' => $col, 'id' => $id, 'ok' => false, 'raison' => $r, 'data' => $ancien && peutLire($col, $id, $ancien, $m) ? versionVisible($col, $id, $ancien, $m) : null]; continue; }
-        $final = $r === true ? null : $r;
-        if ($final !== null && $col !== 'users' && $col !== 'favoris' && $col !== 'favorisEmplois' && $col !== 'blocages' && !in_array($col, ['artisanPatch', 'emploiPatch', 'parametres', 'stats'], true)) $final['id'] = $final['id'] ?? $id;
-        if ($final === null && !$ancien) { $db->rollBack(); $res[] = ['col' => $col, 'id' => $id, 'ok' => true]; continue; }
-        if ($ancien !== null && $final !== null && json_encode($ancien) === json_encode($final)) { $db->rollBack(); $res[] = ['col' => $col, 'id' => $id, 'ok' => true]; continue; }
-        $pr = $final ? implode(',', array_filter(proprietaires($col, $id, $final))) : null;
-        ecrireEnreg($col, $id, $final, $pr, $m['uid']);
-        $db->commit();
-        $res[] = ['col' => $col, 'id' => $id, 'ok' => true, 'data' => $final === null ? null : versionVisible($col, $id, $final, $m)];
-      } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); $res[] = ['col' => $col, 'id' => $id, 'ok' => false, 'raison' => 'Erreur serveur.']; }
+    // Deux passages : un élément refusé au 1er passage (ex. paiement avant son annonce) est réessayé une fois
+    $res = [];
+    $aRefaire = $ch;
+    for ($passe = 0; $passe < 2 && $aRefaire; $passe++) {
+      $suivants = [];
+      foreach ($aRefaire as $x) {
+        $r1 = ecrireUn($x, $m);
+        if (!$r1['ok'] && $passe === 0 && empty($r1['definitif'])) { $suivants[] = $x; continue; }
+        unset($r1['definitif']);
+        $res[] = $r1;
+      }
+      $aRefaire = $suivants;
     }
+    foreach ($aRefaire as $x) { $r1 = ecrireUn($x, $m); unset($r1['definitif']); $res[] = $r1; }
     repondre(['resultats' => $res]);
   }
 

@@ -31,6 +31,7 @@ import { BarreApercu } from './lib/apercu'
 import { MesEntreprises, SuiviEntreprise, NouvelleEntreprise, MesMetiers, NouveauMetier } from './pages/MesActivites'
 import { Protege, ToastHost, toast } from './components/ui'
 import Verification from './pages/Verification'
+import { Produits, ProduitDetail, PublierProduit, MesProduits } from './pages/Produits'
 import { SYNC_ACTIF, demarrerSync, jetonServeur, quandRefus } from './services/sync'
 import { renvoyerFichiersEnAttente } from './services/fichiers'
 import { getDB, modifier } from './services/db'
@@ -54,6 +55,7 @@ const TITRES = {
   '/formations': 'Formations gratuites en RDC – MokeeWork',
   '/formation': 'Formations gratuites en RDC – MokeeWork',
   '/verification': 'Vérification de mon compte – MokeeWork',
+  '/produits': 'Produits et services des entreprises – MokeeWork',
 }
 
 // Pages visibles sans être connecté (le reste passe d'abord par le pré-site)
@@ -181,6 +183,10 @@ export default function App() {
           <Route path="/securite" element={<Securite />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/verification" element={<Protege><Verification /></Protege>} />
+          <Route path="/produits" element={<Produits />} />
+          <Route path="/produit/:id" element={<ProduitDetail />} />
+          <Route path="/produits/publier" element={<Protege roles={['entreprise']}><PublierProduit /></Protege>} />
+          <Route path="/mes-produits" element={<Protege roles={['entreprise']}><MesProduits /></Protege>} />
           <Route path="/candidature/:id" element={<Protege roles={['entreprise']}><Candidature /></Protege>} />
           <Route path="*" element={<NotFound />} />
         </Routes>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { ClipboardList, Heart, Briefcase, Wallet, Users, Star, Crown, BadgeCheck, LogOut, Trash2, Loader2, Plus, Check, X, BellRing, Eye, ShieldAlert, Camera, Phone, ScanSearch, PartyPopper, FileText, Building2, Hammer, ShieldCheck } from 'lucide-react'
+import { ClipboardList, Heart, Briefcase, Wallet, Users, Star, Crown, BadgeCheck, LogOut, Trash2, Loader2, Plus, Check, X, BellRing, Eye, ShieldAlert, Camera, Phone, ScanSearch, PartyPopper, FileText, Building2, Hammer, ShieldCheck, Package } from 'lucide-react'
 import { dispense, maVerification, STATUTS_VERIF } from '../lib/verification'
 import { Contrat } from './Candidature'
 import { BandeauMetierAPayer } from './MesActivites'
@@ -434,6 +434,7 @@ function BordEntreprise() {
   return (
     <div className="space-y-5">
       <BoutonActivites to="/mes-entreprises" icon={Building2} titre="Mes entreprises" texte={`${entreprisesDe(db, moi.id).filter((x) => x.statut === 'validee').length} entreprise(s) validée(s) · + pour en ajouter une`} />
+      <BoutonActivites to="/mes-produits" icon={Package} titre="Mes produits et services" texte="Vends ce que ton entreprise produit : produits, services, maisons à louer…" />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat icon={Briefcase} label="Offres en ligne" valeur={offres.filter((e) => e.statut === 'publiee').length} />
         <Stat icon={Users} label="Candidatures" valeur={candidatures.length} />

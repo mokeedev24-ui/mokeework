@@ -4,6 +4,7 @@ import { Search, MapPin, ArrowRight, BadgeCheck, Tags, ShieldCheck, Hammer, Brie
 import ArtisanCard from '../components/ArtisanCard'
 import JobCard from '../components/JobCard'
 import ApplyModal from '../components/ApplyModal'
+import { BlocProduitsAccueil } from './Produits'
 import Img from '../components/Img'
 import { WhatsAppIcon } from '../components/Icons'
 import { ARTISANS } from '../data/artisans'
@@ -62,6 +63,7 @@ export default function Home() {
       {!espaceFormation && <SectionFormations db={db} />}
       {voitArtisans && <GrilleMetiers artisans={artisansVisibles(db, moi?.id)} />}
       {voitEmplois && <EntreprisesQuiRecrutent db={db} offres={emploisPublies(db)} />}
+      {(voitArtisans || !moi || moi.role === 'entreprise') && <BlocProduitsAccueil />}
       <CommentCaMarche />
       <Pourquoi />
       <Conseils voitArtisans={voitArtisans} voitEmplois={voitEmplois} />

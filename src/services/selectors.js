@@ -160,7 +160,7 @@ export const STATUTS_PAIEMENT = {
   refuse: { label: 'Refusé', cls: 'bg-rouge-50 text-rouge-700' },
 }
 export const METHODES = {
-  mokeepay: 'MokeePay', orange: 'Orange Money', airtel: 'Airtel Money', especes: 'Espèces',
+  mokeepay: 'MokeePay', orange: 'Orange Money', airtel: 'Airtel Money', especes: 'Espèces', gratuit: 'Publication offerte',
 }
 
 // ---------- Entreprises (page publique, cartes d'offres) ----------
@@ -310,3 +310,18 @@ export function metiersDe(db, userId) {
   return tousLesArtisans(db).filter((a) => meme(a.id, u.artisanId) || a.proprietaireId === userId)
     .sort((a, b) => Number(meme(b.id, u.artisanId)) - Number(meme(a.id, u.artisanId)))
 }
+
+// ---------- Produits et services des entreprises ----------
+export function etatProduit(p, now = Date.now()) {
+  if (p.retireAdmin) return 'retiree'
+  if (p.statut === 'publiee' && p.expireLe && p.expireLe < now) return 'expiree'
+  return p.statut
+}
+export const tousLesProduits = (db) => (db.produits || []).map((p) => ({ ...p, statut: etatProduit(p) }))
+export function produitsPublies(db) {
+  const bannis = new Set(db.users.filter((u) => u.banni).map((u) => u.id))
+  return tousLesProduits(db).filter((p) => p.statut === 'publiee' && !bannis.has(p.entrepriseUserId) && !estMasque('produit', p.id))
+    .sort((a, b) => (b.publieLe || 0) - (a.publieLe || 0))
+}
+export const trouverProduit = (db, id) => tousLesProduits(db).find((p) => String(p.id) === String(id)) || null
+export const produitsDe = (db, userId) => tousLesProduits(db).filter((p) => p.entrepriseUserId === userId).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))

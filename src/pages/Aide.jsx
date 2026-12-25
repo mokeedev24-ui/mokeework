@@ -40,6 +40,8 @@ const FAQ = [
     ['Puis-je enregistrer mon CV ?', 'Oui : Mon profil > Mon parcours. Il sera proposé automatiquement quand vous postulez.'],
   ]],
   ['Artisans et entreprises', [
+    ['Ma première publication est-elle gratuite ?', 'Oui. MokeeWork t’offre ta 1re publication, une seule fois par compte : le 1er métier d’un artisan, la 1re offre d’emploi, le 1er produit ou service d’une entreprise et la 1re formation d’un centre. Si tu la supprimes, la gratuité ne revient pas. Les suivantes sont payantes.'],
+    ['Une entreprise peut-elle vendre ses produits ?', `Oui. Une entreprise vérifiée peut recruter (offres d’emploi) et vendre : produits, services, maisons à louer ou à vendre. Menu > « Mes produits et services ». ${formatMontant(TARIFS.produit, 'USD')} par annonce pour 30 jours (la 1re est offerte).`],
     ['Combien coûte MokeeWork ?', `Artisan Premium : ${formatMontant(TARIFS.artisanMensuel, 'USD')} par mois. Offre d’emploi : ${formatMontant(TARIFS.offreEmploi, 'USD')} pour 30 jours. Payable en dollars ou en francs congolais.`],
     ['Pourquoi publier mes réalisations ?', 'Les clients choisissent d’abord avec les yeux. Il faut au moins 3 photos (5 conseillées), dont une de vous au travail. MokeeWork améliore automatiquement la lumière et la netteté, et refuse les photos trop floues.'],
     ['Comment obtenir le badge « Vérifié » ?', 'Artisans : ajoutez votre photo et votre pièce d’identité. Entreprises : renseignez RCCM et Id. Nat. Notre équipe vérifie ensuite votre dossier.'],

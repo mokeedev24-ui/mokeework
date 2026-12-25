@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate, useNavigationType, matchPath } from 'react-router-dom'
-import { Menu, X, ArrowLeft, Plus, LayoutDashboard, Briefcase, Hammer, Bell, MessageCircle, Heart, Wallet, ShieldCheck, Repeat, LogOut, Home, LogIn, Coins, ClipboardList, FileText, BellRing, Images, Crown, Eye, Users, Settings, LifeBuoy, Info, Headset, Share2, ScrollText, Search, Wrench, CalendarDays, BarChart3, GraduationCap, Ticket, Building2 } from 'lucide-react'
+import { Package, Menu, X, ArrowLeft, Plus, LayoutDashboard, Briefcase, Hammer, Bell, MessageCircle, Heart, Wallet, ShieldCheck, Repeat, LogOut, Home, LogIn, Coins, ClipboardList, FileText, BellRing, Images, Crown, Eye, Users, Settings, LifeBuoy, Info, Headset, Share2, ScrollText, Search, Wrench, CalendarDays, BarChart3, GraduationCap, Ticket, Building2 } from 'lucide-react'
 import { waLink } from '../lib/utils'
 import { SITE } from '../config'
 import Logo from './Logo'
@@ -86,7 +86,7 @@ export function useRetour() {
 
 // ---------------- Titre de chaque page ----------------
 const TITRES = [
-  ['/artisans', 'Artisans'], ['/artisan/:id', 'Profil artisan'], ['/emplois', "Offres d'emploi"], ['/publier', 'Publier'],
+  ['/artisans', 'Artisans'], ['/artisan/:id', 'Profil artisan'], ['/emplois', "Offres d'emploi"], ['/publier', 'Publier'], ['/produits', 'Produits et services'], ['/produit/:id', 'Annonce'], ['/produits/publier', 'Nouvelle annonce'], ['/mes-produits', 'Mes produits et services'],
   ['/contact', 'Contact'], ['/a-propos', 'À propos'], ['/mentions-legales', 'Mentions légales'], ['/cgv', 'CGV'],
   ['/confidentialite', 'Confidentialité'], ['/connexion', 'Connexion WhatsApp'], ['/compte', 'Mon profil'],
   ['/demande', 'Nouvelle demande'], ['/demandes/:id', 'Ma demande'], ['/messages', 'Messages'], ['/messages/:id', 'Discussion'],
@@ -183,6 +183,7 @@ function MenuContenu({ onClose, mode = 'general' }) {
   const parEspace = {
     client: [
       { to: '/artisans', label: 'Trouver un artisan', icon: Hammer },
+      { to: '/produits', label: 'Produits et services', icon: Package },
       { to: '/compte?onglet=demandes', label: 'Mes demandes', icon: ClipboardList },
       { to: '/messages', label: 'Messages', icon: MessageCircle, n: nMsg },
       { to: '/favoris', label: 'Mes artisans favoris', icon: Heart },
@@ -229,6 +230,7 @@ function MenuContenu({ onClose, mode = 'general' }) {
       { to: '/mes-entreprises', label: 'Mes entreprises', icon: Building2 },
       { to: '/compte?onglet=tableau', label: 'Tableau de bord', icon: LayoutDashboard },
       { to: '/compte?onglet=offres', label: 'Mes offres', icon: Briefcase },
+      { to: '/mes-produits', label: 'Mes produits et services', icon: Package },
       { to: '/compte?onglet=suivi', label: 'Suivi des candidats', icon: Users },
       { to: '/compte?onglet=talents', label: 'Recherche de talents', icon: Search },
       { to: '/compte?onglet=outils', label: 'Mes outils', icon: Wrench },

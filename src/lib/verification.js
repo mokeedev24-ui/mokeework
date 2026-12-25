@@ -28,6 +28,10 @@ export const LIBELLES_TYPE = { artisan: 'Artisan', entreprise: 'Entreprise', for
 export function cleVerification(objet, refId, d = getDB()) {
   if (objet === 'metier') return 'artisan'
   if (objet === 'formation') return 'formation'
+  if (objet === 'produit') {
+    const p = (d.produits || []).find((x) => String(x.id) === String(refId))
+    return `entreprise:${p?.entrepriseId || 'principale'}`
+  }
   if (objet === 'offre') {
     const e = d.emploisCustom.find((x) => String(x.id) === String(refId))
     return `entreprise:${e?.entrepriseId || 'principale'}`

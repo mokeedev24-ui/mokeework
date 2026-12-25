@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
-import { Loader2, Smartphone, Banknote, Wallet, Crown, CheckCircle2, ArrowLeft, Printer, Share2, ExternalLink, FlaskConical, RefreshCw } from 'lucide-react'
+import { Loader2, Smartphone, Banknote, Wallet, Crown, CheckCircle2, ArrowLeft, Printer, Share2, ExternalLink, FlaskConical, RefreshCw, Gift } from 'lucide-react'
 import { Field, ErrorBox, SuccessBox } from '../components/FormBits'
 import { WhatsAppIcon } from '../components/Icons'
 import { Badge, Vide, Modal, dateCourte, dateHeure, toast, PremiumBadge } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
 import { trouverArtisan, STATUTS_PAIEMENT, METHODES, lienFormation, entrepriseAjoutee } from '../services/selectors'
 import { BlocPartage } from '../components/Partage'
-import { creerPaiement, confirmerPaiement, montantPour, tarifPour, afficherTel, lierSessionMokeePay, confirmerPaiementMokeePay, validerPaiementTest } from '../services/api'
+import { creerPaiement, confirmerPaiement, montantPour, tarifPour, afficherTel, lierSessionMokeePay, confirmerPaiementMokeePay, validerPaiementTest, gratuiteDisponible, publierGratuitement } from '../services/api'
 import { creerSessionMokeePay, statutMokeePay } from '../lib/mokeepay'
 import { cleVerification, estVerifie } from '../lib/verification'
 import { BlocVerification } from './Verification'
@@ -30,7 +30,7 @@ export function Paiement() {
   const db = useDB()
   const moi = useMoi()
   const nav = useNavigate()
-  const objet = ['offre', 'formation', 'metier'].includes(params.get('objet')) ? params.get('objet') : 'abonnement'
+  const objet = ['offre', 'formation', 'metier', 'produit'].includes(params.get('objet')) ? params.get('objet') : 'abonnement'
   const refId = params.get('ref') || (objet === 'abonnement' ? moi.artisanId : '')
   const [methode, setMethode] = useState('mokeepay')
   const [session, setSession] = useState(null) // session MokeePay { id, checkout_url, test }
@@ -45,7 +45,8 @@ export function Paiement() {
   const artisan = objet === 'abonnement' || objet === 'metier' ? trouverArtisan(db, refId) : null
   const offre = objet === 'offre' ? db.emploisCustom.find((e) => String(e.id) === String(refId)) : null
   const formation = objet === 'formation' ? (db.formations || []).find((f) => String(f.id) === String(refId)) : null
-  if (((objet === 'abonnement' || objet === 'metier') && (!artisan || artisan.userId !== moi.id)) || (objet === 'offre' && (!offre || offre.entrepriseUserId !== moi.id)) || (objet === 'formation' && (!formation || formation.formateurUserId !== moi.id))) {
+  const produit = objet === 'produit' ? (db.produits || []).find((x) => String(x.id) === String(refId)) : null
+  if ((objet === 'produit' && (!produit || produit.entrepriseUserId !== moi.id)) || ((objet === 'abonnement' || objet === 'metier') && (!artisan || artisan.userId !== moi.id)) || (objet === 'offre' && (!offre || offre.entrepriseUserId !== moi.id)) || (objet === 'formation' && (!formation || formation.formateurUserId !== moi.id))) {
     return <section className="bg-slate-50 py-12"><div className="container-x max-w-md"><Vide titre="Rien à payer ici" texte={moi.role === 'client' ? 'Les paiements concernent les artisans (abonnement) et les entreprises (offres).' : 'Choisis d’abord ce que tu veux payer depuis ton tableau de bord.'} action={{ to: '/compte', label: 'Mon tableau de bord' }} /></div></section>
   }
   const taux = lireTaux(db)
@@ -55,7 +56,7 @@ export function Paiement() {
   const prixTxt = formatMontant(montant, devisePaie)
   const moyen = MOYENS.find((m) => m.id === methode)
 
-  const description = objet === 'metier' ? `MokeeWork – validation du métier ${artisan?.metier || ''}` : objet === 'abonnement' ? 'MokeeWork – abonnement Premium artisan' : objet === 'formation' ? `MokeeWork – publication de formation` : 'MokeeWork – publication d’offre d’emploi'
+  const description = objet === 'produit' ? `MokeeWork – annonce ${produit?.titre || ''}` : objet === 'metier' ? `MokeeWork – validation du métier ${artisan?.metier || ''}` : objet === 'abonnement' ? 'MokeeWork – abonnement Premium artisan' : objet === 'formation' ? `MokeeWork – publication de formation` : 'MokeeWork – publication d’offre d’emploi'
   async function payer(e) {
     e.preventDefault()
     setErreur(''); setCharge(true)
@@ -117,12 +118,38 @@ export function Paiement() {
     )
   }
 
+  // 1re publication offerte (une seule fois par compte et par type)
+  if (etape === 'choix' && gratuiteDisponible(moi, objet)) {
+    const suite = { offre: '/compte?onglet=offres', metier: '/mes-metiers', formation: '/compte?onglet=formations', produit: '/mes-produits' }[objet]
+    return (
+      <section className="bg-slate-50 py-8"><div className="container-x max-w-xl">
+        <div className="card overflow-hidden">
+          <div className="bg-brand p-6 text-center text-white">
+            <Gift className="mx-auto h-12 w-12" />
+            <p className="mt-2 text-2xl font-extrabold">Ta première publication est offerte</p>
+            <p className="mt-1 text-white/90">{description.replace('MokeeWork – ', '')}</p>
+          </div>
+          <div className="space-y-3 p-5 text-[15px]">
+            <p>MokeeWork t’offre ta 1re publication, une seule fois. Les suivantes coûteront <b>{formatMontant(tarif.base, 'USD')}</b>.</p>
+            <p className="text-sm text-slate-500">Attention : si tu supprimes cette publication, la gratuité ne revient pas.</p>
+            <ErrorBox message={erreur} />
+            <button disabled={charge} onClick={async () => {
+              setErreur(''); setCharge(true)
+              try { await publierGratuitement({ objet, refId }); toast('Publié gratuitement ✔'); nav(suite, { replace: true }) } catch (x) { setErreur(x.message) }
+              setCharge(false)
+            }} className="btn-cta w-full">{charge ? <Loader2 className="h-5 w-5 animate-spin" /> : <Gift className="h-5 w-5" />} Publier gratuitement</button>
+          </div>
+        </div>
+      </div></section>
+    )
+  }
+
   return (
     <section className="bg-slate-50 pb-16">
       <div className="bg-night pb-20 pt-6 text-white">
         <div className="container-x max-w-xl">
           <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Paiement</h1>
-          <p className="text-slate-300">{objet === 'metier' ? `Validation de ta fiche « ${artisan.metier} » – visible par les clients` : objet === 'abonnement' ? `Abonnement Premium artisan – ${DUREE_PREMIUM_JOURS} jours` : objet === 'formation' ? `Publication de la formation « ${formation.titre} » – en ligne jusqu'au ${new Date((formation.dateFin || formation.dateDebut) + 'T12:00:00').toLocaleDateString('fr-FR')}` : ent && ent.statut !== 'validee' ? `Enregistrement de « ${ent.nom} » + publication de l'offre « ${offre.titre} » (${DUREE_OFFRE_JOURS} jours)` : `Publication de l'offre « ${offre.titre} » – ${DUREE_OFFRE_JOURS} jours`}</p>
+          <p className="text-slate-300">{objet === 'produit' ? `Annonce « ${produit.titre} » – en ligne 30 jours` : objet === 'metier' ? `Validation de ta fiche « ${artisan.metier} » – visible par les clients` : objet === 'abonnement' ? `Abonnement Premium artisan – ${DUREE_PREMIUM_JOURS} jours` : objet === 'formation' ? `Publication de la formation « ${formation.titre} » – en ligne jusqu'au ${new Date((formation.dateFin || formation.dateDebut) + 'T12:00:00').toLocaleDateString('fr-FR')}` : ent && ent.statut !== 'validee' ? `Enregistrement de « ${ent.nom} » + publication de l'offre « ${offre.titre} » (${DUREE_OFFRE_JOURS} jours)` : `Publication de l'offre « ${offre.titre} » – ${DUREE_OFFRE_JOURS} jours`}</p>
         </div>
       </div>
       <div className="container-x -mt-12 max-w-xl space-y-4">
@@ -134,7 +161,7 @@ export function Paiement() {
             <p className="text-xs text-slate-600">Tarif : {formatMontant(montantPour(objet, 'USD', refId), 'USD')} · 1 $ = {formatMontant(taux, 'CDF')}</p>
             {tarif.reduction && <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1 text-xs font-extrabold text-white">🎉 Réduction de 50 % obtenue</p>}
           </div>
-          {objet === 'metier' ? <span className="chip bg-amber-500 text-white">Métier</span> : objet === 'abonnement' ? <PremiumBadge /> : objet === 'formation' ? <span className="chip bg-violet-600 text-white">Formation</span> : <span className="chip bg-night text-white">Offre 30 jours</span>}
+          {objet === 'produit' ? <span className="chip bg-night text-white">Annonce 30 jours</span> : objet === 'metier' ? <span className="chip bg-amber-500 text-white">Métier</span> : objet === 'abonnement' ? <PremiumBadge /> : objet === 'formation' ? <span className="chip bg-violet-600 text-white">Formation</span> : <span className="chip bg-night text-white">Offre 30 jours</span>}
         </div>
 
         {moi.compteTest && (
@@ -228,7 +255,7 @@ export function Paiement() {
           <div className="card space-y-4 p-5">
             {pFinal.statut === 'confirme' ? (
               <SuccessBox title="Paiement confirmé !">
-                <p>{objet === 'metier' ? 'Ta fiche est validée et visible : les clients peuvent te trouver dans ce métier.' : objet === 'abonnement' ? 'Ton profil est maintenant Premium et apparaît en haut de la liste.' : objet === 'formation' ? 'Ta formation est en ligne. Les inscriptions arrivent dans ton espace formateur.' : 'Ton offre est en ligne. Les candidatures arrivent dans ton tableau de bord.'}</p>
+                <p>{objet === 'produit' ? 'Ton annonce est en ligne : les clients peuvent te contacter sur WhatsApp.' : objet === 'metier' ? 'Ta fiche est validée et visible : les clients peuvent te trouver dans ce métier.' : objet === 'abonnement' ? 'Ton profil est maintenant Premium et apparaît en haut de la liste.' : objet === 'formation' ? 'Ta formation est en ligne. Les inscriptions arrivent dans ton espace formateur.' : 'Ton offre est en ligne. Les candidatures arrivent dans ton tableau de bord.'}</p>
                 <p className="mt-1 text-sm">Reçu n° <b>{pFinal.recu}</b>{pFinal.test && <span className="chip ml-2 bg-violet-600 text-white">PAIEMENT TEST</span>}</p>
               </SuccessBox>
             ) : (
@@ -244,7 +271,7 @@ export function Paiement() {
             )}
             <div className="grid grid-cols-2 gap-2">
               <Link to="/paiements" className="btn-ghost">Mes paiements</Link>
-              <Link to={objet === 'metier' ? '/mes-metiers' : ent ? `/mes-entreprises/${ent.id}` : objet === 'abonnement' ? `/artisan/${refId}` : objet === 'formation' ? `/formation/${refId}` : '/compte'} className="btn-cta">{objet === 'metier' ? 'Mes métiers' : ent ? 'Mon entreprise' : objet === 'abonnement' ? 'Voir mon profil' : objet === 'formation' ? 'Voir ma formation' : 'Tableau de bord'}</Link>
+              <Link to={objet === 'produit' ? '/mes-produits' : objet === 'metier' ? '/mes-metiers' : ent ? `/mes-entreprises/${ent.id}` : objet === 'abonnement' ? `/artisan/${refId}` : objet === 'formation' ? `/formation/${refId}` : '/compte'} className="btn-cta">{objet === 'produit' ? 'Mes produits et services' : objet === 'metier' ? 'Mes métiers' : ent ? 'Mon entreprise' : objet === 'abonnement' ? 'Voir mon profil' : objet === 'formation' ? 'Voir ma formation' : 'Tableau de bord'}</Link>
             </div>
           </div>
         )}
@@ -272,7 +299,7 @@ export function MesPaiements() {
               <li key={p.id} className="card flex items-center gap-3 p-4">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-night/5"><CheckCircle2 className={`h-5 w-5 ${p.statut === 'confirme' ? 'text-brand' : 'text-slate-300'}`} /></span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-bold">{p.objet === 'metier' ? 'Validation de métier' : p.objet === 'abonnement' ? 'Abonnement Premium' : p.objet === 'formation' ? 'Publication de formation' : 'Publication d’offre'} · {formatMontant(p.montant, p.devise || 'CDF')}</p>
+                  <p className="font-bold">{p.objet === 'produit' ? 'Annonce produit / service' : p.objet === 'metier' ? 'Validation de métier' : p.objet === 'abonnement' ? 'Abonnement Premium' : p.objet === 'formation' ? 'Publication de formation' : 'Publication d’offre'} · {formatMontant(p.montant, p.devise || 'CDF')}</p>
                   <p className="text-xs text-slate-600">{dateHeure(p.at)} · {METHODES[p.methode]} · {p.reference}</p>
                   <div className="mt-1 flex flex-wrap gap-1"><Badge s={p.statut} map={STATUTS_PAIEMENT} />{p.test && <span className="chip bg-violet-600 text-white">TEST</span>}</div>
                 </div>
@@ -288,7 +315,7 @@ export function MesPaiements() {
 }
 
 function Recu({ p, moi, onClose }) {
-  const texte = `${p.test ? '[PAIEMENT TEST] ' : ''}Reçu MokeeWork ${p.recu}\n${p.objet === 'metier' ? 'Validation de métier' : p.objet === 'abonnement' ? 'Abonnement Premium artisan' : p.objet === 'formation' ? 'Publication de formation' : 'Publication offre d’emploi'}\nMontant : ${formatMontant(p.montant, p.devise || 'CDF')}\nPayé par : ${moi.nom} (${afficherTel(moi.telephone)})\nMoyen : ${METHODES[p.methode]}\nDate : ${dateHeure(p.confirmeLe)}\nRéférence : ${p.reference}`
+  const texte = `${p.test ? '[PAIEMENT TEST] ' : ''}Reçu MokeeWork ${p.recu}\n${p.objet === 'produit' ? 'Annonce produit / service' : p.objet === 'metier' ? 'Validation de métier' : p.objet === 'abonnement' ? 'Abonnement Premium artisan' : p.objet === 'formation' ? 'Publication de formation' : 'Publication offre d’emploi'}\nMontant : ${formatMontant(p.montant, p.devise || 'CDF')}\nPayé par : ${moi.nom} (${afficherTel(moi.telephone)})\nMoyen : ${METHODES[p.methode]}\nDate : ${dateHeure(p.confirmeLe)}\nRéférence : ${p.reference}`
   return (
     <Modal titre="Reçu de paiement" onClose={onClose}>
       <div id="recu" className="rounded-2xl border-2 border-dashed border-slate-200 p-5">

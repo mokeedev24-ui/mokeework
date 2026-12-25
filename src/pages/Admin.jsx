@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { Lock, Users, Hammer, Building2, ClipboardList, Wallet, Flag, BadgeCheck, Ban, Check, X, Crown, Search, RotateCcw, Eye } from 'lucide-react'
 import AdminVerifications from './AdminVerifications'
+import { AdminProduits } from './Produits'
 import { Badge, Onglets, Modal, Vide, toast, dateHeure, PremiumBadge } from '../components/ui'
 import Img from '../components/Img'
 import { useDB, useMoi, reinitialiser } from '../services/db'
@@ -75,6 +76,7 @@ function Tableau() {
           { id: 'accueil', label: 'Vue générale' },
           { id: 'verifications', label: 'Vérifications' },
           { id: 'entreprises', label: 'Suivre les entreprises' },
+          { id: 'produits', label: 'Produits et services' },
           { id: 'artisans', label: 'Suivre les artisans', n: enAttenteVerif.length },
           { id: 'candidats', label: 'Suivre les candidats' },
           { id: 'candidatures', label: 'Voir les candidatures' },
@@ -92,6 +94,7 @@ function Tableau() {
         {onglet === 'accueil' && <><LienGeneralFormation /><Inscriptions ouvrir={setOnglet} /></>}
         {onglet === 'verifications' && <AdminVerifications />}
         {onglet === 'entreprises' && <BlocEntreprises />}
+        {onglet === 'produits' && <AdminProduits />}
         {onglet === 'candidats' && <BlocCandidats />}
         {onglet === 'candidatures' && <BlocCandidatures />}
         {onglet === 'formations' && <><LienGeneralFormation /><BlocFormations /></>}

@@ -57,7 +57,7 @@ export default function Verification() {
     etait.current = attente
   }, [attente]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!moi) return <section className="bg-slate-50 py-12"><div className="container-x max-w-md"><Vide titre="Connecte-toi" texte="La vérification se fait depuis ton compte." action={<Link to="/bienvenue" className="btn-cta">Se connecter</Link>} /></div></section>
+  if (!moi) return <section className="bg-slate-50 py-12"><div className="container-x max-w-md"><Vide titre="Connecte-toi" texte="La vérification se fait depuis ton compte." action={{ to: '/bienvenue', label: 'Se connecter' }} /></div></section>
   // Vérifications utiles pour ce compte
   const cles = new Set(Object.keys(moi.verifications || {}))
   if (moi.role === 'artisan') cles.add('artisan')

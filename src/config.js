@@ -31,6 +31,7 @@ export const TARIFS = {
   metier: 5, // USD : premier métier d'un artisan (validation du profil)
   reductionAjout: 0.5, // -50 % pour chaque entreprise ou métier ajouté en plus
   formation: 10, // USD / formation publiée (location de l'espace formation). Gratuit pour les apprenants.
+  produit: 5, // USD / produit ou service d'une entreprise, en ligne 30 jours
   devise: 'USD',
 }
 
@@ -58,6 +59,9 @@ export const DEMO_MODE = true
 // Durée d'un abonnement Premium artisan et d'une offre publiée (jours)
 export const DUREE_PREMIUM_JOURS = 30
 export const DUREE_OFFRE_JOURS = 30
+export const DUREE_PRODUIT_JOURS = 30
+// 1re publication offerte, une seule fois par compte, pour chacun de ces types
+export const OBJETS_GRATUITS = ['metier', 'offre', 'produit', 'formation']
 
 // Administrateurs du site (mêmes droits). Le 1er se connecte avec Google,
 // le 2e (boîte e-mail Hostinger) avec un mot de passe activé depuis /admin > Réglages.

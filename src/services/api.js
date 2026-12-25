@@ -7,7 +7,7 @@
 // ============================================================
 import { modifier, getDB, uid, JOUR } from './db'
 import { trouverArtisan, trouverEmploi, tousLesEmplois, trouverFormation, etatFormation, entreprisesDe, metiersDe } from './selectors'
-import { TARIFS, DEMO_MODE, DUREE_PREMIUM_JOURS, DUREE_OFFRE_JOURS, ADMINS } from '../config'
+import { TARIFS, DEMO_MODE, DUREE_PREMIUM_JOURS, DUREE_OFFRE_JOURS, DUREE_PRODUIT_JOURS, OBJETS_GRATUITS, ADMINS } from '../config'
 import { norm } from '../lib/utils'
 import { slugUnique } from '../lib/slug'
 import { estVerifie, cleVerification, candidatureServeur } from '../lib/verification'
@@ -592,7 +592,7 @@ export async function marquerVu(convId) {
 // Montant à payer dans la devise choisie (tarifs en USD, équivalent CDF au taux du jour)
 // Prix d'un paiement. Réduction de 50 % pour une entreprise ou un métier ajouté en plus.
 export function tarifPour(objet, refId, d = getDB()) {
-  let base = objet === 'abonnement' ? TARIFS.artisanMensuel : objet === 'formation' ? TARIFS.formation : objet === 'metier' ? TARIFS.metier : TARIFS.offreEmploi
+  let base = objet === 'abonnement' ? TARIFS.artisanMensuel : objet === 'formation' ? TARIFS.formation : objet === 'metier' ? TARIFS.metier : objet === 'produit' ? TARIFS.produit : TARIFS.offreEmploi
   let reduction = false
   if (objet === 'offre' && refId) {
     // 1re offre d'une entreprise ajoutée (pas encore validée) : -50 % si le compte a déjà une entreprise validée
@@ -606,6 +606,26 @@ export function tarifPour(objet, refId, d = getDB()) {
   }
   const usd = reduction ? Math.round(base * (1 - TARIFS.reductionAjout) * 100) / 100 : base
   return { base, usd, reduction }
+}
+
+// 1re publication offerte : une seule fois par compte et par type (le serveur garde la trace pour toujours)
+export const gratuiteDisponible = (u, objet) => Boolean(u && OBJETS_GRATUITS.includes(objet) && !(u.gratuites || []).includes(objet))
+export async function publierGratuitement({ objet, refId }) {
+  const d0 = getDB()
+  const moi = d0.users.find((u) => u.id === d0.session && !u.banni) || erreur('Connecte-toi pour continuer.')
+  if (!gratuiteDisponible(moi, objet)) erreur('Ta publication gratuite a déjà été utilisée. Les suivantes sont payantes.')
+  if (!estVerifie(moi, cleVerification(objet, refId, d0))) erreur('Ton compte doit d’abord être vérifié par MokeeWork avant de publier.')
+  const p = modifier((d) => {
+    const u = d.users.find((x) => x.id === moi.id)
+    const x = {
+      id: uid('p'), reference: `GRATUIT-${Date.now().toString(36).toUpperCase().slice(-6)}`, userId: moi.id, userNom: moi.nom, objet, refId,
+      montant: 0, reduction: false, devise: 'USD', methode: 'gratuit', numero: '', test: Boolean(moi.compteTest), statut: 'en_attente', at: Date.now(), confirmeLe: null, recu: null,
+    }
+    d.paiements.unshift(x)
+    u.gratuites = [...new Set([...(u.gratuites || []), objet])]
+    return x
+  })
+  return confirmerPaiement(p.id)
 }
 
 export function montantPour(objet, devise = 'USD', refId = null) {
@@ -666,6 +686,12 @@ export async function confirmerPaiement(paiementId) {
       if (a) {
         a.statut = 'validee'; a.valideLe = Date.now()
         notifier(d, p.userId, 'paiement', 'Métier validé ✔', `Ta fiche « ${a.metier} » est en ligne : les clients peuvent te trouver et te contacter.`, '/mes-metiers')
+      }
+    } else if (p.objet === 'produit') {
+      const x = (d.produits || []).find((y) => meme(y.id, p.refId))
+      if (x) {
+        x.statut = 'publiee'; x.publieLe = Date.now(); x.expireLe = Date.now() + DUREE_PRODUIT_JOURS * JOUR
+        notifier(d, p.userId, 'paiement', p.methode === 'gratuit' ? 'Publication offerte ✔' : 'Paiement confirmé ✔', `« ${x.titre} » est en ligne pour ${DUREE_PRODUIT_JOURS} jours.`, '/mes-produits')
       }
     } else if (p.objet === 'formation') {
       const f = d.formations.find((x) => meme(x.id, p.refId))
@@ -1322,4 +1348,86 @@ export async function validerPaiementTest(paiementId) {
   if (!moi?.compteTest) erreur('Réservé aux comptes test.')
   modifier((d) => { const p = d.paiements.find((x) => x.id === paiementId && x.userId === moi.id); if (p) p.test = true })
   return confirmerPaiement(paiementId)
+}
+
+// ======================= PRODUITS ET SERVICES DES ENTREPRISES =======================
+export const CATEGORIES_PRODUIT = {
+  produit: 'Produit à vendre',
+  service: 'Service',
+  immobilier_location: 'Maison / bien à louer',
+  immobilier_vente: 'Maison / terrain à vendre',
+}
+export const UNITES_PRODUIT = ['la pièce', 'le kg', 'le carton', 'le sac', 'le litre', 'le lot', 'le mois', 'la nuit', 'la journée', 'la prestation', 'à discuter']
+function verifierProduit(f) {
+  if (!f.titre?.trim() || f.titre.trim().length < 4) erreur('Donne un titre (au moins 4 lettres).')
+  if (!CATEGORIES_PRODUIT[f.categorie]) erreur('Choisis la catégorie.')
+  if (!f.description?.trim() || f.description.trim().length < 20) erreur('Décris ton produit ou service (au moins 20 caractères).')
+  if (f.unite !== 'à discuter' && !(Number(f.prix) > 0)) erreur('Indique un prix, ou choisis « à discuter ».')
+  if (!f.commune?.trim()) erreur('Indique la commune.')
+  if (!f.photos?.length) erreur('Ajoute au moins une photo.')
+}
+export async function creerProduit(f) {
+  await pause()
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    if (moi.role !== 'entreprise') erreur('Réservé aux entreprises.')
+    verifierProduit(f)
+    const ent = f.entrepriseId ? (d.entreprises || []).find((e) => e.id === f.entrepriseId && e.proprietaireId === moi.id) : null
+    const x = {
+      id: uid('pr'), entrepriseUserId: moi.id, entrepriseId: ent?.id || null, entrepriseNom: ent?.nom || moi.entreprise || moi.nom,
+      categorie: f.categorie, titre: f.titre.trim(), description: f.description.trim(), pointsForts: (f.pointsForts || []).map((p) => p.trim()).filter(Boolean).slice(0, 6),
+      prix: f.unite === 'à discuter' ? 0 : Number(f.prix), devise: f.devise === 'USD' ? 'USD' : 'CDF', unite: f.unite || 'la pièce', livraison: Boolean(f.livraison),
+      commune: f.commune.trim(), ville: f.ville?.trim() || 'Kinshasa', whatsapp: normaliserTel(f.whatsapp || moi.telephone), photos: f.photos.slice(0, 6),
+      statut: 'attente_paiement', createdAt: Date.now(), publieLe: null, expireLe: null,
+    }
+    d.produits = [x, ...(d.produits || [])]
+    return x
+  })
+}
+export async function modifierProduit(id, f) {
+  await pause()
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const x = (d.produits || []).find((y) => y.id === id && y.entrepriseUserId === moi.id) || erreur('Annonce introuvable.')
+    verifierProduit({ ...x, ...f })
+    Object.assign(x, {
+      categorie: f.categorie, titre: f.titre.trim(), description: f.description.trim(), pointsForts: (f.pointsForts || []).map((p) => p.trim()).filter(Boolean).slice(0, 6),
+      prix: f.unite === 'à discuter' ? 0 : Number(f.prix), devise: f.devise === 'USD' ? 'USD' : 'CDF', unite: f.unite, livraison: Boolean(f.livraison),
+      commune: f.commune.trim(), ville: f.ville?.trim() || x.ville, whatsapp: normaliserTel(f.whatsapp || x.whatsapp), photos: f.photos.slice(0, 6), modifieLe: Date.now(),
+    })
+    return x
+  })
+}
+export async function changerStatutProduit(id, statut) {
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const x = (d.produits || []).find((y) => y.id === id && y.entrepriseUserId === moi.id) || erreur('Annonce introuvable.')
+    if (!['publiee', 'pause'].includes(statut) || !['publiee', 'pause'].includes(x.statut)) erreur('Action impossible.')
+    if (statut === 'publiee' && x.expireLe && x.expireLe < Date.now()) erreur('Annonce expirée : republie-la.')
+    x.statut = statut
+  })
+}
+export async function supprimerProduit(id) {
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    d.produits = (d.produits || []).filter((y) => !(y.id === id && (y.entrepriseUserId === moi.id || estAdmin(moi))))
+  })
+}
+// Annonce expirée : une nouvelle copie à payer (la gratuité ne revient pas)
+export async function republierProduit(id) {
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const x = (d.produits || []).find((y) => y.id === id && y.entrepriseUserId === moi.id) || erreur('Annonce introuvable.')
+    const c = { ...x, id: uid('pr'), statut: 'attente_paiement', createdAt: Date.now(), publieLe: null, expireLe: null }
+    d.produits = [c, ...d.produits]
+    return c
+  })
+}
+export async function adminRetirerProduit(id, retirer = true) {
+  return modifier((d) => {
+    adminOuErreur(d)
+    const x = (d.produits || []).find((y) => y.id === id) || erreur('Annonce introuvable.')
+    x.retireAdmin = retirer
+    if (retirer) notifier(d, x.entrepriseUserId, 'signalement', 'Annonce retirée', `« ${x.titre} » a été retirée par MokeeWork.`, '/mes-produits')
+  })
 }

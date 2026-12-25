@@ -5,6 +5,7 @@ import { MapPin, Clock, GraduationCap, BadgeCheck, Building2, Users, Globe, Brie
 import NotFound from './NotFound'
 import ApplyModal from '../components/ApplyModal'
 import SignalerBloquer from '../components/SignalerBloquer'
+import { SectionProduitsEntreprise } from './Produits'
 import JobCard, { CompanyLogo } from '../components/JobCard'
 import FavButton from '../components/FavButton'
 import { ImageStockee } from '../components/Realisations'
@@ -179,6 +180,7 @@ export function PageEntreprise() {
             <div className="grid gap-4 md:grid-cols-2">{ent.offresEnLigne.map((e) => <JobCard key={e.id} e={e} onApply={setJob} />)}</div>
           ) : <p className="card p-5 text-slate-600">Aucune offre en ce moment.</p>}
         </div>
+        <SectionProduitsEntreprise ent={ent} />
       </div>
       {job && <ApplyModal job={job} onClose={() => setJob(null)} />}
     </section>

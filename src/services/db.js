@@ -43,6 +43,7 @@ const vide = () => ({
   rechercheEmplois: '',
   entreprises: [], // entreprises supplémentaires d'un même compte { id, proprietaireId, nom, logo, photos, statut: attente_paiement|validee… }
   formations: [], // formations publiées par les formateurs (+ exemples)
+  produits: [], // produits, services et biens immobiliers proposés par les entreprises
   inscriptionsFormation: [], // { id, formationId, userId, nom, telephone, commune, niveau, motivation, statut: inscrit|confirme|refuse|annule, numero, at }
 })
 
@@ -187,6 +188,11 @@ function migrer(db) {
       })
     }
     db.version = 10
+  }
+  if (db.version < 11) {
+    // v11 : produits et services des entreprises
+    db.produits = db.produits || []
+    db.version = 11
   }
   return db
 }

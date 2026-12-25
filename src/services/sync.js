@@ -8,7 +8,7 @@ import { getDB, appliquer, surModification, reinitialiserPartage } from './db'
 
 const API = (import.meta.env.BASE_URL || '/') + 'api/donnees.php'
 export const SYNC_ACTIF = typeof window !== 'undefined' && !import.meta.env.VITE_APERCU && import.meta.env.MODE !== 'test'
-const TABLEAUX = ['users', 'artisansCustom', 'emploisCustom', 'entreprises', 'formations', 'paiements', 'demandes', 'avis', 'conversations', 'messages',
+const TABLEAUX = ['users', 'artisansCustom', 'emploisCustom', 'entreprises', 'formations', 'produits', 'paiements', 'demandes', 'avis', 'conversations', 'messages',
   'candidatures', 'inscriptionsFormation', 'notifications', 'alertes', 'signalements', 'devis']
 const DICOS = ['artisanPatch', 'emploiPatch', 'favoris', 'favorisEmplois', 'blocages']
 const CLE = 'mw_sync_v1'

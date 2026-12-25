@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { Lock, Users, Hammer, Building2, ClipboardList, Wallet, Flag, BadgeCheck, Ban, Check, X, Crown, Search, RotateCcw, Eye } from 'lucide-react'
 import AdminVerifications from './AdminVerifications'
 import { AdminProduits } from './Produits'
+import AdminSuppressions from './AdminSuppressions'
 import { Badge, Onglets, Modal, Vide, toast, dateHeure, PremiumBadge } from '../components/ui'
 import Img from '../components/Img'
 import { useDB, useMoi, reinitialiser } from '../services/db'
@@ -38,7 +39,9 @@ export default function Admin() {
 function Tableau() {
   const db = useDB()
   const moiAdmin = useMoi()
-  const [onglet, setOnglet] = useState('accueil')
+  const [paramsAdmin] = useSearchParams()
+  const [onglet, setOnglet] = useState(paramsAdmin.get('onglet') || 'accueil')
+  const nbSupp = db.users.filter((u) => u.suppressionDemandee).length + ['emploisCustom', 'formations', 'produits', 'artisansCustom'].reduce((n, c) => n + (db[c] || []).filter((x) => x.suppressionDemandee).length, 0)
   const [q, setQ] = useState('')
   const [docs, setDocs] = useState(null)
   const artisans = tousLesArtisans(db)
@@ -77,6 +80,7 @@ function Tableau() {
           { id: 'verifications', label: 'Vérifications' },
           { id: 'entreprises', label: 'Suivre les entreprises' },
           { id: 'produits', label: 'Produits et services' },
+          { id: 'suppressions', label: `Suppressions${nbSupp ? ` (${nbSupp})` : ''}` },
           { id: 'artisans', label: 'Suivre les artisans', n: enAttenteVerif.length },
           { id: 'candidats', label: 'Suivre les candidats' },
           { id: 'candidatures', label: 'Voir les candidatures' },
@@ -95,6 +99,7 @@ function Tableau() {
         {onglet === 'verifications' && <AdminVerifications />}
         {onglet === 'entreprises' && <BlocEntreprises />}
         {onglet === 'produits' && <AdminProduits />}
+        {onglet === 'suppressions' && <AdminSuppressions />}
         {onglet === 'candidats' && <BlocCandidats />}
         {onglet === 'candidatures' && <BlocCandidatures />}
         {onglet === 'formations' && <><LienGeneralFormation /><BlocFormations /></>}

@@ -6,6 +6,7 @@ import QRCode from 'qrcode'
 import { Field, ErrorBox } from '../components/FormBits'
 import { WhatsAppIcon } from '../components/Icons'
 import { Modal, Avatar, Vide, toast, dateCourte } from '../components/ui'
+import ActionsPublication from '../components/ActionsPublication'
 import { EditeurPhotosEntreprise } from '../components/Realisations'
 import { useDB, useMoi } from '../services/db'
 import { STATUTS_CANDIDATURE } from '../services/selectors'
@@ -142,6 +143,7 @@ export function OutilsOffre({ e, nCandidats }) {
         {e.statut === 'pause' && <button onClick={() => faire(() => changerStatutOffre(e.id, 'publiee'), 'Offre de nouveau en ligne')} className="btn-ghost !px-3 !py-1.5 text-xs"><Play className="h-3.5 w-3.5" /> Reprendre</button>}
         {['publiee', 'pause'].includes(e.statut) && <button onClick={() => faire(() => changerStatutOffre(e.id, 'cloturee'), 'Offre clôturée')} className="btn-ghost !px-3 !py-1.5 text-xs"><Archive className="h-3.5 w-3.5" /> Clôturer</button>}
         {e.statut === 'publiee' && <Link to={`/offre/${e.id}`} className="btn-ghost !px-3 !py-1.5 text-xs"><Eye className="h-3.5 w-3.5" /> Voir</Link>}
+        <ActionsPublication type="offre" item={e} />
         <a href={waLink('', `Nous recrutons : ${e.titre} chez ${e.entreprise}. Postulez sur MokeeWork : https://${SITE.domaine}/offre/${e.id}`)} target="_blank" rel="noopener noreferrer" className="btn-ghost !px-3 !py-1.5 text-xs"><Share2 className="h-3.5 w-3.5" /> Partager</a>
       </div>
       {edition && <ModalOffre e={e} onClose={() => setEdition(false)} />}

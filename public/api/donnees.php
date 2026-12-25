@@ -322,8 +322,15 @@ function regle($col, $id, $ancien, $nouveau, $m) {
   if ($nouveau === null) {
     if (!$ancien) return true;
     if ($admin) return true;
-    if (in_array($col, ['users', 'paiements', 'parametres', 'signalements'], true)) return $col === 'users' && $id === $m['uid'] ? true : 'Suppression non autorisée.';
-    return $siens($ancien) ? true : 'Ce n’est pas à toi.';
+    // Un compte ne se supprime qu'avec l'accord de l'administrateur
+    if (in_array($col, ['users', 'paiements', 'parametres', 'signalements'], true)) return $col === 'users' ? 'La suppression du compte doit être approuvée par MokeeWork.' : 'Suppression non autorisée.';
+    if (!$siens($ancien)) return 'Ce n’est pas à toi.';
+    // Une publication déjà faite ne se supprime qu'avec l'accord de l'administrateur (brouillons : libre)
+    if (in_array($col, ['emploisCustom', 'formations', 'produits', 'artisansCustom', 'entreprises'], true)) {
+      $brouillon = in_array($ancien['statut'] ?? '', ['attente_paiement', 'brouillon', 'en_attente', 'attente_validation'], true) && empty($ancien['publieLe']);
+      if (!$brouillon) return 'La suppression d’une publication doit être approuvée par MokeeWork. Tu peux la casser pour la cacher aux visiteurs.';
+    }
+    return true;
   }
 
   switch ($col) {
@@ -414,6 +421,8 @@ function regle($col, $id, $ancien, $nouveau, $m) {
           }
         }
         if ($col === 'produits') { if ($ancien && array_key_exists('retireAdmin', $ancien)) $nouveau['retireAdmin'] = $ancien['retireAdmin']; else unset($nouveau['retireAdmin']); }
+        // Publication cassée : plus jamais visible (seul l'administrateur peut la rétablir)
+        if ($ancien && ($ancien['statut'] ?? '') === 'cassee' && ($nouveau['statut'] ?? '') !== 'cassee') return 'Une publication cassée ne peut plus être remise en ligne.';
         if ($col === 'artisansCustom') foreach (['verifieAdmin', 'banni'] as $k) { if ($ancien && array_key_exists($k, $ancien)) $nouveau[$k] = $ancien[$k]; else unset($nouveau[$k]); }
       }
       return $nouveau;
@@ -584,6 +593,19 @@ switch ($action) {
     $c = compteParEmail($email);
     if ($c) base()->prepare('UPDATE comptes SET mdp = ?, admin = 1 WHERE uid = ?')->execute([password_hash((string) $b['mdp'], PASSWORD_DEFAULT), $c['uid']]);
     else creerCompte($email, (string) $b['mdp'], null, $b['uid'] ?? null, true);
+    repondre(['ok' => true]);
+  }
+  case 'admin_supprimer_compte': {
+    // Suppression d'un compte approuvée par l'administrateur : il ne peut plus se connecter
+    $m = moi() ?: erreur('Connecte-toi.', 401);
+    if (!$m['admin']) erreur('Réservé à l’administrateur.', 403);
+    $uid = (string) (corps()['uid'] ?? '');
+    $c = compte($uid) ?: erreur('Compte introuvable.', 404);
+    if ($c['admin'] || in_array($c['email'], ADMINS, true)) erreur('Un compte administrateur ne peut pas être supprimé ici.');
+    $db = base();
+    $db->prepare('DELETE FROM sessions WHERE uid = ?')->execute([$uid]);
+    $db->prepare('DELETE FROM comptes WHERE uid = ?')->execute([$uid]);
+    if (lire('users', $uid)) ecrireEnreg('users', $uid, null, null, $m['uid']);
     repondre(['ok' => true]);
   }
   case 'deconnexion': {

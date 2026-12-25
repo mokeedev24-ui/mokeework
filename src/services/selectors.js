@@ -60,7 +60,7 @@ export function enrichirArtisan(a0, db) {
     banni: Boolean(p.banni || p.supprime || user?.banni),
     userId: user?.id || null,
     coords: coordsArtisan(a),
-    enAttente: a.statut === 'attente_paiement',
+    enAttente: a.statut === 'attente_paiement' || a.statut === 'cassee',
   }
 }
 
@@ -227,6 +227,7 @@ export const STATUTS_FORMATION = {
   pause: { label: 'Inscriptions en pause', cls: 'bg-slate-100 text-slate-600' },
   cloturee: { label: 'Clôturée', cls: 'bg-slate-100 text-slate-500' },
   retiree: { label: 'Retirée', cls: 'bg-rouge-50 text-rouge-700' },
+  cassee: { label: 'Cassée – visible seulement par toi', cls: 'bg-slate-200 text-slate-700' },
 }
 const inscriptionActive = (i) => ['inscrit', 'confirme'].includes(i.statut)
 export const inscritsFormation = (db, id) => (db.inscriptionsFormation || []).filter((i) => i.formationId === id && inscriptionActive(i))

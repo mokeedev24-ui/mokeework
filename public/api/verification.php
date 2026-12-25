@@ -185,6 +185,32 @@ function envoyerFichier($chemin, $mime, $telechargement = false) {
 }
 
 // ---------- Profil public (jamais de pièce d'identité, de selfie ni de CV) ----------
+// ---------- Messages d'approbation automatiques (un par type de compte) ----------
+const MODELES_APPROBATION = [
+  'artisan' => "Bonjour,\n\nFélicitations : après étude de votre dossier, votre profil d'artisan est approuvé sur MokeeWork. Le badge vert « Vérifié » apparaîtra sur votre profil.\n\nVous pouvez maintenant publier votre métier et recevoir des demandes de clients partout en RDC. Votre première publication est offerte.\n\nNos conseils pour réussir :\n• Ajoutez des photos claires de vos réalisations.\n• Répondez rapidement aux clients.\n• Respectez les prix et les délais annoncés.\n\nPour la sécurité de tous, toute fausse information ou tout comportement malhonnête entraîne la suppression du compte.\n\nMerci de votre confiance et bon travail sur MokeeWork.\n\nL'équipe MokeeWork\ncontact@mokeework.com",
+  'entreprise' => "Bonjour,\n\nFélicitations : après étude de votre dossier, votre entreprise est approuvée sur MokeeWork. Le badge vert « Vérifié » apparaîtra sur votre page entreprise.\n\nVous pouvez maintenant :\n• publier vos offres d'emploi et recevoir des candidatures avec CV ;\n• proposer vos produits et services aux clients de MokeeWork.\n\nVotre première publication est offerte.\n\nNous vous rappelons qu'un recruteur ne doit jamais demander d'argent à un candidat. Toute offre mensongère entraîne la suppression du compte.\n\nMerci de votre confiance et bon recrutement sur MokeeWork.\n\nL'équipe MokeeWork\ncontact@mokeework.com",
+  'formation' => "Bonjour,\n\nFélicitations : après étude de votre dossier, votre centre de formation est approuvé sur MokeeWork. Le badge vert « Vérifié » apparaîtra sur votre profil.\n\nVous pouvez maintenant publier vos formations et recevoir des inscriptions d'apprenants partout en RDC. Votre première formation est offerte.\n\nNos conseils :\n• Indiquez clairement le programme, les dates, le lieu et les conditions.\n• Confirmez rapidement les inscriptions reçues.\n• Respectez ce qui est annoncé sur votre formation.\n\nToute information trompeuse entraîne la suppression du compte.\n\nMerci de votre confiance et belle réussite sur MokeeWork.\n\nL'équipe MokeeWork\ncontact@mokeework.com",
+];
+function modeleApprobation($type) {
+  $r = reglages();
+  $m = trim((string) ($r['modeles'][$type] ?? ''));
+  return $m !== '' ? $m : (MODELES_APPROBATION[$type] ?? MODELES_APPROBATION['artisan']);
+}
+// E-mail envoyé à la personne après la décision de l'administrateur
+function envoyerDecision($d) {
+  $dest = filter_var($d['compte']['email'] ?? '', FILTER_VALIDATE_EMAIL);
+  if (!$dest || !in_array($d['statut'], ['approuvee', 'refusee', 'complement'], true)) return false;
+  if ($d['statut'] === 'approuvee') {
+    $sujet = 'MokeeWork – votre compte est vérifié';
+    $corps = modeleApprobation($d['type']) . ($d['message'] ? "\n\nMessage de MokeeWork :\n" . $d['message'] : '');
+  } else {
+    $sujet = 'MokeeWork – vérification de votre compte';
+    $corps = ($d['statut'] === 'refusee' ? "Bonjour,\n\nVotre demande de vérification MokeeWork n'a pas été acceptée." : "Bonjour,\n\nMokeeWork a besoin d'informations en plus pour vérifier votre compte.")
+      . ($d['message'] ? "\n\nMessage de MokeeWork :\n" . $d['message'] : '') . "\n\nOuvrez MokeeWork pour voir les détails.\n\nL'équipe MokeeWork\ncontact@mokeework.com";
+  }
+  return @mail($dest, '=?UTF-8?B?' . base64_encode($sujet) . '?=', $corps, "From: MokeeWork <no-reply@mokeework.com>\r\nReply-To: contact@mokeework.com\r\nContent-Type: text/plain; charset=UTF-8");
+}
+
 function carteePublique($d) {
   $x = $d['donnees'];
   $id = $x['identite'] ?? []; $ad = $x['adresse'] ?? []; $pro = $x['pro'] ?? [];
@@ -437,15 +463,9 @@ if (str_starts_with($action, 'admin_')) {
       unset($p['profils'][$cle]);
       foreach (['offres', 'formations'] as $c) foreach ($p[$c] ?? [] as $k => $x) if (($x['demande'] ?? '') === $d['id']) unset($p[$c][$k]);
     });
-    // Prévenir la personne par e-mail
-    $dest = filter_var($d['compte']['email'] ?? '', FILTER_VALIDATE_EMAIL);
-    if ($dest && $decision !== 'en_attente') {
-      $txt = ['approuvee' => "Bonne nouvelle : votre compte MokeeWork est vérifié. Vous pouvez maintenant publier.",
-        'refusee' => "Votre demande de vérification MokeeWork n'a pas été acceptée.", 'complement' => "MokeeWork a besoin d'informations en plus pour vérifier votre compte."][$decision];
-      @mail($dest, '=?UTF-8?B?' . base64_encode('MokeeWork – vérification de votre compte') . '?=', $txt . ($d['message'] ? "\n\nMessage de MokeeWork :\n" . $d['message'] : '') . "\n\nOuvrez MokeeWork pour voir les détails.",
-        "From: MokeeWork <no-reply@mokeework.com>\r\nContent-Type: text/plain; charset=UTF-8");
-    }
-    repondre(['ok' => true, 'statut' => $decision]);
+    // Prévenir la personne par e-mail (message automatique selon le type de compte)
+    $envoye = envoyerDecision($d);
+    repondre(['ok' => true, 'statut' => $decision, 'email' => (bool) $envoye]);
   }
   if ($action === 'admin_signalements') {
     $s = lireJson('signalements.json', []);
@@ -465,6 +485,24 @@ if (str_starts_with($action, 'admin_')) {
       if ($choix === 'effacer') unset($s[$cible]);
     });
     repondre(['ok' => true]);
+  }
+  // Renvoyer l'e-mail de décision (ex. dossier approuvé avant les messages automatiques)
+  if ($action === 'admin_renvoyer') {
+    $b = corpsJson();
+    $d = lireDemande($b['id'] ?? '');
+    if (!$d) erreur('Demande introuvable.', 404);
+    if (!filter_var($d['compte']['email'] ?? '', FILTER_VALIDATE_EMAIL)) erreur('Cette personne n’a pas d’adresse e-mail.');
+    if (!envoyerDecision($d)) erreur('L’e-mail n’a pas pu partir. Réessaie plus tard.', 500);
+    repondre(['ok' => true]);
+  }
+  if ($action === 'admin_modeles') {
+    if ($methode === 'POST') {
+      $b = corpsJson();
+      modifierJson('reglages.json', function (&$x) use ($b) {
+        foreach (['artisan', 'entreprise', 'formation'] as $t) if (isset($b[$t])) $x['modeles'][$t] = texte($b[$t], 6000);
+      });
+    }
+    repondre(['modeles' => ['artisan' => modeleApprobation('artisan'), 'entreprise' => modeleApprobation('entreprise'), 'formation' => modeleApprobation('formation')]]);
   }
   if ($action === 'admin_reglages') {
     $b = corpsJson();

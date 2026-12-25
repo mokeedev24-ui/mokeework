@@ -84,6 +84,7 @@ export const authMigrer = (email, mdp, sel, hash, uid) => appel('auth_migrer', {
 export const changerMdpServeur = (ancien, nouveau) => appel('auth_mdp_changer', { method: 'POST', body: { ancien, nouveau } })
 export const activerAdminServeur = (email, mdp, uid) => appel('admin_compte', { method: 'POST', body: { email, mdp, uid } })
 export const etatBase = () => appel('etat')
+export const supprimerCompteServeur = (uid) => appel('admin_supprimer_compte', { method: 'POST', body: { uid } })
 
 // Déconnexion : les données privées quittent le téléphone (elles restent sur le serveur)
 export async function fermerSession() {

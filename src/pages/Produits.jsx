@@ -9,6 +9,7 @@ import { WhatsAppIcon } from '../components/Icons'
 import { Field, ErrorBox } from '../components/FormBits'
 import { Vide, Badge, dateCourte, toast } from '../components/ui'
 import SignalerBloquer from '../components/SignalerBloquer'
+import ActionsPublication from '../components/ActionsPublication'
 import NotFound from './NotFound'
 import { QUARTIERS } from '../data/referentiels'
 import { compresserImage } from '../lib/image'
@@ -24,6 +25,7 @@ const STATUTS = {
   pause: { label: 'En pause', cls: 'bg-slate-100 text-slate-700' },
   expiree: { label: 'Expirée', cls: 'bg-slate-100 text-slate-500' },
   retiree: { label: 'Retirée par MokeeWork', cls: 'bg-rouge-50 text-rouge-700' },
+  cassee: { label: 'Cassée – visible seulement par toi', cls: 'bg-slate-200 text-slate-700' },
 }
 
 function Prix({ p, className = '' }) {
@@ -280,8 +282,10 @@ export function MesProduits() {
                   {p.statut === 'publiee' && <button onClick={() => action(() => changerStatutProduit(p.id, 'pause'), 'Annonce en pause')} className="btn-ghost !px-3 !py-1.5 text-sm"><Pause className="h-4 w-4" /> Pause</button>}
                   {p.statut === 'pause' && <button onClick={() => action(() => changerStatutProduit(p.id, 'publiee'), 'Annonce remise en ligne')} className="btn-ghost !px-3 !py-1.5 text-sm"><Play className="h-4 w-4" /> Remettre en ligne</button>}
                   {p.statut === 'expiree' && <button onClick={() => action(async () => { const c = await republierProduit(p.id); nav(`/paiement?objet=produit&ref=${c.id}`) })} className="btn-ghost !px-3 !py-1.5 text-sm"><RefreshCw className="h-4 w-4" /> Republier</button>}
-                  {p.statut !== 'retiree' && <Link to={`/produits/publier?edit=${p.id}`} className="btn-ghost !px-3 !py-1.5 text-sm"><Pencil className="h-4 w-4" /> Modifier</Link>}
-                  <button onClick={() => window.confirm('Supprimer cette annonce ? Une annonce supprimée ne redonne pas droit à la publication gratuite.') && action(() => supprimerProduit(p.id), 'Annonce supprimée')} className="btn-ghost !px-3 !py-1.5 text-sm text-rouge-700"><Trash2 className="h-4 w-4" /></button>
+                  {!['retiree', 'cassee'].includes(p.statut) && <Link to={`/produits/publier?edit=${p.id}`} className="btn-ghost !px-3 !py-1.5 text-sm"><Pencil className="h-4 w-4" /> Modifier</Link>}
+                  {p.statut === 'attente_paiement' && !p.publieLe
+                    ? <button onClick={() => window.confirm('Supprimer ce brouillon ?') && action(() => supprimerProduit(p.id), 'Brouillon supprimé')} className="btn-ghost !px-3 !py-1.5 text-sm text-rouge-700"><Trash2 className="h-4 w-4" /></button>
+                    : <ActionsPublication type="produit" item={p} petit={false} />}
                 </div>
               </div>
             </div>

@@ -5,6 +5,7 @@ import { GraduationCap, Presentation, Check, Gift, Plus, Eye, Users, ClipboardCh
 import { WhatsAppIcon } from '../components/Icons'
 import { reprendreSuite } from '../lib/compte'
 import { Badge, Vide, Onglets, Modal, toast, dateCourte } from '../components/ui'
+import ActionsPublication from '../components/ActionsPublication'
 import { useDB, useMoi } from '../services/db'
 import { BlocPartage } from '../components/Partage'
 import { lienFormation, etatFormation, inscritsFormation, formationsVisibles, trouverFormation, STATUTS_INSCRIPTION, STATUTS_FORMATION } from '../services/selectors'
@@ -171,6 +172,7 @@ function MesFormations({ mes, inscriptions }) {
             <div className="flex flex-wrap gap-2 p-3">
               {f.statut === 'attente_paiement' && <Link to={`/paiement?objet=formation&ref=${f.id}`} className="btn-cta !px-3 !py-2 text-sm">Payer {formatMontant(TARIFS.formation, 'USD')} pour publier</Link>}
               <Link to={`/formation/${f.id}`} className="btn-ghost !px-3 !py-1.5 text-xs"><Eye className="h-3.5 w-3.5" /> Voir</Link>
+              <ActionsPublication type="formation" item={f} />
               {f.statut !== 'retiree' && <Link to={`/formations/publier?modifier=${f.id}`} className="btn-ghost !px-3 !py-1.5 text-xs"><Pencil className="h-3.5 w-3.5" /> Modifier</Link>}
               <button onClick={async () => { try { const c = await dupliquerFormation(f.id); toast('Nouvelle session créée : modifie les dates puis paie la publication'); nav(`/formations/publier?modifier=${c.id}`) } catch (x) { toast(x.message, 'err') } }} className="btn-ghost !px-3 !py-1.5 text-xs"><Copy className="h-3.5 w-3.5" /> Nouvelle session</button>
               {f.statut === 'publiee' && <button onClick={() => faire(() => changerStatutFormation(f.id, 'pause'), 'Inscriptions mises en pause')} className="btn-ghost !px-3 !py-1.5 text-xs"><Pause className="h-3.5 w-3.5" /> Pause</button>}

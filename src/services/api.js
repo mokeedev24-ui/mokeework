@@ -12,7 +12,7 @@ import { norm } from '../lib/utils'
 import { slugUnique } from '../lib/slug'
 import { estVerifie, cleVerification, candidatureServeur } from '../lib/verification'
 import { taux, formatMontant } from '../lib/monnaie'
-import { SYNC_ACTIF, authGoogle, authCreer, authMdp, authMigrer, apresConnexion, fermerSession, changerMdpServeur, activerAdminServeur } from './sync'
+import { SYNC_ACTIF, authGoogle, authCreer, authMdp, authMigrer, apresConnexion, fermerSession, changerMdpServeur, activerAdminServeur, supprimerCompteServeur } from './sync'
 
 const meme = (a, b) => String(a) === String(b)
 const pause = (ms = 250) => new Promise((r) => setTimeout(r, ms))
@@ -1430,4 +1430,82 @@ export async function adminRetirerProduit(id, retirer = true) {
     x.retireAdmin = retirer
     if (retirer) notifier(d, x.entrepriseUserId, 'signalement', 'Annonce retirée', `« ${x.titre} » a été retirée par MokeeWork.`, '/mes-produits')
   })
+}
+
+// ======================= SUPPRESSIONS SOUMISES À L'ADMINISTRATEUR =======================
+// Une publication déjà faite ne se supprime pas sans l'accord de MokeeWork.
+// « Casser » la cache pour toujours aux visiteurs ; elle reste visible dans le profil de son auteur.
+const COLS_PUBLICATION = { offre: 'emploisCustom', formation: 'formations', produit: 'produits', metier: 'artisansCustom' }
+const PROPRIO = { offre: 'entrepriseUserId', formation: 'formateurUserId', produit: 'entrepriseUserId', metier: 'proprietaireId' }
+export const LIBELLES_PUBLICATION = { offre: 'Offre d’emploi', formation: 'Formation', produit: 'Produit / service', metier: 'Métier d’artisan' }
+function maPublication(d, type, id, moi) {
+  const x = (d[COLS_PUBLICATION[type]] || []).find((y) => meme(y.id, id)) || erreur('Publication introuvable.')
+  const proprio = x[PROPRIO[type]] || (type === 'metier' && d.users.find((u) => meme(u.artisanId, x.id))?.id)
+  if (!estAdmin(moi) && proprio !== moi.id) erreur('Ce n’est pas ta publication.')
+  return x
+}
+const titreDe = (x) => x.titre || x.metier || 'Publication'
+function prevenirAdmins(d, titre, texte) {
+  d.users.filter((u) => u.role === 'admin').forEach((a) => notifier(d, a.id, 'signalement', titre, texte, '/admin?onglet=suppressions'))
+}
+export async function casserPublication(type, id) {
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const x = maPublication(d, type, id, moi)
+    if (x.statut === 'cassee') erreur('Cette publication est déjà cassée.')
+    x.statutAvantCasse = x.statut
+    x.statut = 'cassee'
+    x.casseeLe = Date.now()
+  })
+}
+export async function demanderSuppressionPublication(type, id, raison = '') {
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const x = maPublication(d, type, id, moi)
+    x.suppressionDemandee = { at: Date.now(), raison: String(raison).slice(0, 500), userId: moi.id, userNom: moi.nom }
+    prevenirAdmins(d, 'Demande de suppression', `${moi.nom} demande la suppression de « ${titreDe(x)} ».`)
+  })
+}
+export async function annulerSuppressionPublication(type, id) {
+  return modifier((d) => { const moi = moiOuErreur(d); const x = maPublication(d, type, id, moi); delete x.suppressionDemandee })
+}
+export async function adminDeciderSuppressionPublication(type, id, accepter) {
+  return modifier((d) => {
+    adminOuErreur(d)
+    const col = COLS_PUBLICATION[type]
+    const x = (d[col] || []).find((y) => meme(y.id, id)) || erreur('Publication introuvable.')
+    const auteur = x.suppressionDemandee?.userId
+    if (accepter) d[col] = d[col].filter((y) => !meme(y.id, id))
+    else delete x.suppressionDemandee
+    if (auteur) notifier(d, auteur, 'signalement', accepter ? 'Suppression acceptée' : 'Suppression refusée', accepter ? `« ${titreDe(x)} » a été supprimée.` : `MokeeWork a gardé « ${titreDe(x)} ». Tu peux la casser pour la cacher aux visiteurs.`, '/compte')
+  })
+}
+// Compte : la suppression doit être approuvée par l'administrateur
+export async function demanderSuppressionCompte(raison = '') {
+  return modifier((d) => {
+    const u = moiOuErreur(d)
+    u.suppressionDemandee = { at: Date.now(), raison: String(raison).slice(0, 500) }
+    prevenirAdmins(d, 'Demande de suppression de compte', `${u.nom} demande la suppression de son compte.`)
+  })
+}
+export async function annulerSuppressionCompte() {
+  return modifier((d) => { const u = moiOuErreur(d); delete u.suppressionDemandee })
+}
+export async function adminDeciderSuppressionCompte(userId, accepter) {
+  const r = modifier((d) => {
+    adminOuErreur(d)
+    const u = d.users.find((x) => x.id === userId) || erreur('Compte introuvable.')
+    if (!accepter) { delete u.suppressionDemandee; notifier(d, u.id, 'signalement', 'Suppression du compte refusée', 'MokeeWork a gardé ton compte. Contacte-nous pour en savoir plus.', '/compte'); return }
+    d.users = d.users.filter((x) => x.id !== u.id)
+    d.artisansCustom = d.artisansCustom.filter((a) => a.proprietaireId !== u.id && !meme(a.id, u.artisanId))
+    d.emploisCustom = d.emploisCustom.filter((e) => e.entrepriseUserId !== u.id)
+    d.formations = (d.formations || []).filter((f) => f.formateurUserId !== u.id)
+    d.produits = (d.produits || []).filter((p) => p.entrepriseUserId !== u.id)
+    d.entreprises = (d.entreprises || []).filter((e) => e.proprietaireId !== u.id)
+    delete d.favoris[u.id]; delete d.favorisEmplois[u.id]; delete d.blocages[u.id]
+    d.notifications = d.notifications.filter((n) => n.userId !== u.id)
+    d.alertes = d.alertes.filter((a) => a.userId !== u.id)
+  })
+  if (accepter && SYNC_ACTIF) await supprimerCompteServeur(userId)
+  return r
 }

@@ -5,7 +5,7 @@ import { WhatsAppIcon } from '../components/Icons'
 import { waLink, telLink } from '../lib/utils'
 import {
   etatVerification, installerCodeAdmin, listeDemandes, detailDemande, deciderDemande, listeSignalements, traiterSignalement,
-  reglerWhatsApp, fichierDemande, codeAdmin, retenirCodeAdmin, STATUTS_VERIF, LIBELLES_TYPE, APERCU,
+  reglerWhatsApp, fichierDemande, codeAdmin, retenirCodeAdmin, STATUTS_VERIF, LIBELLES_TYPE, APERCU, renvoyerDecision, lireModeles, enregistrerModeles,
 } from '../lib/verification'
 
 const NOMS_DOCS = {
@@ -122,6 +122,7 @@ function Tableau({ code, etat, onSortir }) {
       )}
 
       <Signalements code={code} liste={signal} onMaj={charger} />
+      <ModelesApprobation code={code} />
       <ReglagesVerif code={code} etat={etat} />
       {ouverte && <Detail code={code} id={ouverte} onClose={() => setOuverte(null)} onDecide={() => { setOuverte(null); charger() }} />}
     </div>
@@ -170,7 +171,9 @@ function Detail({ code, id, onClose, onDecide }) {
   const [note, setNote] = useState('')
   const [message, setMessage] = useState('')
   const [charge, setCharge] = useState(false)
+  const [modele, setModele] = useState('')
   useEffect(() => {
+    lireModeles(code).then((r) => setModele(r.modeles || {})).catch(() => {})
     detailDemande(code, id).then((r) => {
       setD(r.demande); setAppel(Boolean(r.demande.controle?.appel)); setWa(Boolean(r.demande.controle?.whatsapp)); setNote(r.demande.controle?.note || ''); setMessage(r.demande.message || '')
     }).catch((e) => { toast(e.message, 'err'); onClose() })
@@ -233,13 +236,22 @@ function Detail({ code, id, onClose, onDecide }) {
             <label className="flex items-start gap-2 text-[15px]"><input type="checkbox" className="mt-1 h-5 w-5" checked={appel} onChange={(e) => setAppel(e.target.checked)} /> Appel de contrôle effectué : la personne m’a donné le bon code</label>
             <label className="flex items-start gap-2 text-[15px]"><input type="checkbox" className="mt-1 h-5 w-5" checked={wa} onChange={(e) => setWa(e.target.checked)} /> Code reçu sur WhatsApp depuis son numéro</label>
             <textarea rows={2} className="field" placeholder="Note privée (visible seulement par l’admin)" value={note} onChange={(e) => setNote(e.target.value)} />
-            <textarea rows={2} className="field" placeholder="Message à la personne (obligatoire pour refuser ou demander un complément)" value={message} onChange={(e) => setMessage(e.target.value)} />
+            <div className="rounded-xl bg-white p-3 ring-1 ring-slate-200">
+              <p className="text-sm font-bold">Message envoyé automatiquement si tu approuves ({LIBELLES_TYPE[d.type]})</p>
+              <p className="mt-1 max-h-40 overflow-y-auto whitespace-pre-line text-xs text-slate-600">{modele?.[d.type] || 'Chargement…'}</p>
+            </div>
+            <textarea rows={2} className="field" placeholder="Message en plus (facultatif pour approuver, obligatoire pour refuser ou demander un complément)" value={message} onChange={(e) => setMessage(e.target.value)} />
             <div className="grid gap-2 sm:grid-cols-3">
               <button disabled={charge} onClick={() => decider('approuvee')} className="btn bg-brand text-white"><CheckCircle2 className="h-5 w-5" /> Approuver</button>
               <button disabled={charge} onClick={() => decider('complement')} className="btn-ghost"><MessageSquare className="h-5 w-5" /> Demander un complément</button>
               <button disabled={charge} onClick={() => decider('refusee')} className="btn bg-rouge text-white"><XCircle className="h-5 w-5" /> Refuser</button>
             </div>
             {d.statut === 'approuvee' && <p className="text-xs text-slate-500">Refuser une demande déjà approuvée retire aussi son profil, ses offres et ses formations du site.</p>}
+            {['approuvee', 'refusee', 'complement'].includes(d.statut) && (
+              <button disabled={charge} onClick={async () => { setCharge(true); try { await renvoyerDecision(code, d.id); toast('E-mail renvoyé ✔') } catch (e) { toast(e.message, 'err') } setCharge(false) }} className="btn-ghost w-full text-sm">
+                <MessageSquare className="h-4 w-4" /> Renvoyer l’e-mail de décision à {d.compte?.email || 'la personne'}
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -271,6 +283,24 @@ function Signalements({ code, liste, onMaj }) {
         ))}
       </div>
     </div>
+  )
+}
+
+function ModelesApprobation({ code }) {
+  const [m, setM] = useState(null)
+  useEffect(() => { lireModeles(code).then((r) => setM(r.modeles)).catch(() => {}) }, [code])
+  if (!m) return null
+  return (
+    <form className="card space-y-3 p-5" onSubmit={async (e) => { e.preventDefault(); try { const r = await enregistrerModeles(code, m); setM(r.modeles); toast('Messages enregistrés ✔') } catch (x) { toast(x.message, 'err') } }}>
+      <p className="font-extrabold">Messages automatiques d’approbation</p>
+      <p className="text-sm text-slate-600">Envoyés tout seuls par e-mail quand tu approuves une demande, selon le type de compte. Tu n’as rien à coller.</p>
+      {[['artisan', 'Artisan'], ['entreprise', 'Entreprise'], ['formation', 'Centre de formation']].map(([k, l]) => (
+        <label key={k} className="block"><span className="text-sm font-bold">{l}</span>
+          <textarea rows={7} className="field mt-1 text-sm" value={m[k] || ''} onChange={(e) => setM((x) => ({ ...x, [k]: e.target.value }))} />
+        </label>
+      ))}
+      <button className="btn-cta w-full">Enregistrer les messages</button>
+    </form>
   )
 }
 

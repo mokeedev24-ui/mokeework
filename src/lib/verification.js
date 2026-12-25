@@ -189,6 +189,9 @@ export const detailDemande = (code, id) => appel('admin_demande', { admin: code,
 export const deciderDemande = (code, body) => appel('admin_decider', { method: 'POST', admin: code, body })
 export const listeSignalements = (code) => appel('admin_signalements', { admin: code })
 export const traiterSignalement = (code, cible, choix) => appel('admin_signalement', { method: 'POST', admin: code, body: { cible, choix } })
+export const renvoyerDecision = (code, id) => appel('admin_renvoyer', { method: 'POST', admin: code, body: { id } })
+export const lireModeles = (code) => appel('admin_modeles', { admin: code })
+export const enregistrerModeles = (code, modeles) => appel('admin_modeles', { method: 'POST', admin: code, body: modeles })
 export const reglerWhatsApp = (code, whatsapp) => appel('admin_reglages', { method: 'POST', admin: code, body: { whatsapp } })
 export async function fichierDemande(code, id, f) {
   const r = await appel('admin_fichier', { admin: code, query: `&id=${id}&f=${encodeURIComponent(f)}`, brut: true })

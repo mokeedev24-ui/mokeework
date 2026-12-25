@@ -10,6 +10,7 @@ import { Plus, Building2, BadgeCheck, ChevronRight, Eye, Users, Briefcase, Hamme
 import NotFound from './NotFound'
 import { Field, ErrorBox } from '../components/FormBits'
 import { Avatar, Badge, Vide, toast } from '../components/ui'
+import ActionsPublication from '../components/ActionsPublication'
 import { EditeurPhotosEntreprise, EditeurRealisations, ImageStockee } from '../components/Realisations'
 import { BlocPartage } from '../components/Partage'
 import { useDB, useMoi } from '../services/db'
@@ -271,8 +272,8 @@ export function MesMetiers() {
   const moi = useMoi()
   if (moi.role !== 'artisan') return <Navigate to="/compte" replace />
   const liste = metiersDe(db, moi.id)
-  const valides = liste.filter((a) => !a.enAttente)
-  const attente = liste.filter((a) => a.enAttente)
+  const valides = liste.filter((a) => a.statut !== 'attente_paiement')
+  const attente = liste.filter((a) => a.statut === 'attente_paiement')
   const demandes = (a) => db.demandes.filter((d) => String(d.artisanId) === String(a.id)).length
   async function supprimer(id) { try { await supprimerMetierEnAttente(id); toast('Métier retiré') } catch (e) { toast(e.message, 'err') } }
   return (
@@ -291,6 +292,10 @@ export function MesMetiers() {
                   </div>
                   <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
                 </Link>
+                <div className="mt-1 flex flex-wrap items-center gap-2 px-1">
+                  {a.statut === 'cassee' && <span className="chip bg-slate-200 text-slate-700">Cassée – visible seulement par toi</span>}
+                  <ActionsPublication type="metier" item={a} />
+                </div>
               </li>
             ))}
           </ul>

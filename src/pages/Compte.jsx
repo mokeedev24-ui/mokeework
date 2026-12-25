@@ -15,7 +15,7 @@ import { Badge, Onglets, Vide, Modal, Avatar, PremiumBadge, toast, dateCourte, d
 import Stars from '../components/Stars'
 import { useDB, useMoi } from '../services/db'
 import { trouverArtisan, tousLesEmplois, STATUTS_DEMANDE, STATUTS_CANDIDATURE } from '../services/selectors'
-import { deconnexion, majProfil, supprimerCompte, changerStatutCandidature, supprimerAlerte, afficherTel } from '../services/api'
+import { deconnexion, majProfil, demanderSuppressionCompte, annulerSuppressionCompte, changerStatutCandidature, supprimerAlerte, afficherTel } from '../services/api'
 import { compresserImage } from '../lib/image'
 import { waLink, telLink } from '../lib/utils'
 import { useMonnaie, formatMontant } from '../lib/monnaie'
@@ -397,7 +397,7 @@ function BordEntreprise() {
   const candidatures = db.candidatures.filter((c) => ids.includes(String(c.emploiId)))
   const nouvelles = candidatures.filter((c) => c.statut === 'en_attente').length
   const nonVues = candidatures.filter((c) => !c.vueLe).length
-  const STATUT_OFFRE = { pause: { label: 'En pause', cls: 'bg-slate-100 text-slate-600' }, cloturee: { label: 'Clôturée', cls: 'bg-slate-100 text-slate-500' }, retiree: { label: 'Retirée', cls: 'bg-rouge-50 text-rouge-700' }, publiee: { label: 'En ligne', cls: 'bg-brand-50 text-brand-600' }, attente_paiement: { label: 'En attente de paiement', cls: 'bg-amber-50 text-amber-700' }, expiree: { label: 'Expirée', cls: 'bg-slate-100 text-slate-600' } }
+  const STATUT_OFFRE = { cassee: { label: 'Cassée – visible seulement par toi', cls: 'bg-slate-200 text-slate-700' }, pause: { label: 'En pause', cls: 'bg-slate-100 text-slate-600' }, cloturee: { label: 'Clôturée', cls: 'bg-slate-100 text-slate-500' }, retiree: { label: 'Retirée', cls: 'bg-rouge-50 text-rouge-700' }, publiee: { label: 'En ligne', cls: 'bg-brand-50 text-brand-600' }, attente_paiement: { label: 'En attente de paiement', cls: 'bg-amber-50 text-amber-700' }, expiree: { label: 'Expirée', cls: 'bg-slate-100 text-slate-600' } }
 
   async function decider(c, statut) {
     try { await changerStatutCandidature(c.id, statut); toast(statut === 'acceptee' ? 'Candidat retenu : il a reçu une notification. Appelle-le, puis engage-le.' : 'Candidat prévenu.') }
@@ -586,14 +586,16 @@ function EditionProfil({ artisan }) {
       </form>
       <div className="card grid gap-2 p-5 sm:grid-cols-2">
         <button onClick={async () => { await deconnexion(); toast('Tu es déconnecté'); nav('/') }} className="btn-ghost"><LogOut className="h-5 w-5" /> Déconnexion</button>
-        <button onClick={() => setConfirmer(true)} className="btn bg-rouge-50 text-rouge-700 hover:bg-rouge/10"><Trash2 className="h-5 w-5" /> Supprimer mon compte</button>
+        {moi.suppressionDemandee
+          ? <button onClick={async () => { await annulerSuppressionCompte(); toast('Demande de suppression annulée') }} className="btn bg-amber-50 text-amber-800">Suppression demandée · annuler</button>
+          : <button onClick={() => setConfirmer(true)} className="btn bg-rouge-50 text-rouge-700 hover:bg-rouge/10"><Trash2 className="h-5 w-5" /> Supprimer mon compte</button>}
       </div>
       {confirmer && (
-        <Modal titre="Supprimer ton compte ?" onClose={() => setConfirmer(false)}>
-          <p className="text-slate-600">Ton profil, tes favoris, tes alertes{moi.role === 'artisan' ? ' et ton profil artisan public' : ''} seront supprimés. Cette action est définitive.</p>
+        <Modal titre="Demander la suppression de ton compte ?" onClose={() => setConfirmer(false)}>
+          <p className="text-slate-600">Pour ta sécurité, la suppression d’un compte doit être approuvée par MokeeWork. Ton compte reste actif jusqu’à la décision. Si elle est acceptée, ton profil et tes publications seront supprimés définitivement.</p>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button onClick={() => setConfirmer(false)} className="btn-ghost">Garder mon compte</button>
-            <button onClick={async () => { await supprimerCompte(); toast('Compte supprimé'); nav('/') }} className="btn-cta">Supprimer</button>
+            <button onClick={async () => { await demanderSuppressionCompte(); setConfirmer(false); toast('Demande envoyée à MokeeWork') }} className="btn-cta">Envoyer la demande</button>
           </div>
         </Modal>
       )}

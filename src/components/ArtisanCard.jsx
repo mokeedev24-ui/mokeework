@@ -9,9 +9,12 @@ import Stars from './Stars'
 import { WhatsAppIcon } from './Icons'
 import { useMonnaie } from '../lib/monnaie'
 import { formatCDF, waArtisan, telLink } from '../lib/utils'
+import { estExemple, indisponible } from '../lib/exemple'
 
 export default function ArtisanCard({ a, full = false, distance }) {
-  const avecCompte = useAvecCompte()
+  const avecCompteBase = useAvecCompte()
+  // Artisan d'exemple : momentanément indisponible
+  const avecCompte = (ev, action) => { if (estExemple(a)) { ev?.preventDefault?.(); return indisponible('artisan') } return avecCompteBase(ev, action) }
   const { fmt } = useMonnaie()
   // réalisations (la photo « au travail » en dernier : la carte montre d'abord les travaux finis)
   const reals = [...(a.realisations || [])].sort((x, y) => Number(x.auTravail) - Number(y.auTravail))

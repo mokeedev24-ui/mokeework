@@ -4,7 +4,6 @@ import { EnteteAccueil, BarreRetour, SuiviNavigation } from './components/Naviga
 import { Bienvenue, ChoixEspace, EspacePro, FormulaireEspace, HorsEspace } from './pages/Bienvenue'
 import { useDB, useMoi } from './services/db'
 import Footer from './components/Footer'
-import DemoBanner from './components/DemoBanner'
 import Home from './pages/Home'
 import Artisans from './pages/Artisans'
 import ArtisanProfile from './pages/ArtisanProfile'
@@ -135,7 +134,6 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       <SuiviNavigation />
-      {(accueil || bienvenue) && <DemoBanner />}
       {accueil ? <EnteteAccueil /> : !bienvenue && <BarreRetour />}
       <main className="flex-1">
         <Routes>

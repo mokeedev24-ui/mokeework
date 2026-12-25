@@ -15,6 +15,7 @@ import { Field, ErrorBox } from '../components/FormBits'
 import { Modal, Badge, Vide, toast, dateCourte } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
 import SignalerBloquer from '../components/SignalerBloquer'
+import { estExemple, indisponible } from '../lib/exemple'
 import { estMasque, formationsVisibles, trouverFormation, etatFormation, formateurDe, monInscription, STATUTS_INSCRIPTION, lienFormation } from '../services/selectors'
 import { BlocPartage } from '../components/Partage'
 import { exigerCompte } from '../lib/compte'
@@ -231,7 +232,7 @@ export function FormationDetail() {
   const proprietaire = f && moi?.id === f.formateurUserId
   // Retour après connexion : on rouvre directement le formulaire d'inscription
   useEffect(() => {
-    if (paramsDetail.get('inscrire') && moi && f && !proprietaire && !monInscription(db, f.id, moi.id) && etatFormation(db, f).ouverte) setInscrire(true)
+    if (paramsDetail.get('inscrire') && moi && f && !estExemple(f) && !proprietaire && !monInscription(db, f.id, moi.id) && etatFormation(db, f).ouverte) setInscrire(true)
     if (paramsDetail.get('inscrire')) { const p = new URLSearchParams(paramsDetail); p.delete('inscrire'); setParamsDetail(p, { replace: true }) }
   }, [moi?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!f || (!proprietaire && (!['publiee', 'pause'].includes(f.statut) || formateur?.banni || estMasque('formation', f.id)))) return <NotFound />
@@ -244,6 +245,7 @@ export function FormationDetail() {
   const partager = `Formation gratuite sur MokeeWork : ${f.titre} (${f.organisme}), début le ${jourCourt(f.dateDebut)}. Inscris-toi : ${lienFormation(f)}`
   const messagePartage = `🎓 Formation gratuite sur MokeeWork : ${f.titre} – ${f.organisme}, ${lieuTexte(f)}. Début le ${jourCourt(f.dateDebut)}. Inscris-toi ici :`
   function cliquerInscrire() {
+    if (estExemple(f)) return indisponible('formation')
     if (!moi) return exigerCompte(nav, `/formation/${f.id}?inscrire=1`)
     setInscrire(true)
   }

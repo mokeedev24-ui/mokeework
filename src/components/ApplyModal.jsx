@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { exigerCompte } from '../lib/compte'
+import { estExemple, MESSAGES_INDISPONIBLE } from '../lib/exemple'
 import { useEffect, useState } from 'react'
 import { X, Send, Loader2 } from 'lucide-react'
 import { CompanyLogo } from './JobCard'
@@ -16,8 +17,20 @@ import { QUARTIERS } from '../data/referentiels'
 // Sans compte : on passe d'abord par la connexion (une seule fois), puis retour à l'offre
 export default function ApplyModal({ job, onClose }) {
   const moi = useMoi()
+  if (estExemple(job)) return <Indisponible onClose={onClose} />
   if (!moi) return <DemanderCompte job={job} onClose={onClose} />
   return <FormulaireCandidature job={job} onClose={onClose} />
+}
+function Indisponible({ onClose }) {
+  return (
+    <div className="fixed inset-0 z-[60] grid place-items-center bg-black/50 p-4" onClick={onClose}>
+      <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <p className="text-lg font-extrabold text-night">{MESSAGES_INDISPONIBLE.offre}</p>
+        <p className="mt-2 text-sm text-slate-600">Découvre les autres offres disponibles sur MokeeWork.</p>
+        <button onClick={onClose} className="btn-cta mt-5 w-full">D’accord</button>
+      </div>
+    </div>
+  )
 }
 function DemanderCompte({ job, onClose }) {
   const nav = useNavigate()

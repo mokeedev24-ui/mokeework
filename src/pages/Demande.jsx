@@ -8,6 +8,7 @@ import { Badge, toast, dateHeure, Modal, Avatar } from '../components/ui'
 import NotFound from './NotFound'
 import { useDB, useMoi } from '../services/db'
 import { trouverArtisan, STATUTS_DEMANDE } from '../services/selectors'
+import { estExemple, MESSAGES_INDISPONIBLE } from '../lib/exemple'
 import { creerDemande, changerStatutDemande, laisserAvis, ouvrirConversation, afficherTel } from '../services/api'
 import { compresserImage } from '../lib/image'
 import { useMonnaie } from '../lib/monnaie'
@@ -26,6 +27,15 @@ export function NouvelleDemande() {
   const [envoi, setEnvoi] = useState(false)
   const { fmt } = useMonnaie()
   if (!a || a.banni) return <NotFound />
+  if (estExemple(a)) return (
+    <section className="bg-slate-50 py-12"><div className="container-x max-w-md">
+      <div className="card p-6 text-center">
+        <p className="text-lg font-extrabold">{MESSAGES_INDISPONIBLE.artisan}</p>
+        <p className="mt-2 text-sm text-slate-600">Découvre les autres artisans disponibles sur MokeeWork.</p>
+        <button onClick={() => nav('/artisans')} className="btn-cta mt-5 w-full">Voir les artisans</button>
+      </div>
+    </div></section>
+  )
 
   const demain = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
   const aujourdhui = new Date().toISOString().slice(0, 10)

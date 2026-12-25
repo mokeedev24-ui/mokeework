@@ -16,6 +16,7 @@ import Stars from '../components/Stars'
 import ArtisanCard from '../components/ArtisanCard'
 import { WhatsAppIcon } from '../components/Icons'
 import { formatCDF, waArtisan, telLink, waLink } from '../lib/utils'
+import { estExemple, indisponible } from '../lib/exemple'
 import NotFound from './NotFound'
 import { useMonnaie } from '../lib/monnaie'
 import { SITE } from '../config'
@@ -25,8 +26,10 @@ export default function ArtisanProfile() {
   const db = useDB()
   const moi = useMoi()
   const nav = useNavigate()
-  const avecCompte = useAvecCompte()
+  const avecCompteBase = useAvecCompte()
   const a = trouverArtisan(db, id)
+  // Artisan d'exemple : momentanément indisponible
+  const avecCompte = (ev, action) => { if (estExemple(a)) { ev?.preventDefault?.(); return indisponible('artisan') } return avecCompteBase(ev, action) }
   const [zoom, setZoom] = useState(null)
   const { fmt } = useMonnaie()
   const aId = a?.id
@@ -55,7 +58,7 @@ export default function ArtisanProfile() {
     if (!moi) return exigerCompte(nav, `/artisan/${a.id}`)
     try { const c = await ouvrirConversation(a.id); nav(`/messages/${c}`) } catch (e) { toast(e.message, 'err') }
   }
-  const demander = () => nav(moi ? `/demande?artisan=${a.id}` : `/bienvenue?suite=${encodeURIComponent(`/demande?artisan=${a.id}`)}`)
+  const demander = () => estExemple(a) ? indisponible('artisan') : nav(moi ? `/demande?artisan=${a.id}` : `/bienvenue?suite=${encodeURIComponent(`/demande?artisan=${a.id}`)}`)
 
   const partage = waLink('', `Regarde ce ${a.metier.toLowerCase()} sur MokeeWork : ${a.nom} – https://${SITE.domaine}/artisan/${a.id}`)
 

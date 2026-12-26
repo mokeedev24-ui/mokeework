@@ -14,8 +14,9 @@ import { WhatsAppIcon } from '../components/Icons'
 import { Field, ErrorBox } from '../components/FormBits'
 import { Modal, Badge, Vide, toast, dateCourte } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
+import BoutonDiscuter from '../components/BoutonDiscuter'
 import SignalerBloquer from '../components/SignalerBloquer'
-import { Reactions } from '../components/Reactions'
+import { Reactions, ReactionsCarte } from '../components/Reactions'
 import { estExemple, indisponible } from '../lib/exemple'
 import { estMasque, formationsVisibles, trouverFormation, etatFormation, formateurDe, monInscription, STATUTS_INSCRIPTION, lienFormation, MESSAGES_PARTAGE } from '../services/selectors'
 import { BlocPartage } from '../components/Partage'
@@ -63,7 +64,8 @@ export function CarteFormation({ f }) {
   const dom = domaineFormation(f.domaine)
   const inscrit = monInscription(db, f.id, moi?.id)
   return (
-    <Link to={`/formation/${f.id}`} className="card group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
+    <div className="card group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
+    <Link to={`/formation/${f.id}`} className="flex flex-1 flex-col">
       <div className="relative">
         <PhotoFormation f={f} className="aspect-[16/9] w-full transition duration-500 group-hover:scale-[1.03]" />
         <div className="absolute inset-0 bg-gradient-to-t from-night/70 via-transparent to-transparent" />
@@ -83,6 +85,8 @@ export function CarteFormation({ f }) {
         <span className={`mt-3 flex items-center justify-center gap-1 rounded-xl py-2.5 text-sm font-bold ${inscrit ? 'bg-brand-50 text-brand-600' : 'bg-cta text-white'}`}>{inscrit ? <><CheckCircle2 className="h-4 w-4" /> Je suis inscrit(e)</> : <>Voir la formation <ArrowRight className="h-4 w-4" /></>}</span>
       </div>
     </Link>
+      <div className="px-4 pb-3"><ReactionsCarte type="formation" pubId={f.id} auteurId={f.formateurUserId} message={`Découvre cette formation sur MokeeWork : ${f.titre}`} /></div>
+    </div>
   )
 }
 
@@ -356,6 +360,7 @@ export function FormationDetail() {
               <a href={waLink(f.telephone, `Bonjour ${f.organisme}, j'ai vu votre formation « ${f.titre} » sur MokeeWork. J'aimerais avoir plus d'informations.`)} target="_blank" rel="noopener noreferrer" className="btn-wa !py-2.5 text-sm"><WhatsAppIcon className="h-4 w-4" /> WhatsApp</a>
               <a href={telLink(f.telephone)} className="btn-ghost !py-2.5 text-sm"><Phone className="h-4 w-4" /> Appeler</a>
             </div>
+            {!proprietaire && <BoutonDiscuter genre="formation" cibleId={f.id} proUserId={f.formateurUserId} proNom={f.organisme} sujet={f.titre} lien={`/formation/${f.slug || f.id}`} telephone={f.telephone} className="btn-ghost w-full !py-2.5 text-sm" />}
           </div>
           {autres.length > 0 && (
             <div className="card p-5">

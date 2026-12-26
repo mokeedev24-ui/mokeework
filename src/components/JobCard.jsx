@@ -1,3 +1,4 @@
+import { ReactionsCarte } from './Reactions'
 import { useState } from 'react'
 import { MapPin, Clock, ChevronDown, ChevronRight, CheckCircle2, GraduationCap, BadgeCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -91,6 +92,7 @@ export default function JobCard({ e, onApply, detailed = false }) {
           {detailed ? 'Postuler en 1 clic' : 'Postuler'}
         </button>
       )}
+      <ReactionsCarte type="offre" pubId={e.id} auteurId={e.entrepriseUserId} message={`Découvre cette offre d’emploi sur MokeeWork : ${e.titre} chez ${e.entreprise}`} />
       </div>
     </article>
   )

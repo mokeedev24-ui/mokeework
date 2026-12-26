@@ -313,6 +313,51 @@ function publierEnAttenteLancement($force = false) {
   }
   return $n;
 }
+// Réponse automatique au nom de l'artisan / de l'entreprise / du centre quand il n'a pas encore répondu
+function reponseAuto($msgId) {
+  $msg = lire('messages', $msgId);
+  if (!$msg || !empty($msg['auto'])) return;
+  $c = lire('conversations', $msg['convId'] ?? '');
+  if (!$c || !eq($msg['from'] ?? null, $c['clientId'] ?? null) || empty($c['artisanUserId'])) return;
+  $now = (int) (microtime(true) * 1000);
+  if ($now - (int) ($msg['at'] ?? 0) > 300000) return;
+  $st = base()->prepare("SELECT data FROM enreg WHERE col = 'messages' AND json_extract(data, '$.convId') = ? AND data IS NOT NULL");
+  $st->execute([$c['id'] ?? $msg['convId']]);
+  $dernierPro = 0; $autos = []; 
+  foreach ($st->fetchAll() as $r) {
+    $x = json_decode($r['data'], true);
+    if (!is_array($x) || !eq($x['from'] ?? null, $c['artisanUserId'])) continue;
+    if (!empty($x['auto'])) $autos[] = (int) ($x['at'] ?? 0); else $dernierPro = max($dernierPro, (int) ($x['at'] ?? 0));
+  }
+  // Le professionnel a répondu lui-même il y a moins de 30 min : pas de réponse automatique
+  if ($now - $dernierPro < 30 * 60000) return;
+  $recents = array_filter($autos, fn($t) => $t > $dernierPro);
+  if ($recents && $now - max($recents) < 15 * 60000) return;
+  if (count(array_filter($autos, fn($t) => $t > $now - 86400000)) >= 3) return;
+  $client = trim(explode(' ', (string) ($c['clientNom'] ?? ''))[0]);
+  $pro = (string) ($c['artisanNom'] ?? '');
+  $sujet = (string) ($c['sujet'] ?? '');
+  $genre = $c['genre'] ?? 'artisan';
+  $bonjour = 'Bonjour' . ($client ? ' ' . $client : '');
+  if (!$recents) {
+    $texte = [
+      'artisan' => "$bonjour, merci pour votre message ! Ici " . ($pro ?: 'l’artisan') . ". Votre demande est bien reçue, je vous réponds dès que possible. Pour préparer votre devis, précisez-moi le travail à faire, votre commune ou quartier et le moment qui vous arrange. Vous pouvez aussi me joindre sur WhatsApp avec le bouton du profil.",
+      'entreprise' => "$bonjour, merci d’avoir contacté " . ($pro ?: 'notre entreprise') . " sur MokeeWork. Votre message est bien reçu et notre équipe vous répond très vite. Dites-nous le produit ou le service souhaité" . ($sujet ? " ($sujet)" : '') . ", la quantité et votre commune. Pour aller plus vite, écrivez-nous sur WhatsApp avec le bouton de l’annonce.",
+      'formation' => "$bonjour, merci pour votre intérêt" . ($sujet ? " pour la formation « $sujet »" : '') . ". Votre message est bien reçu, " . ($pro ?: 'le centre') . " vous répond dès que possible avec les dates, le programme et les conditions d’inscription. Vous pouvez déjà vous inscrire depuis la page de la formation.",
+    ][$genre] ?? null;
+  } else {
+    $texte = "Merci" . ($client ? " $client" : '') . ", votre message est bien noté. " . ($pro ?: 'Votre interlocuteur') . " n’est pas disponible pour le moment et vous répondra dès son retour. En attendant, vous pouvez appeler ou écrire sur WhatsApp depuis " . ($genre === 'artisan' ? 'le profil' : ($genre === 'formation' ? 'la page de la formation' : 'l’annonce')) . ".";
+  }
+  if (!$texte) return;
+  $id = 'm_auto_' . bin2hex(random_bytes(6));
+  $d = ['id' => $id, 'convId' => $msg['convId'], 'from' => $c['artisanUserId'], 'texte' => $texte, 'photo' => null, 'at' => $now + 1, 'vu' => false, 'auto' => true];
+  $db = base();
+  $db->beginTransaction();
+  ecrireEnreg('messages', $id, $d, implode(',', array_filter(proprietaires('messages', $id, $d))), $c['artisanUserId']);
+  $c['updatedAt'] = $now + 1;
+  ecrireEnreg('conversations', $c['id'] ?? $msg['convId'], $c, implode(',', array_filter(proprietaires('conversations', $c['id'] ?? $msg['convId'], $c))), $c['artisanUserId']);
+  $db->commit();
+}
 function taux() { $p = lire('parametres', 'global'); return (float) (($p['tauxUSD'] ?? 0) ?: 2300); }
 // Un paiement peut passer à « confirmé » : par l'admin, par MokeePay (SUCCESS, bon montant) ou en compte TEST
 function confirmationValide($p, $m) {
@@ -780,6 +825,7 @@ switch ($action) {
       $st->execute([$m['uid'], $r1['col'], $r1['id'], $r1['raison'] ?? '', $d1 === null ? null : mb_substr(json_encode($d1, JSON_UNESCAPED_UNICODE), 0, 200000), time()]);
     }
     if (rand(1, 20) === 1) $db->exec('DELETE FROM refus WHERE n NOT IN (SELECT n FROM refus ORDER BY n DESC LIMIT 2000)');
+    foreach ($res as $r1) if ($r1['ok'] && $r1['col'] === 'messages' && ($r1['data'] ?? null) && eq($r1['data']['from'] ?? null, $m['uid'])) { try { reponseAuto($r1['id']); } catch (Throwable $e) { /* jamais bloquant */ } }
     repondre(['resultats' => $res]);
   }
 

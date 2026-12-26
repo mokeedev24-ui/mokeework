@@ -1,3 +1,5 @@
+import { ReactionsCarte } from './Reactions'
+import { MESSAGES_PARTAGE } from '../services/selectors'
 import { useAvecCompte } from '../lib/compte'
 import { Link } from 'react-router-dom'
 import { BadgeCheck, MapPin, Phone, Briefcase, Navigation } from 'lucide-react'
@@ -63,7 +65,8 @@ export default function ArtisanCard({ a, full = false, distance }) {
             {a.disponible ? "Disponible aujourd'hui" : 'Disponible sur rendez-vous'}
           </p>
         )}
-        {a.reel && !a.prix ? <p className="mt-3 text-sm font-bold text-slate-600">Prix sur devis</p> : <p className="mt-3 text-sm text-slate-600">À partir de <span className="whitespace-nowrap text-lg font-extrabold text-night">{fmt(a.prix, a.devise)}</span></p>}
+        {!monProfil && <Link to={estExemple(a) ? `/artisan/${a.id}` : `/demande?artisan=${a.id}`} className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-cta hover:underline">Voir le devis →</Link>}
+        <ReactionsCarte type="artisan" pubId={a.id} auteurId={a.userId} lienId={a.id} message={monProfil ? MESSAGES_PARTAGE.artisan : `Découvre cet artisan et ses réalisations sur MokeeWork : ${a.nom}`} />
         {monProfil ? (
           <div className="mt-auto pt-4"><Link to={`/artisan/${a.id}`} className="btn-cta w-full">Voir mon profil</Link></div>
         ) : <div className={`mt-4 grid gap-2 ${full ? 'grid-cols-[auto_auto_1fr]' : 'grid-cols-[auto_1fr]'} mt-auto pt-4`}>

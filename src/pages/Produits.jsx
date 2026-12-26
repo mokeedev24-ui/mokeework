@@ -10,8 +10,9 @@ import { Field, ErrorBox } from '../components/FormBits'
 import { Vide, Badge, dateCourte, toast } from '../components/ui'
 import SignalerBloquer from '../components/SignalerBloquer'
 import ActionsPublication from '../components/ActionsPublication'
+import BoutonDiscuter from '../components/BoutonDiscuter'
 import PartagerPublication from '../components/PartagerPublication'
-import { Reactions } from '../components/Reactions'
+import { Reactions, ReactionsCarte } from '../components/Reactions'
 import NotFound from './NotFound'
 import { QUARTIERS } from '../data/referentiels'
 import { compresserImage } from '../lib/image'
@@ -40,7 +41,8 @@ function Prix({ p, className = '' }) {
 export function ProduitCard({ p }) {
   const Icone = ICONES[p.categorie] || Package
   return (
-    <Link to={`/produit/${p.id}`} className="card flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
+    <div className="card flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
+    <Link to={`/produit/${p.id}`} className="flex flex-1 flex-col">
       <div className="relative">
         <ImageStockee cle={p.photos?.[0]} alt={p.titre} className="aspect-[4/3] w-full" fallbackText={p.titre} />
         <span className="chip absolute left-2 top-2 bg-white/95 text-night"><Icone className="h-3.5 w-3.5" /> {CATEGORIES_PRODUIT[p.categorie]}</span>
@@ -53,6 +55,8 @@ export function ProduitCard({ p }) {
         <div className="mt-auto pt-3"><Prix p={p} /></div>
       </div>
     </Link>
+      <div className="px-4 pb-3"><ReactionsCarte type="produit" pubId={p.id} auteurId={p.entrepriseUserId} message={`Découvre ${p.entrepriseNom} et ses services sur MokeeWork : ${p.titre}`} /></div>
+    </div>
   )
 }
 
@@ -142,6 +146,7 @@ export function ProduitDetail() {
                 <a href={telLink(tel)} className="btn-ghost"><Phone className="h-5 w-5" /> {afficherTel(tel)}</a>
               </div>
             )}
+            {!proprio && <BoutonDiscuter genre="entreprise" cibleId={p.id} proUserId={p.entrepriseUserId} proNom={p.entrepriseNom} sujet={p.titre} lien={`/produit/${p.id}`} telephone={tel} />}
             <Link to={`/entreprise/${p.entrepriseId || p.entrepriseUserId}`} className="card flex items-center gap-3 p-4">
               <Store className="h-8 w-8 text-night" />
               <span className="min-w-0 flex-1"><b className="block truncate">{p.entrepriseNom}</b><span className="text-sm text-slate-600">Voir l’entreprise et ses autres annonces</span></span>

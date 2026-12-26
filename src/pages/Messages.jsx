@@ -13,11 +13,50 @@ import { waLink } from '../lib/utils'
 
 function infosAutre(db, c, moi) {
   const jeSuisClient = c.clientId === moi.id
-  const a = trouverArtisan(db, c.artisanId)
   const client = db.users.find((u) => u.id === c.clientId)
-  return jeSuisClient
-    ? { nom: c.artisanNom, sous: a?.metier, tel: a?.telephone, photoId: a?.photo, photoData: a?.photoData, lien: `/artisan/${c.artisanId}` }
-    : { nom: c.clientNom, sous: 'Client', tel: client?.telephone, photoData: client?.photo }
+  if (!jeSuisClient) return { nom: c.clientNom, sous: c.sujet ? `Client · ${c.sujet}` : 'Client', tel: client?.telephone, photoData: client?.photo }
+  if (c.genre && c.genre !== 'artisan') {
+    const pro = db.users.find((u) => u.id === c.artisanUserId)
+    return { nom: c.artisanNom, sous: c.sujet || (c.genre === 'formation' ? 'Centre de formation' : 'Entreprise'), tel: c.telephone || pro?.telephone, lien: c.lien }
+  }
+  const a = trouverArtisan(db, c.artisanId)
+  return { nom: c.artisanNom, sous: a?.metier, tel: a?.telephone, photoId: a?.photo, photoData: a?.photoData, lien: `/artisan/${c.artisanId}` }
+}
+
+// Messages prêts à envoyer (un toucher) : pour le client, et pour le professionnel qui répond
+function suggestions(db, c, moi) {
+  const jeSuisClient = c.clientId === moi.id
+  const prenomPro = String(c.artisanNom || '').split(' ')[0]
+  const prenomClient = String(c.clientNom || '').split(' ')[0]
+  const genre = c.genre || 'artisan'
+  if (jeSuisClient) {
+    if (genre === 'entreprise') return [
+      `Bonjour ${c.artisanNom}, je vous ai vu sur MokeeWork${c.sujet ? ` pour « ${c.sujet} »` : ''}. Est-ce toujours disponible ?`,
+      'Bonjour, pouvez-vous m’envoyer votre devis et vos conditions (prix, quantité, livraison) ?',
+      'Livrez-vous dans ma commune ? Quel est le délai ?',
+      'Merci, je suis intéressé(e). Comment passer commande ?',
+    ]
+    if (genre === 'formation') return [
+      `Bonjour, je vous ai vu sur MokeeWork. J’aimerais des informations sur la formation${c.sujet ? ` « ${c.sujet} »` : ''}.`,
+      'Quelles sont les dates, les horaires et le lieu de la formation ?',
+      'Quel est le prix et comment s’inscrire ?',
+      'Y a-t-il un certificat à la fin de la formation ?',
+    ]
+    const a = trouverArtisan(db, c.artisanId)
+    const metier = String(a?.metier || 'vos services').toLowerCase()
+    return [
+      `Bonjour ${prenomPro}, je vous ai vu sur MokeeWork. Vous proposez des services de ${metier} : j’ai besoin de vos services.`,
+      'Bonjour, pouvez-vous me faire un devis ? Je vous explique mon besoin.',
+      'Êtes-vous disponible cette semaine ? Je suis dans la commune de…',
+      'Pouvez-vous m’envoyer des photos de vos réalisations ?',
+    ]
+  }
+  return [
+    `Bonjour ${prenomClient}, merci pour votre message ! Je regarde votre demande et je reviens vers vous.`,
+    'Pouvez-vous me donner plus de détails (quantité, commune, date souhaitée) pour préparer le devis ?',
+    'Je vous envoie mon devis ici dans quelques minutes.',
+    'On peut continuer sur WhatsApp si vous préférez.',
+  ]
 }
 
 // ================= Liste des conversations =================
@@ -115,6 +154,7 @@ export function Conversation() {
                 <div className={`flex ${mien ? 'justify-end' : 'justify-start'}`}>
                   <div className={`max-w-[80%] rounded-2xl px-3 py-2 shadow-sm ${mien ? 'rounded-br-md bg-night text-white' : 'rounded-bl-md bg-white text-night'}`}>
                     {m.photo && <img src={m.photo} alt="Photo envoyée" className="mb-1 max-h-64 rounded-xl object-cover" />}
+                    {m.auto && <p className={`mb-0.5 text-[11px] font-bold ${mien ? 'text-slate-300' : 'text-cta'}`}>Réponse automatique</p>}
                     {m.texte && <p className="whitespace-pre-wrap break-words text-[15px]">{m.texte}</p>}
                     <p className={`mt-0.5 flex items-center justify-end gap-1 text-[11px] ${mien ? 'text-slate-300' : 'text-slate-400'}`}>
                       {heure(m.at)}
@@ -131,6 +171,14 @@ export function Conversation() {
       </div>
 
       <form onSubmit={envoyer} className="border-t border-slate-200 bg-white p-2" style={{ paddingBottom: 'max(.5rem, env(safe-area-inset-bottom))' }}>
+        {!texte && !photo && (msgs.length < 6 || !msgs.some((m) => m.from === moi.id)) && (
+          <div className="mx-auto mb-2 flex max-w-2xl gap-2 overflow-x-auto pb-1">
+            {suggestions(db, c, moi).map((s) => (
+              <button key={s} type="button" disabled={envoi} onClick={async () => { setEnvoi(true); try { await envoyerMessage(id, { texte: s }) } catch (x) { toast(x.message, 'err') } setEnvoi(false) }}
+                className="max-w-[17rem] shrink-0 rounded-2xl bg-brand-50 px-3 py-2 text-left text-xs font-semibold text-night ring-1 ring-brand/20 hover:bg-brand-100">{s}</button>
+            ))}
+          </div>
+        )}
         {photo && (
           <div className="mx-auto mb-2 flex max-w-2xl items-center gap-2">
             <img src={photo} alt="" className="h-14 w-14 rounded-lg object-cover" />

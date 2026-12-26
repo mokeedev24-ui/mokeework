@@ -552,6 +552,21 @@ export async function ouvrirConversation(artisanId) {
   })
 }
 
+// Discussion avec une entreprise (produit / service) ou un centre de formation
+export async function ouvrirConversationPro({ genre, cibleId, proUserId, proNom, sujet, lien, telephone }) {
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    if (!proUserId) erreur('Discussion indisponible pour cette publication : utilise WhatsApp ou l’appel.')
+    if (proUserId === moi.id) erreur('C’est ta propre publication.')
+    let c = d.conversations.find((x) => x.clientId === moi.id && x.genre === genre && meme(x.cibleId, cibleId))
+    if (!c) {
+      c = { id: uid('c'), genre, cibleId: String(cibleId), clientId: moi.id, clientNom: moi.nom, artisanId: null, artisanUserId: proUserId, artisanNom: proNom, sujet, lien, telephone: telephone || '', updatedAt: Date.now() }
+      d.conversations.unshift(c)
+    }
+    return c.id
+  })
+}
+
 export async function envoyerMessage(convId, { texte = '', photo = null }) {
   if (!texte.trim() && !photo) return
   const res = modifier((d) => {

@@ -113,23 +113,23 @@ export default function ArtisanProfile() {
         </div>
       </section>
 
-      <div className="bg-slate-50 pb-28 pt-8 md:pb-16">
+      <div className="bg-slate-50 pb-16 pt-8">
         <div className="container-x grid gap-6 lg:grid-cols-[1fr_340px]">
           <div className="space-y-6">
             <Bloc titre="À propos">
               <p className="text-[16px] leading-relaxed text-slate-700">{a.description}</p>
             </Bloc>
 
-            <Bloc titre="Services et prix">
+            <Bloc titre="Services">
               <ul className="divide-y divide-slate-100">
                 {a.services.map((s) => (
                   <li key={s.nom} className="flex items-center justify-between gap-4 py-3">
                     <span className="text-[15px]">{s.nom}</span>
-                    <span className="whitespace-nowrap font-extrabold">{fmt(s.prix, a.devise)}</span>
+                    {!monProfil && <button onClick={demander} className="whitespace-nowrap text-sm font-bold text-cta hover:underline">Voir le devis</button>}
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 text-xs text-slate-600">Prix indicatifs. Le prix final est confirmé avec l'artisan avant le début du travail. Les pièces et matériaux sont en plus, sauf mention contraire.</p>
+              <p className="mt-3 text-xs text-slate-600">Le prix se fixe sur devis, selon ton besoin : fais une demande, l’artisan te répond avec son devis.</p>
             </Bloc>
 
             <Bloc titre={`Réalisations (${galerie.length})`}>
@@ -191,9 +191,7 @@ export default function ArtisanProfile() {
 
           <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
             <div className="card p-5">
-              <p className="text-sm text-slate-600">À partir de</p>
-              <p className="text-3xl font-extrabold">{fmt(a.prix, a.devise)}</p>
-              <p className="text-sm text-slate-600">par {a.unite}</p>
+              {!monProfil && <button onClick={demander} className="btn-cta w-full !py-3 text-base"><ClipboardList className="h-5 w-5" /> Voir le devis</button>}
               {monProfil ? (
                 <div className="mt-4 space-y-2">
                   <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">C’est ton profil : les clients voient ici les boutons WhatsApp et Appeler.</p>
@@ -223,15 +221,6 @@ export default function ArtisanProfile() {
           </aside>
         </div>
 
-      </div>
-
-      {/* Barre d'action fixe sur mobile */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-3 backdrop-blur md:hidden" style={{ paddingBottom: 'max(.75rem, env(safe-area-inset-bottom))' }}>
-        {monProfil ? <Link to="/mes-metiers" className="btn-cta w-full">Gérer mes métiers</Link> : <div className="grid grid-cols-[auto_auto_1fr] gap-2">
-          <a href={telLink(a.telephone)} onClick={(ev) => avecCompte(ev)} className="btn-ghost !px-4" aria-label="Appeler"><Phone className="h-5 w-5" /></a>
-          {!monProfil && <button onClick={discuter} className="btn-ghost !px-4" aria-label="Discuter dans le chat"><MessageCircle className="h-5 w-5" /></button>}
-          <a href={waArtisan(a)} onClick={(ev) => avecCompte(ev, () => compter('clicsWa', a.id))} target="_blank" rel="noopener noreferrer" className="btn-cta !py-3.5 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
-        </div>}
       </div>
 
       {zoom != null && (

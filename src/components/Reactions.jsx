@@ -72,3 +72,31 @@ export function Reactions({ type, pubId, auteurId, message, lienId }) {
     </div>
   )
 }
+
+// Version compacte pour les cartes (accueil, listes) : aimer, commenter et partager sans ouvrir la publication
+export function ReactionsCarte({ type, pubId, auteurId, message, lienId }) {
+  const db = useDB()
+  const moi = useMoi()
+  const [com, setCom] = useState(false)
+  const [partage, setPartage] = useState(false)
+  const jaimes = (db.jaimes || []).filter((j) => j.type === type && String(j.pubId) === String(pubId))
+  const nbComs = (db.commentaires || []).filter((c) => c.type === type && String(c.pubId) === String(pubId)).length
+  const aime = moi && jaimes.some((j) => j.userId === moi.id)
+  const stop = (f) => (e) => { e.preventDefault(); e.stopPropagation(); f() }
+  const aimer = async () => {
+    if (!moi) return toast('Connecte-toi pour aimer cette publication.')
+    try { await basculerJaime(type, pubId) } catch (e) { toast(e.message, 'err') }
+  }
+  const btn = 'flex items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-bold hover:bg-slate-50'
+  return (
+    <>
+      <div className="mt-3 grid grid-cols-3 gap-1 border-t border-slate-100 pt-2">
+        <button onClick={stop(aimer)} aria-pressed={Boolean(aime)} className={`${btn} ${aime ? 'text-rouge-700' : 'text-slate-600'}`}><Heart className={`h-4 w-4 ${aime ? 'fill-current' : ''}`} /> J’aime{jaimes.length > 0 && ` ${jaimes.length}`}</button>
+        <button onClick={stop(() => setCom(true))} className={`${btn} text-slate-600`}><MessageCircle className="h-4 w-4" /> Commenter{nbComs > 0 && ` ${nbComs}`}</button>
+        <button onClick={stop(() => setPartage(true))} className={`${btn} text-slate-600`}><Share2 className="h-4 w-4" /> Partager</button>
+      </div>
+      {com && <Modal titre="Commentaires" onClose={() => setCom(false)}><Reactions type={type} pubId={pubId} auteurId={auteurId} message={message} lienId={lienId} /></Modal>}
+      {partage && <Modal titre="Partager" onClose={() => setPartage(false)}><BlocPartage compact lien={lienPartage(type, lienId || pubId)} message={message} /></Modal>}
+    </>
+  )
+}

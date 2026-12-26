@@ -37,7 +37,13 @@ function enumerer(d, col) {
     for (const [k, v] of Object.entries(d[col] || {})) if (k !== 'invite' && v != null && !(col === 'artisanPatch' && /^\d+$/.test(k))) m.set(String(k), v)
     return m
   }
-  for (const x of d[col] || []) if (x && x.id != null && !x.demo && !String(x.id).includes('_demo')) m.set(String(x.id), x)
+  for (const x of d[col] || []) {
+    if (!x || x.id == null || x.demo || String(x.id).includes('_demo')) continue
+    // Données des comptes de test : seul le compte de test lui-même les envoie
+    const auteur = String(x.proprietaireId || x.entrepriseUserId || x.formateurUserId || '')
+    if (auteur.startsWith('u_test_') && auteur !== etat.uid) continue
+    m.set(String(x.id), x)
+  }
   return m
 }
 const COLLECTIONS = [...TABLEAUX, ...DICOS, 'parametres']

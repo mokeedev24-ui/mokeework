@@ -50,8 +50,10 @@ export function enrichirArtisan(a0, db) {
   const total = (a.note || 0) * baseN + avisUsers.reduce((s, r) => s + r.note, 0)
   const user = db.users.find((u) => meme(u.artisanId, a.id) || (a.proprietaireId && u.id === a.proprietaireId))
   // Badge Vérifié : pièce d'identité + photo fournies ET contrôle validé
-  const documentsOk = a.custom ? Boolean(a.pieceIdentite && a.photoData) : true
-  let verifie = documentsOk && (a.custom ? Boolean(p.verifieAdmin) : (p.verifieAdmin ?? a.verifie))
+  // Dossier de vérification approuvé par l'admin = documents reçus et contrôlés
+  const approuve = a.custom && ['approuvee'].includes(user?.verifications?.artisan?.statut)
+  const documentsOk = a.custom ? Boolean(approuve || (a.pieceIdentite && a.photoData)) : true
+  let verifie = documentsOk && (a.custom ? Boolean(p.verifieAdmin ?? approuve) : (p.verifieAdmin ?? a.verifie))
   // Métier ajouté : même personne, donc même badge « Vérifié » que la fiche principale
   if (a.principalId) { const pr = [...ARTISANS, ...db.artisansCustom].find((x) => meme(x.id, a.principalId)); if (pr && !pr.principalId) verifie = enrichirArtisan(pr, db).verifie }
   return {

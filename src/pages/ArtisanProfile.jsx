@@ -10,7 +10,7 @@ import { PremiumBadge, toast, dateCourte } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
 import { estMasque, trouverArtisan, artisansVisibles, positionReference, distanceArtisan, idPartageArtisan, MESSAGES_PARTAGE } from '../services/selectors'
 import { formatKm } from '../services/geo'
-import { ouvrirConversation, compter } from '../services/api'
+import { ouvrirConversation, compter, estAdmin } from '../services/api'
 import Img from '../components/Img'
 import Stars from '../components/Stars'
 import ArtisanCard from '../components/ArtisanCard'
@@ -37,7 +37,8 @@ export default function ArtisanProfile() {
   const { fmt } = useMonnaie()
   const aId = a?.id
   useEffect(() => { if (aId != null && String(moi?.artisanId) !== String(aId)) compter('vuesArtisan', aId) }, [aId]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!a || a.banni || estMasque('artisan', a.id) || (a.enAttente && a.userId !== moi?.id)) return <NotFound />
+  const voitTout = estAdmin(moi) || (moi && (moi.id === a?.userId || moi.id === a?.proprietaireId || String(moi.artisanId) === String(a?.id)))
+  if (!a || (!voitTout && (a.banni || estMasque('artisan', a.id) || a.enAttente))) return <NotFound />
   if (moi && (db.blocages[moi.id] || []).some((x) => String(x) === String(a.id))) {
     return (
       <section className="bg-slate-50 py-20"><div className="container-x max-w-md text-center">
@@ -68,6 +69,7 @@ export default function ArtisanProfile() {
 
   return (
     <>
+      {a.enAttente && voitTout && <p className="bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-900">Ce profil n’est pas encore visible par le public{estAdmin(moi) ? ' : utilise « Mettre en ligne » dans Administration > Artisans.' : ' : il passera en ligne tout seul dans quelques secondes.'}</p>}
       <section className="relative bg-night text-white">
         <div className="container-x pb-8 pt-5">
           <div className="mt-3 grid gap-6 md:grid-cols-[300px_1fr] md:items-end lg:grid-cols-[360px_1fr]">

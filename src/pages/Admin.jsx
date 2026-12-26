@@ -8,6 +8,7 @@ import AdminJournal from './AdminJournal'
 import { Badge, Onglets, Modal, Vide, toast, dateHeure, PremiumBadge } from '../components/ui'
 import Img from '../components/Img'
 import { useDB, useMoi, reinitialiser } from '../services/db'
+import { publierParAdmin, synchroniserMaintenant } from '../services/sync'
 import { tousLesArtisans, trouverArtisan, STATUTS_DEMANDE, STATUTS_PAIEMENT, METHODES } from '../services/selectors'
 import { adminVerifierArtisan, adminBannirUtilisateur, adminTraiterSignalement, confirmerPaiement, refuserPaiement, afficherTel } from '../services/api'
 import { norm } from '../lib/utils'
@@ -119,10 +120,12 @@ function Tableau() {
                     {a.premium ? <PremiumBadge /> : <span className="chip bg-slate-100 text-slate-600">Gratuit</span>}
                     {a.verifie ? <span className="chip bg-brand text-white"><BadgeCheck className="h-3 w-3" /> Vérifié</span> : <span className="chip bg-amber-50 text-amber-700">{a.documentsOk ? 'Documents reçus' : 'Documents manquants'}</span>}
                     {a.banni && <span className="chip bg-rouge text-white">Banni</span>}
+                    {a.custom && a.enAttente && a.statut !== 'cassee' && <span className="chip bg-amber-100 text-amber-800">Pas encore en ligne</span>}
                   </div>
                 </div>
                 <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                   <button onClick={() => setDocs(a)} className="btn-ghost !p-2.5" aria-label="Voir les documents et réalisations"><Eye className="h-4 w-4" /></button>
+                  {a.custom && a.enAttente && a.statut !== 'cassee' && <button onClick={async () => { try { await publierParAdmin('artisansCustom', a.id); await synchroniserMaintenant(); toast('Profil en ligne pour tout le monde ✔') } catch (e) { toast(e.message, 'err') } }} className="btn-cta !px-3 !py-2 text-sm">Mettre en ligne</button>}
                   <button disabled={!a.documentsOk} onClick={() => { adminVerifierArtisan(a.id, !a.verifie); toast(a.verifie ? 'Badge retiré' : 'Artisan vérifié') }} className={`btn !px-3 !py-2 text-sm ${a.verifie ? 'bg-slate-100 text-slate-600' : 'bg-brand text-white'}`} title={a.documentsOk ? '' : 'Pièce d’identité + photo nécessaires'}>
                     <BadgeCheck className="h-4 w-4" /> {a.verifie ? 'Retirer' : 'Vérifier'}
                   </button>

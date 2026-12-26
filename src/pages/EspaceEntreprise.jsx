@@ -11,7 +11,7 @@ import PartagerPublication from '../components/PartagerPublication'
 import { lienPartage } from './LienPartage'
 import { EditeurPhotosEntreprise } from '../components/Realisations'
 import { useDB, useMoi } from '../services/db'
-import { STATUTS_CANDIDATURE } from '../services/selectors'
+import { STATUTS_CANDIDATURE, MESSAGES_PARTAGE } from '../services/selectors'
 import { modifierOffre, changerStatutOffre, dupliquerOffre, majProfil } from '../services/api'
 import { useMonnaie } from '../lib/monnaie'
 import { waLink } from '../lib/utils'
@@ -145,7 +145,7 @@ export function OutilsOffre({ e, nCandidats }) {
         {e.statut === 'pause' && <button onClick={() => faire(() => changerStatutOffre(e.id, 'publiee'), 'Offre de nouveau en ligne')} className="btn-ghost !px-3 !py-1.5 text-xs"><Play className="h-3.5 w-3.5" /> Reprendre</button>}
         {['publiee', 'pause'].includes(e.statut) && <button onClick={() => faire(() => changerStatutOffre(e.id, 'cloturee'), 'Offre clôturée')} className="btn-ghost !px-3 !py-1.5 text-xs"><Archive className="h-3.5 w-3.5" /> Clôturer</button>}
         {e.statut === 'publiee' && <Link to={`/offre/${e.id}`} className="btn-ghost !px-3 !py-1.5 text-xs"><Eye className="h-3.5 w-3.5" /> Voir</Link>}
-        {e.statut === 'publiee' && <PartagerPublication type="offre" id={e.id} message={`Nous recrutons : ${e.titre} chez ${e.entreprise}`} />}
+        {e.statut === 'publiee' && <PartagerPublication type="offre" id={e.id} message={`${MESSAGES_PARTAGE.entreprise} – nous recrutons : ${e.titre}`} />}
         <ActionsPublication type="offre" item={e} />
         <a href={waLink('', `Nous recrutons : ${e.titre} chez ${e.entreprise}. Postulez sur MokeeWork : ${lienPartage('offre', e.id)}`)} target="_blank" rel="noopener noreferrer" className="btn-ghost !px-3 !py-1.5 text-xs"><Share2 className="h-3.5 w-3.5" /> Partager</a>
       </div>

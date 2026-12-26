@@ -12,7 +12,7 @@ import JobCard, { CompanyLogo } from '../components/JobCard'
 import FavButton from '../components/FavButton'
 import { ImageStockee } from '../components/Realisations'
 import { useDB, useMoi } from '../services/db'
-import { trouverEmploi, entreprisePublique, entrepriseDeLOffre, dejaPostule, estMasque } from '../services/selectors'
+import { trouverEmploi, entreprisePublique, entrepriseDeLOffre, dejaPostule, estMasque, MESSAGES_PARTAGE } from '../services/selectors'
 import { compter } from '../services/api'
 import { useMonnaie } from '../lib/monnaie'
 import { ilYA, waLink } from '../lib/utils'
@@ -121,7 +121,7 @@ export function Offre() {
         )}
 
         <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /> Un vrai employeur ne demande jamais d'argent pour un emploi. <Link to="/securite" className="font-bold underline">Nos conseils</Link></p>
-        <Reactions type="offre" pubId={e.id} auteurId={e.entrepriseUserId} message={`${e.titre} – offre d’emploi sur MokeeWork`} />
+        <Reactions type="offre" pubId={e.id} auteurId={e.entrepriseUserId} message={moi?.id === e.entrepriseUserId ? `${MESSAGES_PARTAGE.entreprise} – nous recrutons : ${e.titre}` : `Découvre cette offre d’emploi sur MokeeWork : ${e.titre} chez ${e.entreprise}`} />
         <SignalerBloquer cible="offre" cibleId={e.id} nom={`l’offre « ${e.titre} »`} />
       </div>
 

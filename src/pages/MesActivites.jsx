@@ -15,7 +15,7 @@ import PartagerPublication from '../components/PartagerPublication'
 import { EditeurPhotosEntreprise, EditeurRealisations, ImageStockee } from '../components/Realisations'
 import { BlocPartage } from '../components/Partage'
 import { useDB, useMoi } from '../services/db'
-import { entreprisesDe, metiersDe, entreprisePublique, STATUTS_VALIDATION, STATUTS_CANDIDATURE } from '../services/selectors'
+import { entreprisesDe, metiersDe, entreprisePublique, STATUTS_VALIDATION, STATUTS_CANDIDATURE, idPartageArtisan, MESSAGES_PARTAGE } from '../services/selectors'
 import { creerEntreprise, supprimerEntrepriseEnAttente, ajouterMetier, supprimerMetierEnAttente, tarifPour, afficherTel } from '../services/api'
 import { TYPES_PHOTOS_ENTREPRISE } from '../data/entreprises'
 import { METIERS, QUARTIERS } from '../data/referentiels'
@@ -295,7 +295,7 @@ export function MesMetiers() {
                 </Link>
                 <div className="mt-1 flex flex-wrap items-center gap-2 px-1">
                   {a.statut === 'cassee' && <span className="chip bg-slate-200 text-slate-700">Cassée – visible seulement par toi</span>}
-                  {a.statut === 'validee' && <PartagerPublication type="artisan" id={a.id} message={`Découvre mon travail de ${a.metier.toLowerCase()} sur MokeeWork`} />}
+                  {(a.statut === 'validee' || idPartageArtisan(db, a) !== a.id) && <PartagerPublication type="artisan" id={idPartageArtisan(db, a)} message={MESSAGES_PARTAGE.artisan} />}
                   <ActionsPublication type="metier" item={a} />
                 </div>
               </li>

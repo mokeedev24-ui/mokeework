@@ -25,7 +25,14 @@ function artisanReel(p) {
   }
 }
 function artisansReels(db) {
-  const locaux = new Set(db.users.map((u) => u.id))
+  // La carte publique de l'artisan approuvé ne s'efface que si sa fiche MokeeWork est vraiment en ligne
+  const locaux = new Set()
+  for (const a of db.artisansCustom || []) {
+    if (a.statut !== 'validee' || a.demo) continue
+    if (a.proprietaireId) locaux.add(a.proprietaireId)
+    const u = db.users.find((x) => meme(x.artisanId, a.id))
+    if (u) locaux.add(u.id)
+  }
   return (getReels().profils || []).filter((p) => p.type === 'artisan' && !locaux.has(p.userId)).sort((a, b) => (b.approuveLe || 0) - (a.approuveLe || 0)).map(artisanReel)
 }
 
@@ -114,7 +121,7 @@ export function tousLesEmplois(db) {
   return [...custom, ...reelles, ...base.map((e) => (retirees.has(e.entreprise) ? { ...e, retireDemo: true } : e))]
 }
 function offresReelles(db, now = Date.now()) {
-  const locaux = new Set(db.emploisCustom.map((e) => String(e.id)))
+  const locaux = new Set(db.emploisCustom.filter((e) => ['publiee', 'pause', 'cloturee'].includes(e.statut)).map((e) => String(e.id)))
   return (getReels().offres || []).filter((o) => !locaux.has(idLocal(o.id))).map((o) => ({
     ...o, reel: true, verifie: true, entrepriseUserId: null, entrepriseId: undefined, competences: Array.isArray(o.competences) ? o.competences : decouper(o.competences),
     joursDepuis: o.publieLe ? Math.max(0, Math.floor((now - o.publieLe) / JOUR)) : 0,
@@ -258,7 +265,7 @@ export function etatFormation(db, f, now = Date.now()) {
 }
 
 export function toutesFormations(db) {
-  const locaux = new Set((db.formations || []).map((f) => String(f.id)))
+  const locaux = new Set((db.formations || []).filter((f) => ['publiee', 'pause', 'terminee'].includes(f.statut)).map((f) => String(f.id)))
   const reelles = (getReels().formations || []).filter((f) => !locaux.has(idLocal(f.id))).map((f) => ({ ...f, reel: true, verifie: true, formateurUserId: null, programme: Array.isArray(f.programme) ? f.programme : [] }))
   // Chaque centre réel avec une formation en ligne retire un centre d'exemple
   const nb = new Set([...reelles.filter((f) => ['publiee', 'pause'].includes(f.statut)).map((f) => f.demande),
@@ -326,3 +333,18 @@ export function produitsPublies(db) {
 }
 export const trouverProduit = (db, id) => tousLesProduits(db).find((p) => String(p.id) === String(id)) || null
 export const produitsDe = (db, userId) => tousLesProduits(db).filter((p) => p.entrepriseUserId === userId).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+
+// Lien de partage d'un artisan : sa fiche si elle est en ligne, sinon sa carte publique approuvée (toujours visible par tous)
+export function idPartageArtisan(db, a) {
+  if (!a) return ''
+  if (a.reel || a.statut === 'validee' || !a.custom) return a.id
+  const uid = a.proprietaireId || db.users.find((u) => meme(u.artisanId, a.id))?.id
+  const carte = uid && (getReels().profils || []).find((p) => p.type === 'artisan' && p.userId === uid)
+  return carte ? carte.id : a.id
+}
+// Textes de partage selon le genre de compte
+export const MESSAGES_PARTAGE = {
+  artisan: 'Découvre mes activités et mes réalisations d’artisan sur MokeeWork',
+  entreprise: 'Découvre les activités, les réalisations et les services de mon entreprise sur MokeeWork',
+  formation: 'Découvre les formations de mon centre de formation sur MokeeWork',
+}

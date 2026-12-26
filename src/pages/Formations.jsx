@@ -17,7 +17,7 @@ import { useDB, useMoi } from '../services/db'
 import SignalerBloquer from '../components/SignalerBloquer'
 import { Reactions } from '../components/Reactions'
 import { estExemple, indisponible } from '../lib/exemple'
-import { estMasque, formationsVisibles, trouverFormation, etatFormation, formateurDe, monInscription, STATUTS_INSCRIPTION, lienFormation } from '../services/selectors'
+import { estMasque, formationsVisibles, trouverFormation, etatFormation, formateurDe, monInscription, STATUTS_INSCRIPTION, lienFormation, MESSAGES_PARTAGE } from '../services/selectors'
 import { BlocPartage } from '../components/Partage'
 import { exigerCompte } from '../lib/compte'
 import { inscrireFormation, annulerInscriptionFormation, publierFormation, modifierFormation, compter, afficherTel } from '../services/api'
@@ -364,7 +364,7 @@ export function FormationDetail() {
             </div>
           )}
           <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /> L'inscription sur MokeeWork est gratuite. Si quelqu'un te demande de l'argent pour t'inscrire, signale-le à {SITE.email}.</p>
-          <Reactions type="formation" pubId={f.id} auteurId={f.formateurUserId} message={`${f.titre} – formation sur MokeeWork`} />
+          <Reactions type="formation" pubId={f.id} auteurId={f.formateurUserId} message={proprietaire ? `${MESSAGES_PARTAGE.formation} : ${f.titre}` : `Découvre cette formation sur MokeeWork : ${f.titre}`} />
           {!proprietaire && <SignalerBloquer cible="formation" cibleId={f.id} nom={`la formation « ${f.titre} »`} />}
         </aside>
       </div>

@@ -8,7 +8,7 @@ import MiniMap from '../components/MiniMap'
 import SignalerBloquer from '../components/SignalerBloquer'
 import { PremiumBadge, toast, dateCourte } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
-import { estMasque, trouverArtisan, artisansVisibles, positionReference, distanceArtisan } from '../services/selectors'
+import { estMasque, trouverArtisan, artisansVisibles, positionReference, distanceArtisan, idPartageArtisan, MESSAGES_PARTAGE } from '../services/selectors'
 import { formatKm } from '../services/geo'
 import { ouvrirConversation, compter } from '../services/api'
 import Img from '../components/Img'
@@ -63,7 +63,8 @@ export default function ArtisanProfile() {
   }
   const demander = () => estExemple(a) ? indisponible('artisan') : nav(moi ? `/demande?artisan=${a.id}` : `/bienvenue?suite=${encodeURIComponent(`/demande?artisan=${a.id}`)}`)
 
-  const partage = waLink('', `Regarde ce ${a.metier.toLowerCase()} sur MokeeWork : ${a.nom} – ${lienPartage('artisan', a.id)}`)
+  const idPartage = idPartageArtisan(db, a)
+  const partage = waLink('', `Découvre cet artisan et ses réalisations sur MokeeWork : ${a.nom} – ${lienPartage('artisan', idPartage)}`)
 
   return (
     <>
@@ -145,7 +146,7 @@ export default function ArtisanProfile() {
               {!galerie.length && <p className="text-sm text-slate-600">Pas encore de photos de travaux.</p>}
             </Bloc>
 
-            <Reactions type="artisan" pubId={a.id} auteurId={a.userId} message={monProfil ? `Découvre mon travail de ${String(a.metier).toLowerCase()} sur MokeeWork` : `${a.nom} – ${a.metier} sur MokeeWork`} />
+            <Reactions type="artisan" pubId={a.id} auteurId={a.userId} lienId={idPartage} message={monProfil ? MESSAGES_PARTAGE.artisan : `Découvre cet artisan et ses réalisations sur MokeeWork : ${a.nom}`} />
             <Bloc titre="Localisation">
               <MiniMap coords={a.coords} quartier={a.quartier} distance={km != null && db.position ? formatKm(km) : null} />
             </Bloc>
@@ -194,7 +195,7 @@ export default function ArtisanProfile() {
               {monProfil ? (
                 <div className="mt-4 space-y-2">
                   <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">C’est ton profil : les clients voient ici les boutons WhatsApp et Appeler.</p>
-                  <PartagerPublication type="artisan" id={a.id} petit={false} libelle="Partager mon profil" message={`Découvre mon travail de ${String(a.metier).toLowerCase()} sur MokeeWork`} />
+                  <PartagerPublication type="artisan" id={idPartage} petit={false} libelle="Partager mon profil" message={MESSAGES_PARTAGE.artisan} />
                 </div>
               ) : (<>
               <a href={waArtisan(a)} onClick={(ev) => avecCompte(ev, () => compter('clicsWa', a.id))} target="_blank" rel="noopener noreferrer" className="btn-cta mt-4 w-full !py-4 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>

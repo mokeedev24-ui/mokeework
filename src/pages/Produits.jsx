@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Package, Search, MapPin, Truck, Phone, BadgeCheck, Plus, Camera, X, Loader2, Pause, Play, Trash2, RefreshCw, ShieldCheck, Star, Store, Home as IconeMaison, Wrench, Pencil } from 'lucide-react'
 import { useDB, useMoi } from '../services/db'
-import { produitsPublies, trouverProduit, produitsDe, entreprisePublique } from '../services/selectors'
+import { produitsPublies, trouverProduit, produitsDe, entreprisePublique, MESSAGES_PARTAGE } from '../services/selectors'
 import { creerProduit, modifierProduit, changerStatutProduit, supprimerProduit, republierProduit, adminRetirerProduit, CATEGORIES_PRODUIT, UNITES_PRODUIT, afficherTel } from '../services/api'
 import { ImageStockee } from '../components/Realisations'
 import { WhatsAppIcon } from '../components/Icons'
@@ -148,7 +148,7 @@ export function ProduitDetail() {
               {ent?.verifiee !== false && <BadgeCheck className="h-5 w-5 text-brand" />}
             </Link>
             <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><ShieldCheck className="mr-1 inline h-4 w-4" /> Ne payez jamais avant d’avoir vu le produit ou visité le bien. MokeeWork ne prend aucun paiement à la place de l’entreprise.</p>
-            <Reactions type="produit" pubId={p.id} auteurId={p.entrepriseUserId} message={`${p.titre} – ${p.entrepriseNom}`} />
+            <Reactions type="produit" pubId={p.id} auteurId={p.entrepriseUserId} message={proprio ? MESSAGES_PARTAGE.entreprise : `Découvre ${p.entrepriseNom} et ses services sur MokeeWork : ${p.titre}`} />
             {!proprio && <SignalerBloquer cible="produit" cibleId={p.id} nom={`l’annonce « ${p.titre} »`} />}
           </div>
         </div>
@@ -282,7 +282,7 @@ export function MesProduits() {
                 <p className="text-sm"><Prix p={p} /></p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {p.statut === 'attente_paiement' && <Link to={`/paiement?objet=produit&ref=${p.id}`} className="btn-cta !px-3 !py-1.5 text-sm">Publier</Link>}
-                  {p.statut === 'publiee' && <PartagerPublication type="produit" id={p.id} petit={false} message={`${p.titre} – ${p.entrepriseNom}`} />}
+                  {p.statut === 'publiee' && <PartagerPublication type="produit" id={p.id} petit={false} message={MESSAGES_PARTAGE.entreprise} />}
                   {p.statut === 'publiee' && <button onClick={() => action(() => changerStatutProduit(p.id, 'pause'), 'Annonce en pause')} className="btn-ghost !px-3 !py-1.5 text-sm"><Pause className="h-4 w-4" /> Pause</button>}
                   {p.statut === 'pause' && <button onClick={() => action(() => changerStatutProduit(p.id, 'publiee'), 'Annonce remise en ligne')} className="btn-ghost !px-3 !py-1.5 text-sm"><Play className="h-4 w-4" /> Remettre en ligne</button>}
                   {p.statut === 'expiree' && <button onClick={() => action(async () => { const c = await republierProduit(p.id); nav(`/paiement?objet=produit&ref=${c.id}`) })} className="btn-ghost !px-3 !py-1.5 text-sm"><RefreshCw className="h-4 w-4" /> Republier</button>}

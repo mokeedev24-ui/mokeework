@@ -419,6 +419,18 @@ function regle($col, $id, $ancien, $nouveau, $m) {
         $enLigne = ['emploisCustom' => ['publiee', 'pause', 'cloturee', 'expiree'], 'artisansCustom' => ['validee'], 'formations' => ['publiee', 'pause', 'terminee'], 'entreprises' => ['validee'], 'produits' => ['publiee', 'pause', 'expiree']][$col];
         $objet = ['emploisCustom' => 'offre', 'artisansCustom' => 'metier', 'formations' => 'formation', 'entreprises' => null, 'produits' => 'produit'][$col];
         $etaitEnLigne = $ancien && in_array($ancien['statut'] ?? '', $enLigne, true);
+        // Lancement (MokeePay en test) : une publication restée « en attente de paiement » d'un compte vérifié passe en ligne d'elle-même
+        if (!$m['test'] && !modePayant() && $col !== 'entreprises' && ($nouveau['statut'] ?? '') === 'attente_paiement' && !($ancien && ($ancien['statut'] ?? '') === 'cassee')) {
+          $u0 = lire('users', $m['uid']) ?: [];
+          $cleV = $col === 'artisansCustom' ? 'artisan' : ($col === 'formations' ? 'formation' : 'entreprise:' . (($nouveau['entrepriseId'] ?? '') ?: 'principale'));
+          if ($col === 'produits') $cleV = 'entreprise:principale';
+          if (verificationApprouvee($u0, $cleV) || verificationApprouvee($u0, preg_replace('/:.*/', ':principale', $cleV))) {
+            $nouveau['statut'] = $enLigne[0];
+            $nouveau['publieLe'] = $nouveau['publieLe'] ?? (int) (microtime(true) * 1000);
+            if (in_array($col, ['emploisCustom', 'produits'], true) && empty($nouveau['expireLe'])) $nouveau['expireLe'] = (int) (microtime(true) * 1000) + 30 * 86400000;
+            $nouveau['publieGratuitLancement'] = true;
+          }
+        }
         // Pendant le lancement (MokeePay en test) : publication gratuite et illimitée pour les comptes vérifiés
         if (in_array($nouveau['statut'] ?? '', $enLigne, true) && !$etaitEnLigne && !$m['test'] && !modePayant()) {
           $u0 = lire('users', $m['uid']) ?: [];
@@ -628,6 +640,14 @@ switch ($action) {
     if (!$m['admin']) erreur('Réservé à l’administrateur.', 403);
     $l = base()->query('SELECT r.n, r.uid, r.col, r.id, r.raison, r.at, c.email, (SELECT json_extract(data, \'$.statut\') FROM enreg e WHERE e.col = r.col AND e.id = r.id) AS statut_serveur, (r.data IS NOT NULL) AS a_donnees FROM refus r LEFT JOIN comptes c ON c.uid = r.uid ORDER BY r.n DESC LIMIT 300')->fetchAll();
     repondre(['refus' => $l]);
+  }
+  case 'admin_publications': {
+    // Toutes les publications réelles enregistrées sur le serveur, avec leur statut et leur auteur
+    $m = moi() ?: erreur('Connecte-toi.', 401);
+    if (!$m['admin']) erreur('Réservé à l’administrateur.', 403);
+    $l = base()->query("SELECT e.col, e.id, json_extract(e.data, '$.statut') AS statut, COALESCE(json_extract(e.data, '$.metier'), json_extract(e.data, '$.titre'), json_extract(e.data, '$.nom')) AS titre, COALESCE(json_extract(e.data, '$.nom'), json_extract(e.data, '$.entrepriseNom'), json_extract(e.data, '$.formateurNom')) AS auteur, e.proprio, c.email, e.maj FROM enreg e LEFT JOIN comptes c ON c.uid = e.proprio WHERE e.col IN ('artisansCustom','emploisCustom','produits','formations') AND e.data IS NOT NULL ORDER BY e.maj DESC LIMIT 500")->fetchAll();
+    $comptes = base()->query("SELECT c.uid, c.email, (SELECT COUNT(*) FROM enreg e WHERE e.proprio = c.uid AND e.col IN ('artisansCustom','emploisCustom','produits','formations') AND e.data IS NOT NULL) AS publications, (SELECT MAX(s.vu) FROM sessions s WHERE s.uid = c.uid) AS derniere_session FROM comptes c ORDER BY c.cree DESC LIMIT 300")->fetchAll();
+    repondre(['publications' => $l, 'comptes' => $comptes]);
   }
   case 'admin_publier': {
     // L'administrateur met en ligne une publication bloquée (artisan, offre, produit, formation)

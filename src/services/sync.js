@@ -183,7 +183,26 @@ export async function tirer() {
 // Après la connexion : récupérer tout ce qui concerne ce compte, puis envoyer ce que le téléphone avait déjà (ancien compte)
 export async function apresConnexion() {
   etat.curseur = 0; etat.migration = true; sauverEtat()
-  try { await tirer(); await pousser() } finally { etat.migration = false; sauverEtat() }
+  try { await tirer(); renvoyerMesPublications(); await pousser() } finally { etat.migration = false; sauverEtat() }
+}
+
+// Oublie l'empreinte de ses propres publications : le prochain envoi les renvoie au serveur
+const AUTEUR = { artisansCustom: ['proprietaireId'], emploisCustom: ['entrepriseUserId'], produits: ['entrepriseUserId'], formations: ['formateurUserId'], entreprises: ['proprietaireId'] }
+export function renvoyerMesPublications() {
+  const uid = etat.uid
+  if (!uid) return
+  try {
+    const d = getDB()
+    const moi = (d.users || []).find((u) => u.id === uid)
+    if (moi && etat.vus.users) delete etat.vus.users[uid]
+    for (const [col, champs] of Object.entries(AUTEUR)) {
+      for (const x of d[col] || []) {
+        const aMoi = champs.some((c) => x[c] === uid) || (col === 'artisansCustom' && moi && String(moi.artisanId) === String(x.id))
+        if (aMoi && etat.vus[col]) delete etat.vus[col][String(x.id)]
+      }
+    }
+    sauverEtat()
+  } catch { /* base pas prête */ }
 }
 
 // ---------- Démarrage : envoi automatique + lecture régulière ----------
@@ -193,6 +212,8 @@ export function demarrerSync() {
   demarre = true
   // À chaque ouverture du site, les publications refusées sont renvoyées une fois
   for (const col of Object.keys(etat.vus || {})) for (const [id, v] of Object.entries(etat.vus[col])) if (String(v).startsWith('refus:')) delete etat.vus[col][id]
+  // … et le compte renvoie toujours ses propres publications : elles finissent sur le serveur, même envoyées avant la base commune
+  renvoyerMesPublications()
   sauverEtat()
   surModification(planifier)
   const cycle = async () => { try { await pousser(); await tirer() } catch { /* hors ligne : on réessaie */ } }
@@ -214,6 +235,7 @@ export async function chargerMode() {
 export const mesRefus = () => (etat.refus || []).filter((r) => Date.now() - r.at < 7 * 86400000)
 export const oublierRefus = (col, id) => { etat.refus = (etat.refus || []).filter((r) => !(r.col === col && r.id === id)); sauverEtat() }
 export const journalRefus = () => appel('admin_refus')
+export const publicationsServeur = () => appel('admin_publications')
 export const publierParAdmin = (col, id) => appel('admin_publier', { method: 'POST', body: { col, id } })
 
 // ---------- Fichiers (photos, CV) ----------

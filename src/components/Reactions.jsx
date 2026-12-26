@@ -8,7 +8,7 @@ import { toast, dateHeure, Modal } from './ui'
 import { lienPartage } from '../pages/LienPartage'
 
 // « J'aime » + commentaires d'une publication (visibles par tous, partagés via la base de données)
-export function Reactions({ type, pubId, auteurId, message }) {
+export function Reactions({ type, pubId, auteurId, message, lienId }) {
   const db = useDB()
   const moi = useMoi()
   const [texte, setTexte] = useState('')
@@ -45,7 +45,7 @@ export function Reactions({ type, pubId, auteurId, message }) {
       </div>
       {partage && (
         <Modal titre="Partager" onClose={() => setPartage(false)}>
-          <BlocPartage compact lien={lienPartage(type, pubId)} message={message} />
+          <BlocPartage compact lien={lienPartage(type, lienId || pubId)} message={message} />
         </Modal>
       )}
       {visibles.length > 0 && (

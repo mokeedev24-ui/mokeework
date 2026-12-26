@@ -283,6 +283,36 @@ function modePayant() {
   }
   return $p = false;
 }
+// Lancement (MokeePay en test) : le serveur met lui-même en ligne les publications « en attente de paiement »
+// des comptes vérifiés, sans attendre que la personne rouvre MokeeWork (au plus une fois toutes les 2 minutes)
+function publierEnAttenteLancement($force = false) {
+  if (modePayant()) return 0;
+  $marque = dossierPrive('mokeework-base') . '/dernier-lancement.txt';
+  if (!$force && is_readable($marque) && (int) file_get_contents($marque) > time() - 120) return 0;
+  @file_put_contents($marque, (string) time());
+  $enLigne = ['artisansCustom' => 'validee', 'emploisCustom' => 'publiee', 'formations' => 'publiee', 'produits' => 'publiee'];
+  $st = base()->query("SELECT col, id, data, proprio FROM enreg WHERE col IN ('artisansCustom','emploisCustom','formations','produits') AND json_extract(data, '$.statut') = 'attente_paiement'");
+  $n = 0;
+  foreach ($st->fetchAll() as $r) {
+    $d = json_decode($r['data'], true);
+    if (!is_array($d)) continue;
+    $uid = explode(',', (string) $r['proprio'])[0] ?: (proprietaires($r['col'], $r['id'], $d)[0] ?? '');
+    $u = $uid ? lire('users', $uid) : null;
+    if (!$u) continue;
+    $cleV = $r['col'] === 'artisansCustom' ? 'artisan' : ($r['col'] === 'formations' ? 'formation' : 'entreprise:' . (($d['entrepriseId'] ?? '') ?: 'principale'));
+    if (!verificationApprouvee($u, $cleV) && !verificationApprouvee($u, preg_replace('/:.*/', ':principale', $cleV))) continue;
+    $d['statut'] = $enLigne[$r['col']];
+    $d['publieLe'] = $d['publieLe'] ?? (int) (microtime(true) * 1000);
+    if (in_array($r['col'], ['emploisCustom', 'produits'], true) && empty($d['expireLe'])) $d['expireLe'] = (int) (microtime(true) * 1000) + 30 * 86400000;
+    $d['publieGratuitLancement'] = true;
+    $db = base();
+    $db->beginTransaction();
+    ecrireEnreg($r['col'], $r['id'], $d, $r['proprio'], $uid);
+    $db->commit();
+    $n++;
+  }
+  return $n;
+}
 function taux() { $p = lire('parametres', 'global'); return (float) (($p['tauxUSD'] ?? 0) ?: 2300); }
 // Un paiement peut passer à « confirmé » : par l'admin, par MokeePay (SUCCESS, bon montant) ou en compte TEST
 function confirmationValide($p, $m) {
@@ -699,6 +729,7 @@ switch ($action) {
 
   // ===== Synchronisation =====
   case 'lire': {
+    try { publierEnAttenteLancement(); } catch (Throwable $e) { /* jamais bloquant */ }
     $m = moi();
     $depuis = max(0, (int) ($_GET['depuis'] ?? 0));
     $max = (int) base()->query('SELECT COALESCE(MAX(maj), 0) FROM enreg')->fetchColumn();

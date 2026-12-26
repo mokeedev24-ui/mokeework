@@ -17,6 +17,7 @@ import ArtisanCard from '../components/ArtisanCard'
 import { WhatsAppIcon } from '../components/Icons'
 import { formatCDF, waArtisan, telLink, waLink } from '../lib/utils'
 import { estExemple, indisponible } from '../lib/exemple'
+import { lienPartage } from './LienPartage'
 import NotFound from './NotFound'
 import { useMonnaie } from '../lib/monnaie'
 import { SITE } from '../config'
@@ -60,7 +61,7 @@ export default function ArtisanProfile() {
   }
   const demander = () => estExemple(a) ? indisponible('artisan') : nav(moi ? `/demande?artisan=${a.id}` : `/bienvenue?suite=${encodeURIComponent(`/demande?artisan=${a.id}`)}`)
 
-  const partage = waLink('', `Regarde ce ${a.metier.toLowerCase()} sur MokeeWork : ${a.nom} – https://${SITE.domaine}/artisan/${a.id}`)
+  const partage = waLink('', `Regarde ce ${a.metier.toLowerCase()} sur MokeeWork : ${a.nom} – ${lienPartage('artisan', a.id)}`)
 
   return (
     <>

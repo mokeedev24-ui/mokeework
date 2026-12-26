@@ -6,6 +6,7 @@ import NotFound from './NotFound'
 import ApplyModal from '../components/ApplyModal'
 import SignalerBloquer from '../components/SignalerBloquer'
 import { SectionProduitsEntreprise } from './Produits'
+import { lienPartage } from './LienPartage'
 import JobCard, { CompanyLogo } from '../components/JobCard'
 import FavButton from '../components/FavButton'
 import { ImageStockee } from '../components/Realisations'
@@ -125,7 +126,7 @@ export function Offre() {
       {/* Barre d'action fixe */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 p-3 backdrop-blur" style={{ paddingBottom: 'max(.75rem, env(safe-area-inset-bottom))' }}>
         <div className="container-x grid max-w-3xl grid-cols-[auto_1fr] gap-2 !px-0">
-          <a href={waLink('', `Offre d'emploi sur MokeeWork : ${e.titre} chez ${e.entreprise} – https://${SITE.domaine}/offre/${e.id}`)} target="_blank" rel="noopener noreferrer" className="btn-ghost !px-4" aria-label="Partager l'offre"><Share2 className="h-5 w-5" /></a>
+          <a href={waLink('', `Offre d'emploi sur MokeeWork : ${e.titre} chez ${e.entreprise} – ${lienPartage('offre', e.id)}`)} target="_blank" rel="noopener noreferrer" className="btn-ghost !px-4" aria-label="Partager l'offre"><Share2 className="h-5 w-5" /></a>
           {postule ? <span className="btn bg-brand-50 text-brand-600"><CheckCircle2 className="h-5 w-5" /> Déjà postulé</span>
             : <button onClick={() => setPostuler(true)} className="btn-cta !py-3.5 text-base">Postuler en 1 clic</button>}
         </div>

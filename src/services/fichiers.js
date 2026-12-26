@@ -37,7 +37,7 @@ export async function saveFichier(id, file) {
 // ---------- Copie sur le serveur (visible depuis les autres téléphones) ----------
 const CLE_ATTENTE = 'mw_fichiers_a_envoyer'
 const attente = () => { try { return JSON.parse(localStorage.getItem(CLE_ATTENTE) || '[]') } catch { return [] } }
-const garderAttente = (l) => { try { localStorage.setItem(CLE_ATTENTE, JSON.stringify([...new Set(l)].slice(-200))) } catch { /* plein */ } }
+const garderAttente = (l) => { try { localStorage.setItem(CLE_ATTENTE, JSON.stringify([...new Set(l)].slice(-500))) } catch { /* plein */ } }
 async function envoyer(id, genre) {
   try {
     let blob, nom = id
@@ -49,6 +49,18 @@ async function envoyer(id, genre) {
 }
 export async function renvoyerFichiersEnAttente() {
   if (!jetonServeur()) return
+  // Une seule fois par téléphone : photos et CV enregistrés avant la base de données
+  const cleMigre = `mw_fichiers_migres_${jetonServeur().slice(0, 8)}`
+  if (!localStorage.getItem(cleMigre)) {
+    try {
+      const db = await ouvrir()
+      const cles = (store) => new Promise((ok) => { const r = db.transaction(store).objectStore(store).getAllKeys(); r.onsuccess = () => ok(r.result || []); r.onerror = () => ok([]) })
+      const images = await cles(IMAGES)
+      const docs = await cles(STORE)
+      garderAttente([...attente(), ...images.map((id) => ({ id: String(id), genre: 'image' })), ...docs.map((id) => ({ id: String(id), genre: 'cv' }))])
+      localStorage.setItem(cleMigre, '1')
+    } catch { /* on réessaiera */ }
+  }
   for (const x of attente()) await envoyer(x.id, x.genre)
 }
 function lireLocal(store, id) {

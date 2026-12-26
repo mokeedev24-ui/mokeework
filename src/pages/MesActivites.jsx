@@ -11,6 +11,7 @@ import NotFound from './NotFound'
 import { Field, ErrorBox } from '../components/FormBits'
 import { Avatar, Badge, Vide, toast } from '../components/ui'
 import ActionsPublication from '../components/ActionsPublication'
+import PartagerPublication from '../components/PartagerPublication'
 import { EditeurPhotosEntreprise, EditeurRealisations, ImageStockee } from '../components/Realisations'
 import { BlocPartage } from '../components/Partage'
 import { useDB, useMoi } from '../services/db'
@@ -294,6 +295,7 @@ export function MesMetiers() {
                 </Link>
                 <div className="mt-1 flex flex-wrap items-center gap-2 px-1">
                   {a.statut === 'cassee' && <span className="chip bg-slate-200 text-slate-700">Cassée – visible seulement par toi</span>}
+                  {a.statut === 'validee' && <PartagerPublication type="artisan" id={a.id} message={`Découvre mon travail de ${a.metier.toLowerCase()} sur MokeeWork`} />}
                   <ActionsPublication type="metier" item={a} />
                 </div>
               </li>

@@ -10,6 +10,7 @@ import { Field, ErrorBox } from '../components/FormBits'
 import { Vide, Badge, dateCourte, toast } from '../components/ui'
 import SignalerBloquer from '../components/SignalerBloquer'
 import ActionsPublication from '../components/ActionsPublication'
+import PartagerPublication from '../components/PartagerPublication'
 import NotFound from './NotFound'
 import { QUARTIERS } from '../data/referentiels'
 import { compresserImage } from '../lib/image'
@@ -146,6 +147,7 @@ export function ProduitDetail() {
               {ent?.verifiee !== false && <BadgeCheck className="h-5 w-5 text-brand" />}
             </Link>
             <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><ShieldCheck className="mr-1 inline h-4 w-4" /> Ne payez jamais avant d’avoir vu le produit ou visité le bien. MokeeWork ne prend aucun paiement à la place de l’entreprise.</p>
+            <PartagerPublication type="produit" id={p.id} petit={false} libelle="Partager cette annonce" message={`${p.titre} – ${p.entrepriseNom}`} />
             {!proprio && <SignalerBloquer cible="produit" cibleId={p.id} nom={`l’annonce « ${p.titre} »`} />}
           </div>
         </div>
@@ -279,6 +281,7 @@ export function MesProduits() {
                 <p className="text-sm"><Prix p={p} /></p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {p.statut === 'attente_paiement' && <Link to={`/paiement?objet=produit&ref=${p.id}`} className="btn-cta !px-3 !py-1.5 text-sm">Publier</Link>}
+                  {p.statut === 'publiee' && <PartagerPublication type="produit" id={p.id} petit={false} message={`${p.titre} – ${p.entrepriseNom}`} />}
                   {p.statut === 'publiee' && <button onClick={() => action(() => changerStatutProduit(p.id, 'pause'), 'Annonce en pause')} className="btn-ghost !px-3 !py-1.5 text-sm"><Pause className="h-4 w-4" /> Pause</button>}
                   {p.statut === 'pause' && <button onClick={() => action(() => changerStatutProduit(p.id, 'publiee'), 'Annonce remise en ligne')} className="btn-ghost !px-3 !py-1.5 text-sm"><Play className="h-4 w-4" /> Remettre en ligne</button>}
                   {p.statut === 'expiree' && <button onClick={() => action(async () => { const c = await republierProduit(p.id); nav(`/paiement?objet=produit&ref=${c.id}`) })} className="btn-ghost !px-3 !py-1.5 text-sm"><RefreshCw className="h-4 w-4" /> Republier</button>}

@@ -8,7 +8,7 @@ import { getDB, appliquer, surModification, reinitialiserPartage } from './db'
 
 const API = (import.meta.env.BASE_URL || '/') + 'api/donnees.php'
 export const SYNC_ACTIF = typeof window !== 'undefined' && !import.meta.env.VITE_APERCU && import.meta.env.MODE !== 'test'
-const TABLEAUX = ['users', 'artisansCustom', 'emploisCustom', 'entreprises', 'formations', 'produits', 'paiements', 'demandes', 'avis', 'conversations', 'messages',
+const TABLEAUX = ['users', 'artisansCustom', 'emploisCustom', 'entreprises', 'formations', 'produits', 'jaimes', 'commentaires', 'paiements', 'demandes', 'avis', 'conversations', 'messages',
   'candidatures', 'inscriptionsFormation', 'notifications', 'alertes', 'signalements', 'devis']
 const DICOS = ['artisanPatch', 'emploiPatch', 'favoris', 'favorisEmplois', 'blocages']
 const CLE = 'mw_sync_v1'
@@ -196,6 +196,8 @@ export function demarrerSync() {
   sauverEtat()
   surModification(planifier)
   const cycle = async () => { try { await pousser(); await tirer() } catch { /* hors ligne : on réessaie */ } }
+  chargerMode()
+  setInterval(chargerMode, 10 * 60 * 1000)
   cycle()
   setInterval(() => { if (document.visibilityState === 'visible') cycle() }, 12000)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') cycle() })
@@ -203,6 +205,12 @@ export function demarrerSync() {
 }
 export const synchroniserMaintenant = async () => { await pousser(); await tirer() }
 // Publications refusées par le serveur (pour prévenir leur auteur)
+// Mode payant : activé tout seul quand MokeePay annonce son passage en mode réel
+export const modePayant = () => Boolean(etat.payant)
+export async function chargerMode() {
+  if (!SYNC_ACTIF) return
+  try { const r = await appel('etat'); if (Boolean(r.payant) !== Boolean(etat.payant)) { etat.payant = Boolean(r.payant); sauverEtat(); appliquer(() => {}) } } catch { /* hors ligne */ }
+}
 export const mesRefus = () => (etat.refus || []).filter((r) => Date.now() - r.at < 7 * 86400000)
 export const oublierRefus = (col, id) => { etat.refus = (etat.refus || []).filter((r) => !(r.col === col && r.id === id)); sauverEtat() }
 export const journalRefus = () => appel('admin_refus')

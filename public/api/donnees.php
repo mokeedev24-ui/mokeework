@@ -28,10 +28,10 @@ const GOOGLE_CLIENT_ID = '421518971187-0090upe6ukeol3089cmdm4e8bark35kf.apps.goo
 const ADMINS = ['mokeedev24@gmail.com', 'contact@mokeework.com'];
 const DUREE_SESSION = 60 * 86400;
 // Collections synchronisées : tableaux (id) et dictionnaires (clé)
-const COLS = ['users', 'artisansCustom', 'emploisCustom', 'entreprises', 'formations', 'produits', 'paiements', 'demandes', 'avis', 'conversations', 'messages',
+const COLS = ['users', 'artisansCustom', 'emploisCustom', 'entreprises', 'formations', 'produits', 'jaimes', 'commentaires', 'paiements', 'demandes', 'avis', 'conversations', 'messages',
   'candidatures', 'inscriptionsFormation', 'notifications', 'alertes', 'signalements', 'devis',
   'artisanPatch', 'emploiPatch', 'favoris', 'favorisEmplois', 'blocages', 'parametres', 'stats'];
-const PUBLIQUES = ['artisansCustom', 'emploisCustom', 'entreprises', 'formations', 'produits', 'avis', 'artisanPatch', 'emploiPatch', 'parametres', 'stats', 'users'];
+const PUBLIQUES = ['artisansCustom', 'emploisCustom', 'entreprises', 'formations', 'produits', 'jaimes', 'commentaires', 'avis', 'artisanPatch', 'emploiPatch', 'parametres', 'stats', 'users'];
 const TESTS = [
   'u_test_client' => 'test.client@mokeework.com', 'u_test_candidat' => 'test.candidat@mokeework.com', 'u_test_entreprise' => 'test.entreprise@mokeework.com',
   'u_test_artisan' => 'test.artisan@mokeework.com', 'u_test_formateur' => 'test.formateur@mokeework.com', 'u_test_apprenant' => 'test.apprenant@mokeework.com',
@@ -187,7 +187,7 @@ function proprietaires($col, $id, $d) {
     case 'emploisCustom': case 'produits': return [$d['entrepriseUserId'] ?? null];
     case 'entreprises': return [$d['proprietaireId'] ?? null];
     case 'formations': return [$d['formateurUserId'] ?? null];
-    case 'paiements': case 'alertes': case 'devis': case 'notifications': return [$d['userId'] ?? null];
+    case 'paiements': case 'alertes': case 'devis': case 'notifications': case 'jaimes': case 'commentaires': return [$d['userId'] ?? null];
     case 'signalements': return [$d['userId'] ?? null];
     case 'demandes': case 'conversations': return [$d['clientId'] ?? null, $d['artisanUserId'] ?? null];
     case 'avis':
@@ -274,6 +274,15 @@ function sessionMokeePay($id) {
   $j = json_decode((string) file_get_contents($d . '/sessions.json'), true);
   return is_array($j) ? ($j[$id] ?? null) : null;
 }
+// MokeeWork devient payant seulement quand MokeePay a annoncé son passage en mode réel (notification signée « mode.live »)
+function modePayant() {
+  static $p = null;
+  if ($p !== null) return $p;
+  foreach ([dirname(__DIR__, 2) . '/mokeepay-donnees/mode.json', __DIR__ . '/donnees/mode.json'] as $f) {
+    if (is_readable($f)) { $j = json_decode((string) file_get_contents($f), true); return $p = (($j['mode'] ?? '') === 'live'); }
+  }
+  return $p = false;
+}
 function taux() { $p = lire('parametres', 'global'); return (float) (($p['tauxUSD'] ?? 0) ?: 2300); }
 // Un paiement peut passer à « confirmé » : par l'admin, par MokeePay (SUCCESS, bon montant) ou en compte TEST
 function confirmationValide($p, $m) {
@@ -284,7 +293,7 @@ function confirmationValide($p, $m) {
   // 1re publication offerte : une seule fois par compte et par type, pour toujours
   if (($p['methode'] ?? '') === 'gratuit') {
     if (!in_array($p['objet'] ?? '', ['metier', 'offre', 'produit', 'formation'], true) || (float) ($p['montant'] ?? 1) != 0) return 'Publication gratuite impossible.';
-    if (!$m['test'] && in_array($p['objet'], gratuitesDe($m['uid']), true)) return 'Ta publication gratuite a déjà été utilisée. Les suivantes sont payantes.';
+    if (modePayant() && !$m['test'] && in_array($p['objet'], gratuitesDe($m['uid']), true)) return 'Ta publication gratuite a déjà été utilisée. Les suivantes sont payantes.';
     base()->prepare('INSERT OR IGNORE INTO gratuites (uid, objet, refId, at) VALUES (?, ?, ?, ?)')->execute([$m['uid'], $p['objet'], (string) ($p['refId'] ?? ''), time()]);
     // Le compte garde la trace (visible sur tous ses téléphones)
     $u2 = lire('users', $m['uid']);
@@ -297,7 +306,7 @@ function confirmationValide($p, $m) {
   if (($s['reference'] ?? '') !== 'MW-' . ($p['reference'] ?? '')) return 'Référence de paiement incorrecte.';
   $attendu = round(($p['devise'] ?? 'USD') === 'CDF' ? (float) $p['montant'] : (float) $p['montant'] * taux());
   if (abs((float) ($s['amount'] ?? 0) - $attendu) > max(1, $attendu * 0.02)) return 'Le montant reçu ne correspond pas.';
-  if (!empty($s['test']) && empty($p['test'])) return 'Paiement TEST : il ne peut pas valider une vraie publication.';
+  if (!empty($s['test']) && empty($p['test']) && modePayant()) return 'Paiement TEST : il ne peut pas valider une vraie publication.';
   return true;
 }
 function gratuitesDe($uid) {
@@ -410,7 +419,12 @@ function regle($col, $id, $ancien, $nouveau, $m) {
         $enLigne = ['emploisCustom' => ['publiee', 'pause', 'cloturee', 'expiree'], 'artisansCustom' => ['validee'], 'formations' => ['publiee', 'pause', 'terminee'], 'entreprises' => ['validee'], 'produits' => ['publiee', 'pause', 'expiree']][$col];
         $objet = ['emploisCustom' => 'offre', 'artisansCustom' => 'metier', 'formations' => 'formation', 'entreprises' => null, 'produits' => 'produit'][$col];
         $etaitEnLigne = $ancien && in_array($ancien['statut'] ?? '', $enLigne, true);
-        if (in_array($nouveau['statut'] ?? '', $enLigne, true) && !$etaitEnLigne && !$m['test']) {
+        // Pendant le lancement (MokeePay en test) : publication gratuite et illimitée pour les comptes vérifiés
+        if (in_array($nouveau['statut'] ?? '', $enLigne, true) && !$etaitEnLigne && !$m['test'] && !modePayant()) {
+          $u0 = lire('users', $m['uid']) ?: [];
+          $cleV = $col === 'artisansCustom' ? 'artisan' : ($col === 'formations' ? 'formation' : 'entreprise:' . (($nouveau['entrepriseId'] ?? '') ?: 'principale'));
+          if ($col !== 'entreprises' && !verificationApprouvee($u0, $cleV) && !verificationApprouvee($u0, preg_replace('/:.*/', ':principale', $cleV))) return 'Ton compte doit d’abord être vérifié par MokeeWork.';
+        } elseif (in_array($nouveau['statut'] ?? '', $enLigne, true) && !$etaitEnLigne && !$m['test']) {
           if ($col === 'entreprises') {
             // Entreprise validée par sa 1re offre payée
             $st = base()->prepare("SELECT data FROM enreg WHERE col = 'emploisCustom' AND json_extract(data, '$.entrepriseId') = ?");
@@ -459,6 +473,18 @@ function regle($col, $id, $ancien, $nouveau, $m) {
         return $nouveau;
       }
       return $siens($ancien) ? $nouveau : 'Ce n’est pas à toi.';
+
+    case 'jaimes': case 'commentaires':
+      // Chacun aime ou commente en son nom ; un commentaire court, sans lien
+      if ($admin) return $nouveau;
+      if ($ancien && !eq($ancien['userId'] ?? null, $m['uid'])) return 'Ce n’est pas à toi.';
+      if (!eq($nouveau['userId'] ?? null, $m['uid'])) return 'Refusé.';
+      if ($col === 'commentaires') {
+        $t = trim((string) ($nouveau['texte'] ?? ''));
+        if ($t === '' || mb_strlen($t) > 1000) return 'Commentaire vide ou trop long.';
+        $nouveau['texte'] = strip_tags($t);
+      }
+      return $nouveau;
 
     case 'alertes': case 'devis':
       if ($admin) return $nouveau;
@@ -513,7 +539,7 @@ switch ($action) {
   case 'etat': {
     $db = base();
     repondre(['ok' => true, 'base' => 'SQLite ' . $db->query('select sqlite_version()')->fetchColumn(), 'enregistrements' => (int) $db->query('SELECT COUNT(*) FROM enreg WHERE data IS NOT NULL')->fetchColumn(),
-      'comptes' => (int) $db->query('SELECT COUNT(*) FROM comptes')->fetchColumn(), 'php' => PHP_VERSION, 'prive' => !str_contains(dossierPrive('mokeework-base'), '/api/donnees')]);
+      'comptes' => (int) $db->query('SELECT COUNT(*) FROM comptes')->fetchColumn(), 'php' => PHP_VERSION, 'payant' => modePayant(), 'prive' => !str_contains(dossierPrive('mokeework-base'), '/api/donnees')]);
   }
 
   // ===== Connexion =====

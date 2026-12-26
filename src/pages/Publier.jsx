@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { useDB, useMoi } from '../services/db'
 import { entreprisesDe } from '../services/selectors'
-import { creerOffre, majProfil, rubriquesDe, gratuiteDisponible } from '../services/api'
+import { creerOffre, majProfil, rubriquesDe, gratuiteDisponible, lancementGratuit } from '../services/api'
 import { compresserImage } from '../lib/image'
 import { useMonnaie, formatMontant } from '../lib/monnaie'
 import { Hammer, Building2, Loader2, TrendingUp, Users, Check, Smartphone, GraduationCap, ChevronRight } from 'lucide-react'
@@ -244,7 +244,7 @@ function FormEntreprise() {
       </Field>
       <ErrorBox message={erreur} />
       <button type="submit" disabled={etat === 'envoi'} className="btn-cta w-full !py-4 text-base">
-        {etat === 'envoi' ? <><Loader2 className="h-5 w-5 animate-spin" /> Envoi…</> : gratuiteDisponible(moi, 'offre') ? 'Publier mon offre – 1re publication offerte' : `Publier une offre – ${formatMontant(reductionEnt ? TARIFS.offreEmploi * (1 - TARIFS.reductionAjout) : TARIFS.offreEmploi, 'USD')}`}
+        {etat === 'envoi' ? <><Loader2 className="h-5 w-5 animate-spin" /> Envoi…</> : gratuiteDisponible(moi, 'offre') ? `Publier mon offre – ${lancementGratuit() ? 'gratuit' : '1re publication offerte'}` : `Publier une offre – ${formatMontant(reductionEnt ? TARIFS.offreEmploi * (1 - TARIFS.reductionAjout) : TARIFS.offreEmploi, 'USD')}`}
       </button>
       <p className="text-center text-xs text-slate-600">En publiant, tu acceptes les <Link to="/cgv" className="underline">CGV</Link>. L'offre reste en ligne 30 jours.</p>
     </form>

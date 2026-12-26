@@ -48,9 +48,10 @@ export function BlocPartage({ titre, aide, lien, message, qr = false, compact = 
         <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold text-night" title={lien}>{sansHttps(lien)}</span>
         <button type="button" onClick={copier} className={`btn shrink-0 !px-3 !py-2 text-sm ${copie ? 'bg-brand text-white' : 'bg-night text-white hover:bg-night-800'}`}>{copie ? <><Check className="h-4 w-4" /> Copié</> : <><Copy className="h-4 w-4" /> Copier</>}</button>
       </div>
-      <div className={`grid gap-2 ${peutPartager ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      <div className={`grid gap-2 ${peutPartager ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
         <a href={waLink('', texte)} target="_blank" rel="noopener noreferrer" className="btn-wa !px-2 !py-2 text-sm"><WhatsAppIcon className="h-4 w-4" /> WhatsApp</a>
         <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(lien)}`} target="_blank" rel="noopener noreferrer" className="btn !px-2 !py-2 text-sm text-white" style={{ background: '#1877F2' }}><IconeFacebook /> Facebook</a>
+        <button type="button" onClick={async () => { const ok = await copierTexte(texte); toast(ok ? 'Lien copié : colle-le dans ta vidéo ou ta bio TikTok.' : 'Appuie longuement sur le lien pour le copier', ok ? undefined : 'err'); window.open('https://www.tiktok.com/', '_blank', 'noopener') }} className="btn !px-2 !py-2 text-sm bg-black text-white">TikTok</button>
         {peutPartager && <button type="button" onClick={autres} className="btn-ghost !px-2 !py-2 text-sm"><Share2 className="h-4 w-4" /> Autres</button>}
       </div>
       {!qr && !compact && <button type="button" onClick={() => setVoirQr(!voirQr)} className="text-sm font-semibold text-cta"><QrCode className="mr-1 inline h-4 w-4" />{voirQr ? 'Cacher le QR code' : 'Afficher le QR code'}</button>}

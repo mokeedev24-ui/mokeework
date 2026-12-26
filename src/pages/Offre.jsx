@@ -7,6 +7,7 @@ import ApplyModal from '../components/ApplyModal'
 import SignalerBloquer from '../components/SignalerBloquer'
 import { SectionProduitsEntreprise } from './Produits'
 import { lienPartage } from './LienPartage'
+import { Reactions } from '../components/Reactions'
 import JobCard, { CompanyLogo } from '../components/JobCard'
 import FavButton from '../components/FavButton'
 import { ImageStockee } from '../components/Realisations'
@@ -120,6 +121,7 @@ export function Offre() {
         )}
 
         <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /> Un vrai employeur ne demande jamais d'argent pour un emploi. <Link to="/securite" className="font-bold underline">Nos conseils</Link></p>
+        <Reactions type="offre" pubId={e.id} auteurId={e.entrepriseUserId} />
         <SignalerBloquer cible="offre" cibleId={e.id} nom={`l’offre « ${e.titre} »`} />
       </div>
 

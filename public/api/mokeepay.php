@@ -112,6 +112,16 @@ if ($action === 'webhook') {
   $attendu = hash_hmac('sha256', $m[1] . '.' . $corps, $conf['webhook_secret']);
   if (!hash_equals($attendu, $m[2])) repondre(['error' => 'Signature invalide.'], 401);
   $e = json_decode($corps, true);
+  // MokeePay annonce son passage en mode réel (ou retour en test) : MokeeWork devient payant tout seul
+  if (is_array($e) && in_array($e['type'] ?? '', ['mode.live', 'mode.test'], true)) {
+    $live = ($e['type'] === 'mode.live');
+    file_put_contents(dossierDonnees() . '/mode.json', json_encode(['mode' => $live ? 'live' : 'test', 'at' => time()]), LOCK_EX);
+    @chmod(dossierDonnees() . '/mode.json', 0600);
+    if ($live) @mail('contact@mokeework.com', '=?UTF-8?B?' . base64_encode('MokeePay est passé en mode réel') . '?=',
+      "MokeePay vient d'annoncer son passage en mode réel.\nMokeeWork est maintenant payant pour toutes les nouvelles publications.\n\nPense à installer la clé mk_live_ dans Administration > Réglages si MokeePay t'en a donné une nouvelle.",
+      "From: MokeeWork <no-reply@mokeework.com>\r\nContent-Type: text/plain; charset=UTF-8");
+    repondre(['ok' => true, 'mode' => $live ? 'live' : 'test']);
+  }
   if (!is_array($e) || empty($e['session_id'])) repondre(['error' => 'Contenu invalide.'], 400);
   $statut = ($e['type'] ?? '') === 'payment.succeeded' ? 'SUCCESS' : (($e['type'] ?? '') === 'payment.failed' ? 'FAILED' : null);
   if (!$statut) repondre(['ok' => true]);
@@ -153,6 +163,7 @@ if ($action === 'installer') {
   repondre(['error' => 'Impossible d’enregistrer sur le serveur (droits d’écriture).'], 500);
 }
 
-if ($action === 'etat') repondre(['configure' => (bool) $conf, 'webhook' => (bool) ($conf['webhook_secret'] ?? false), 'mode' => $conf ? (strpos((string) $conf['api_key'], 'mk_live_') === 0 ? 'live' : 'test') : null]);
+function modeMokeePay() { $f = dossierDonnees() . '/mode.json'; $j = is_readable($f) ? json_decode((string) file_get_contents($f), true) : null; return is_array($j) ? $j : ['mode' => 'test', 'at' => null]; }
+if ($action === 'etat') { $mm = modeMokeePay(); repondre(['configure' => (bool) $conf, 'webhook' => (bool) ($conf['webhook_secret'] ?? false), 'mode' => $conf ? (strpos((string) $conf['api_key'], 'mk_live_') === 0 ? 'live' : 'test') : null, 'payant' => $mm['mode'] === 'live', 'payant_depuis' => $mm['at']]); }
 
 repondre(['error' => 'Action inconnue.'], 404);

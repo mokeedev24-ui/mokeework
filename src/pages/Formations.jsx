@@ -15,6 +15,7 @@ import { Field, ErrorBox } from '../components/FormBits'
 import { Modal, Badge, Vide, toast, dateCourte } from '../components/ui'
 import { useDB, useMoi } from '../services/db'
 import SignalerBloquer from '../components/SignalerBloquer'
+import { Reactions } from '../components/Reactions'
 import { estExemple, indisponible } from '../lib/exemple'
 import { estMasque, formationsVisibles, trouverFormation, etatFormation, formateurDe, monInscription, STATUTS_INSCRIPTION, lienFormation } from '../services/selectors'
 import { BlocPartage } from '../components/Partage'
@@ -363,6 +364,7 @@ export function FormationDetail() {
             </div>
           )}
           <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /> L'inscription sur MokeeWork est gratuite. Si quelqu'un te demande de l'argent pour t'inscrire, signale-le à {SITE.email}.</p>
+          <Reactions type="formation" pubId={f.id} auteurId={f.formateurUserId} />
           {!proprietaire && <SignalerBloquer cible="formation" cibleId={f.id} nom={`la formation « ${f.titre} »`} />}
         </aside>
       </div>

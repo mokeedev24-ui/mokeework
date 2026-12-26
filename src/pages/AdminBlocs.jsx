@@ -395,6 +395,13 @@ export function BrancherMokeePay() {
           : branche ? <span className="chip bg-brand-50 text-brand-600">Branché · {etat.mode === 'live' ? 'réel' : 'TEST'}</span> : <span className="chip bg-amber-50 text-amber-700">Pas encore branché</span>}
       </div>
       {etat?.erreur && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">Cette boîte marche sur mokeework.com (pas dans l'aperçu Claude).</p>}
+      {etat && !etat.erreur && (
+        <p className={`rounded-xl p-3 text-sm ${etat.payant ? 'bg-brand-50 text-brand-800' : 'bg-violet-50 text-violet-900'}`}>
+          {etat.payant
+            ? <><b>MokeeWork est payant</b> : MokeePay a annoncé son passage en mode réel{etat.payant_depuis ? ` le ${new Date(etat.payant_depuis * 1000).toLocaleDateString('fr-FR')}` : ''}.{etat.mode !== 'live' && ' Installe ici la clé mk_live_ si MokeePay t’en a donné une nouvelle.'}</>
+            : <><b>Lancement : publications gratuites et illimitées.</b> MokeeWork deviendra payant tout seul dès que MokeePay annoncera son passage en mode réel.</>}
+        </p>
+      )}
       <ol className="list-decimal space-y-1.5 pl-5 text-sm text-slate-700">
         <li>Sur <b>mokeepay.shop</b>, ouvre <b>Développeurs</b> et crée une application nommée <b>MokeeWork</b>.</li>
         <li>Comme adresse du webhook, colle :

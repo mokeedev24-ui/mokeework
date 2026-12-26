@@ -7,7 +7,7 @@ import { Badge, Vide, Modal, dateCourte, dateHeure, toast, PremiumBadge } from '
 import { useDB, useMoi } from '../services/db'
 import { trouverArtisan, STATUTS_PAIEMENT, METHODES, lienFormation, entrepriseAjoutee } from '../services/selectors'
 import { BlocPartage } from '../components/Partage'
-import { creerPaiement, confirmerPaiement, montantPour, tarifPour, afficherTel, lierSessionMokeePay, confirmerPaiementMokeePay, validerPaiementTest, gratuiteDisponible, publierGratuitement } from '../services/api'
+import { creerPaiement, confirmerPaiement, montantPour, tarifPour, afficherTel, lierSessionMokeePay, confirmerPaiementMokeePay, validerPaiementTest, gratuiteDisponible, publierGratuitement, lancementGratuit } from '../services/api'
 import { creerSessionMokeePay, statutMokeePay } from '../lib/mokeepay'
 import { cleVerification, estVerifie } from '../lib/verification'
 import { BlocVerification } from './Verification'
@@ -126,12 +126,14 @@ export function Paiement() {
         <div className="card overflow-hidden">
           <div className="bg-brand p-6 text-center text-white">
             <Gift className="mx-auto h-12 w-12" />
-            <p className="mt-2 text-2xl font-extrabold">Ta première publication est offerte</p>
+            <p className="mt-2 text-2xl font-extrabold">{lancementGratuit() ? 'Publication gratuite' : 'Ta première publication est offerte'}</p>
             <p className="mt-1 text-white/90">{description.replace('MokeeWork – ', '')}</p>
           </div>
           <div className="space-y-3 p-5 text-[15px]">
-            <p>MokeeWork t’offre ta 1re publication, une seule fois. Les suivantes coûteront <b>{formatMontant(tarif.base, 'USD')}</b>.</p>
-            <p className="text-sm text-slate-500">Attention : si tu supprimes cette publication, la gratuité ne revient pas.</p>
+            {lancementGratuit()
+              ? <p>Pendant le lancement de MokeeWork, <b>toutes les publications sont gratuites</b>. Profites-en !</p>
+              : <><p>MokeeWork t’offre ta 1re publication, une seule fois. Les suivantes coûteront <b>{formatMontant(tarif.base, 'USD')}</b>.</p>
+                <p className="text-sm text-slate-500">Attention : si tu supprimes cette publication, la gratuité ne revient pas.</p></>}
             <ErrorBox message={erreur} />
             <button disabled={charge} onClick={async () => {
               setErreur(''); setCharge(true)

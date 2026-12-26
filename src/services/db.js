@@ -43,6 +43,8 @@ const vide = () => ({
   rechercheEmplois: '',
   entreprises: [], // entreprises supplémentaires d'un même compte { id, proprietaireId, nom, logo, photos, statut: attente_paiement|validee… }
   formations: [], // formations publiées par les formateurs (+ exemples)
+  jaimes: [], // « J'aime » sur les publications
+  commentaires: [], // commentaires sur les publications
   produits: [], // produits, services et biens immobiliers proposés par les entreprises
   inscriptionsFormation: [], // { id, formationId, userId, nom, telephone, commune, niveau, motivation, statut: inscrit|confirme|refuse|annule, numero, at }
 })
@@ -193,6 +195,11 @@ function migrer(db) {
     // v11 : produits et services des entreprises
     db.produits = db.produits || []
     db.version = 11
+  }
+  if (db.version < 12) {
+    // v12 : j'aime et commentaires
+    db.jaimes = db.jaimes || []; db.commentaires = db.commentaires || []
+    db.version = 12
   }
   return db
 }

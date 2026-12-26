@@ -12,7 +12,7 @@ import { norm } from '../lib/utils'
 import { slugUnique } from '../lib/slug'
 import { estVerifie, cleVerification, candidatureServeur } from '../lib/verification'
 import { taux, formatMontant } from '../lib/monnaie'
-import { SYNC_ACTIF, authGoogle, authCreer, authMdp, authMigrer, apresConnexion, fermerSession, changerMdpServeur, activerAdminServeur, supprimerCompteServeur } from './sync'
+import { SYNC_ACTIF, authGoogle, authCreer, authMdp, authMigrer, apresConnexion, fermerSession, changerMdpServeur, activerAdminServeur, supprimerCompteServeur, modePayant } from './sync'
 
 const meme = (a, b) => String(a) === String(b)
 const pause = (ms = 250) => new Promise((r) => setTimeout(r, ms))
@@ -609,11 +609,14 @@ export function tarifPour(objet, refId, d = getDB()) {
 }
 
 // 1re publication offerte : une seule fois par compte et par type (le serveur garde la trace pour toujours)
-export const gratuiteDisponible = (u, objet) => Boolean(u && OBJETS_GRATUITS.includes(objet) && !(u.gratuites || []).includes(objet))
+// Pendant le lancement (MokeePay en mode test) : toutes les publications sont gratuites
+export const lancementGratuit = () => !modePayant()
+export const gratuiteDisponible = (u, objet) => Boolean(u && OBJETS_GRATUITS.includes(objet) && (lancementGratuit() || !(u.gratuites || []).includes(objet)))
 export async function publierGratuitement({ objet, refId }) {
   const d0 = getDB()
   const moi = d0.users.find((u) => u.id === d0.session && !u.banni) || erreur('Connecte-toi pour continuer.')
   if (!gratuiteDisponible(moi, objet)) erreur('Ta publication gratuite a déjà été utilisée. Les suivantes sont payantes.')
+  const lancement = lancementGratuit()
   if (!estVerifie(moi, cleVerification(objet, refId, d0))) erreur('Ton compte doit d’abord être vérifié par MokeeWork avant de publier.')
   const p = modifier((d) => {
     const u = d.users.find((x) => x.id === moi.id)
@@ -622,7 +625,7 @@ export async function publierGratuitement({ objet, refId }) {
       montant: 0, reduction: false, devise: 'USD', methode: 'gratuit', numero: '', test: Boolean(moi.compteTest), statut: 'en_attente', at: Date.now(), confirmeLe: null, recu: null,
     }
     d.paiements.unshift(x)
-    u.gratuites = [...new Set([...(u.gratuites || []), objet])]
+    if (!lancement) u.gratuites = [...new Set([...(u.gratuites || []), objet])]
     return x
   })
   return confirmerPaiement(p.id)
@@ -1508,4 +1511,35 @@ export async function adminDeciderSuppressionCompte(userId, accepter) {
   })
   if (accepter && SYNC_ACTIF) await supprimerCompteServeur(userId)
   return r
+}
+
+// ======================= J'AIME ET COMMENTAIRES =======================
+export async function basculerJaime(type, pubId) {
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const id = `j_${type}_${pubId}_${moi.id}`
+    d.jaimes = d.jaimes || []
+    const deja = d.jaimes.some((j) => j.id === id)
+    d.jaimes = deja ? d.jaimes.filter((j) => j.id !== id) : [{ id, type, pubId: String(pubId), userId: moi.id, at: Date.now() }, ...d.jaimes]
+    return !deja
+  })
+}
+export async function commenter(type, pubId, texte, auteurId) {
+  const t = String(texte || '').trim()
+  if (t.length < 2) erreur('Écris ton commentaire.')
+  if (t.length > 1000) erreur('Commentaire trop long (1000 caractères maximum).')
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    d.commentaires = d.commentaires || []
+    const c = { id: uid('cm'), type, pubId: String(pubId), userId: moi.id, nom: moi.nom, texte: t, at: Date.now() }
+    d.commentaires.unshift(c)
+    if (auteurId && auteurId !== moi.id) notifier(d, auteurId, 'message', 'Nouveau commentaire', `${moi.nom} : « ${t.slice(0, 80)} »`, '')
+    return c
+  })
+}
+export async function supprimerCommentaire(id) {
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    d.commentaires = (d.commentaires || []).filter((c) => !(c.id === id && (c.userId === moi.id || estAdmin(moi))))
+  })
 }

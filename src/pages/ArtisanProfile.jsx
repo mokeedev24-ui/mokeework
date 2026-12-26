@@ -18,6 +18,7 @@ import { WhatsAppIcon } from '../components/Icons'
 import { formatCDF, waArtisan, telLink, waLink } from '../lib/utils'
 import { estExemple, indisponible } from '../lib/exemple'
 import { lienPartage } from './LienPartage'
+import PartagerPublication from '../components/PartagerPublication'
 import NotFound from './NotFound'
 import { useMonnaie } from '../lib/monnaie'
 import { SITE } from '../config'
@@ -188,8 +189,15 @@ export default function ArtisanProfile() {
               <p className="text-sm text-slate-600">À partir de</p>
               <p className="text-3xl font-extrabold">{fmt(a.prix, a.devise)}</p>
               <p className="text-sm text-slate-600">par {a.unite}</p>
+              {monProfil ? (
+                <div className="mt-4 space-y-2">
+                  <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">C’est ton profil : les clients voient ici les boutons WhatsApp et Appeler.</p>
+                  <PartagerPublication type="artisan" id={a.id} petit={false} libelle="Partager mon profil" message={`Découvre mon travail de ${String(a.metier).toLowerCase()} sur MokeeWork`} />
+                </div>
+              ) : (<>
               <a href={waArtisan(a)} onClick={(ev) => avecCompte(ev, () => compter('clicsWa', a.id))} target="_blank" rel="noopener noreferrer" className="btn-cta mt-4 w-full !py-4 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
               <a href={telLink(a.telephone)} onClick={(ev) => avecCompte(ev)} className="btn-ghost mt-2 w-full"><Phone className="h-5 w-5" /> Appeler</a>
+              </>)}
               <a href={partage} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center justify-center gap-1.5 py-2 text-sm font-semibold text-slate-600 hover:text-night"><Share2 className="h-4 w-4" /> Partager ce profil</a>
               {!monProfil && (
                 <div className="mt-2 grid gap-2 border-t border-slate-100 pt-3">
@@ -214,11 +222,11 @@ export default function ArtisanProfile() {
 
       {/* Barre d'action fixe sur mobile */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-3 backdrop-blur md:hidden" style={{ paddingBottom: 'max(.75rem, env(safe-area-inset-bottom))' }}>
-        <div className="grid grid-cols-[auto_auto_1fr] gap-2">
+        {monProfil ? <Link to="/mes-metiers" className="btn-cta w-full">Gérer mes métiers</Link> : <div className="grid grid-cols-[auto_auto_1fr] gap-2">
           <a href={telLink(a.telephone)} onClick={(ev) => avecCompte(ev)} className="btn-ghost !px-4" aria-label="Appeler"><Phone className="h-5 w-5" /></a>
           {!monProfil && <button onClick={discuter} className="btn-ghost !px-4" aria-label="Discuter dans le chat"><MessageCircle className="h-5 w-5" /></button>}
           <a href={waArtisan(a)} onClick={(ev) => avecCompte(ev, () => compter('clicsWa', a.id))} target="_blank" rel="noopener noreferrer" className="btn-cta !py-3.5 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
-        </div>
+        </div>}
       </div>
 
       {zoom != null && (

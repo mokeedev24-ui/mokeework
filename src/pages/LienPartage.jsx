@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { MapPin, Phone, BadgeCheck, Loader2, Star, Truck, Briefcase, Clock, GraduationCap, Calendar } from 'lucide-react'
-import { useDB } from '../services/db'
+import { useDB, useMoi } from '../services/db'
 import { trouverArtisan, trouverEmploi, trouverProduit, trouverFormation, estMasque, entrepriseDeLOffre } from '../services/selectors'
 import { CATEGORIES_PRODUIT, afficherTel } from '../services/api'
 import { ImageStockee } from '../components/Realisations'
@@ -44,7 +44,8 @@ function Galerie({ photos, titre }) {
   )
 }
 
-function Contact({ tel, texte, exemple, genre }) {
+function Contact({ tel, texte, exemple, genre, proprio }) {
+  if (proprio) return <p className="rounded-xl bg-slate-100 p-3 text-center text-sm text-slate-600">C’est ta publication : les visiteurs voient ici les boutons pour te contacter.</p>
   if (exemple) return <p className="rounded-xl bg-slate-100 p-3 text-center font-semibold text-slate-700">{MESSAGES_INDISPONIBLE[genre]}</p>
   if (!tel) return null
   return (
@@ -58,6 +59,7 @@ function Contact({ tel, texte, exemple, genre }) {
 export default function LienPartage() {
   const { type, id } = useParams()
   const db = useDB()
+  const moi = useMoi()
   const { fmt } = useMonnaie()
   const [attente, setAttente] = useState(true)
   // Le temps de récupérer la publication sur le serveur
@@ -90,7 +92,7 @@ export default function LienPartage() {
             <ul className="mt-2 space-y-1">{x.services.map((s) => <li key={s.nom} className="flex justify-between gap-3 text-[15px]"><span>{s.nom}</span>{s.prix > 0 && <b>{fmt(s.prix, x.devise)}</b>}</li>)}</ul>
           </div>
         )}
-        <Contact tel={x.telephone} texte={`Bonjour ${x.prenom || ''}, j’ai vu votre profil sur MokeeWork (${x.metier}).`} exemple={estExemple(x)} genre="artisan" />
+        <Contact tel={x.telephone} texte={`Bonjour ${x.prenom || ''}, j’ai vu votre profil sur MokeeWork (${x.metier}).`} exemple={estExemple(x)} genre="artisan" proprio={moi && x.userId === moi.id} />
       </div>
     )
   } else if (type === 'produit') {
@@ -106,7 +108,7 @@ export default function LienPartage() {
         </div>
         {x.pointsForts?.length > 0 && <ul className="card space-y-1 p-4">{x.pointsForts.map((p) => <li key={p} className="flex gap-2 text-[15px]"><Star className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" /> {p}</li>)}</ul>}
         <p className="whitespace-pre-line text-[16px] leading-relaxed text-slate-700">{x.description}</p>
-        <Contact tel={x.whatsapp} texte={`Bonjour, j’ai vu votre annonce sur MokeeWork : ${x.titre}`} genre="offre" />
+        <Contact tel={x.whatsapp} texte={`Bonjour, j’ai vu votre annonce sur MokeeWork : ${x.titre}`} genre="offre" proprio={moi && x.entrepriseUserId === moi.id} />
       </div>
     )
   } else if (type === 'offre') {

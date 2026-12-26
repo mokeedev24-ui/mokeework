@@ -78,6 +78,8 @@ function base() {
   $pdo->exec('CREATE TABLE IF NOT EXISTS fichiers (cle TEXT PRIMARY KEY, genre TEXT, mime TEXT, nom TEXT, taille INTEGER, proprio TEXT, at INTEGER)');
   $pdo->exec('CREATE TABLE IF NOT EXISTS essais (k TEXT, at INTEGER)');
   // 1re publication offerte : trace permanente (même si l'annonce est supprimée)
+  // Journal des écritures refusées (pour comprendre et débloquer une publication)
+  $pdo->exec('CREATE TABLE IF NOT EXISTS refus (n INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, col TEXT, id TEXT, raison TEXT, data TEXT, at INTEGER)');
   $pdo->exec('CREATE TABLE IF NOT EXISTS gratuites (uid TEXT, objet TEXT, refId TEXT, at INTEGER, PRIMARY KEY (uid, objet))');
   // Comptes TEST (mot de passe commun MokeeTest2026)
   $n = (int) $pdo->query('SELECT COUNT(*) FROM comptes WHERE test = 1')->fetchColumn();
@@ -595,6 +597,37 @@ switch ($action) {
     else creerCompte($email, (string) $b['mdp'], null, $b['uid'] ?? null, true);
     repondre(['ok' => true]);
   }
+  case 'admin_refus': {
+    $m = moi() ?: erreur('Connecte-toi.', 401);
+    if (!$m['admin']) erreur('Réservé à l’administrateur.', 403);
+    $l = base()->query('SELECT r.n, r.uid, r.col, r.id, r.raison, r.at, c.email, (SELECT json_extract(data, \'$.statut\') FROM enreg e WHERE e.col = r.col AND e.id = r.id) AS statut_serveur, (r.data IS NOT NULL) AS a_donnees FROM refus r LEFT JOIN comptes c ON c.uid = r.uid ORDER BY r.n DESC LIMIT 300')->fetchAll();
+    repondre(['refus' => $l]);
+  }
+  case 'admin_publier': {
+    // L'administrateur met en ligne une publication bloquée (artisan, offre, produit, formation)
+    $m = moi() ?: erreur('Connecte-toi.', 401);
+    if (!$m['admin']) erreur('Réservé à l’administrateur.', 403);
+    $b = corps();
+    $col = (string) ($b['col'] ?? ''); $id = (string) ($b['id'] ?? '');
+    $statuts = ['artisansCustom' => 'validee', 'emploisCustom' => 'publiee', 'produits' => 'publiee', 'formations' => 'publiee'];
+    if (!isset($statuts[$col])) erreur('Type de publication inconnu.');
+    $d = lire($col, $id);
+    if (!$d) {
+      $st = base()->prepare('SELECT data FROM refus WHERE col = ? AND id = ? AND data IS NOT NULL ORDER BY n DESC LIMIT 1');
+      $st->execute([$col, $id]);
+      $d = json_decode((string) $st->fetchColumn(), true);
+    }
+    if (!is_array($d)) erreur('Publication introuvable : la personne doit rouvrir MokeeWork sur son téléphone.', 404);
+    $d['id'] = $id; $d['statut'] = $statuts[$col]; $d['publieLe'] = $d['publieLe'] ?? (int) (microtime(true) * 1000);
+    if (in_array($col, ['emploisCustom', 'produits'], true)) $d['expireLe'] = (int) (microtime(true) * 1000) + 30 * 86400000;
+    $d['misEnLigneParAdmin'] = time();
+    unset($d['demo']);
+    $db = base();
+    $db->beginTransaction();
+    ecrireEnreg($col, $id, $d, implode(',', array_filter(proprietaires($col, $id, $d))), $m['uid']);
+    $db->commit();
+    repondre(['ok' => true, 'data' => $d]);
+  }
   case 'admin_supprimer_compte': {
     // Suppression d'un compte approuvée par l'administrateur : il ne peut plus se connecter
     $m = moi() ?: erreur('Connecte-toi.', 401);
@@ -660,6 +693,16 @@ switch ($action) {
       $aRefaire = $suivants;
     }
     foreach ($aRefaire as $x) { $r1 = ecrireUn($x, $m); unset($r1['definitif']); $res[] = $r1; }
+    // Refus définitifs : gardés dans le journal de l'administrateur (sauf les exemples)
+    $st = $db->prepare('INSERT INTO refus (uid, col, id, raison, data, at) VALUES (?, ?, ?, ?, ?, ?)');
+    $donnees = [];
+    foreach ($ch as $x) $donnees[($x['col'] ?? '') . '|' . ($x['id'] ?? '')] = $x['data'] ?? null;
+    foreach ($res as $r1) {
+      if ($r1['ok'] || str_starts_with((string) ($r1['raison'] ?? ''), 'Exemple')) continue;
+      $d1 = $donnees[$r1['col'] . '|' . $r1['id']] ?? null;
+      $st->execute([$m['uid'], $r1['col'], $r1['id'], $r1['raison'] ?? '', $d1 === null ? null : mb_substr(json_encode($d1, JSON_UNESCAPED_UNICODE), 0, 200000), time()]);
+    }
+    if (rand(1, 20) === 1) $db->exec('DELETE FROM refus WHERE n NOT IN (SELECT n FROM refus ORDER BY n DESC LIMIT 2000)');
     repondre(['resultats' => $res]);
   }
 

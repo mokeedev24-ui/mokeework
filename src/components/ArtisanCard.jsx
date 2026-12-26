@@ -10,8 +10,12 @@ import { WhatsAppIcon } from './Icons'
 import { useMonnaie } from '../lib/monnaie'
 import { formatCDF, waArtisan, telLink } from '../lib/utils'
 import { estExemple, indisponible } from '../lib/exemple'
+import { useMoi } from '../services/db'
 
 export default function ArtisanCard({ a, full = false, distance }) {
+  const moiCarte = useMoi()
+  // Son propre profil : pas de bouton pour se contacter soi-même
+  const monProfil = Boolean(moiCarte && a.userId && a.userId === moiCarte.id)
   const avecCompteBase = useAvecCompte()
   // Artisan d'exemple : momentanément indisponible
   const avecCompte = (ev, action) => { if (estExemple(a)) { ev?.preventDefault?.(); return indisponible('artisan') } return avecCompteBase(ev, action) }
@@ -60,7 +64,9 @@ export default function ArtisanCard({ a, full = false, distance }) {
           </p>
         )}
         {a.reel && !a.prix ? <p className="mt-3 text-sm font-bold text-slate-600">Prix sur devis</p> : <p className="mt-3 text-sm text-slate-600">À partir de <span className="whitespace-nowrap text-lg font-extrabold text-night">{fmt(a.prix, a.devise)}</span></p>}
-        <div className={`mt-4 grid gap-2 ${full ? 'grid-cols-[auto_auto_1fr]' : 'grid-cols-[auto_1fr]'} mt-auto pt-4`}>
+        {monProfil ? (
+          <div className="mt-auto pt-4"><Link to={`/artisan/${a.id}`} className="btn-cta w-full">Voir mon profil</Link></div>
+        ) : <div className={`mt-4 grid gap-2 ${full ? 'grid-cols-[auto_auto_1fr]' : 'grid-cols-[auto_1fr]'} mt-auto pt-4`}>
           <a href={waArtisan(a)} onClick={(ev) => avecCompte(ev, () => compter('clicsWa', a.id))} target="_blank" rel="noopener noreferrer" className="btn-wa !px-3.5" aria-label={`Contacter ${a.prenom} sur WhatsApp`}>
             <WhatsAppIcon />{!full && <span>WhatsApp</span>}
           </a>
@@ -68,7 +74,7 @@ export default function ArtisanCard({ a, full = false, distance }) {
             <a href={telLink(a.telephone)} onClick={(ev) => avecCompte(ev)} className="btn-ghost !px-3.5" aria-label={`Appeler ${a.prenom}`}><Phone className="h-5 w-5" /></a>
           )}
           <Link to={`/artisan/${a.id}`} className="btn-cta">Voir profil</Link>
-        </div>
+        </div>}
       </div>
     </article>
   )

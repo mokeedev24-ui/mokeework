@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { ClipboardList, Heart, Briefcase, Wallet, Users, Star, Crown, BadgeCheck, LogOut, Trash2, Loader2, Plus, Check, X, BellRing, Eye, ShieldAlert, Camera, Phone, ScanSearch, PartyPopper, FileText, Building2, Hammer, ShieldCheck, Package } from 'lucide-react'
 import { dispense, maVerification, STATUTS_VERIF } from '../lib/verification'
+import { mesRefus, oublierRefus } from '../services/sync'
 import { Contrat } from './Candidature'
 import { BandeauMetierAPayer } from './MesActivites'
 import { entreprisesDe, metiersDe } from '../services/selectors'
@@ -40,9 +41,24 @@ export default function Compte() {
       </div>
       <div className="container-x -mt-10">
         <BandeauVerification moi={moi} />
+        <BandeauRefus />
         {moi.role === 'artisan' ? <BordArtisan /> : moi.role === 'entreprise' ? <BordEntreprise /> : moi.role === 'candidat' ? <BordCandidat /> : moi.role === 'formateur' ? <BordFormation type="formateur" /> : moi.role === 'apprenant' ? <BordFormation type="apprenant" /> : <BordClient />}
       </div>
     </section>
+  )
+}
+
+// Publication refusée par la base de données : l'auteur est prévenu (MokeeWork voit la même raison dans son journal)
+function BandeauRefus() {
+  const liste = mesRefus().filter((r) => r.col !== 'paiements' || /MokeePay|montant|TEST|vérifié/i.test(r.raison))
+  if (!liste.length) return null
+  return (
+    <div className="card mb-4 space-y-2 p-4 ring-2 ring-rouge/40">
+      <p className="font-extrabold text-rouge-700">Une publication n’a pas pu être mise en ligne</p>
+      {liste.slice(0, 3).map((r) => <p key={r.col + r.id} className="text-sm text-slate-700">• {r.raison}</p>)}
+      <p className="text-xs text-slate-500">MokeeWork a été prévenu et peut la débloquer. Tu peux aussi écrire à contact@mokeework.com.</p>
+      <button onClick={() => liste.forEach((r) => oublierRefus(r.col, r.id))} className="text-sm font-bold text-cta">J’ai compris</button>
+    </div>
   )
 }
 

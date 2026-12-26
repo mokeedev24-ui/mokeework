@@ -113,7 +113,7 @@ export async function pousser() {
     for (const col of COLLECTIONS) {
       const cur = enumerer(d, col)
       const vus = etat.vus[col] || {}
-      for (const [id, obj] of cur) if (vus[id] !== sig(obj)) changements.push({ col, id, data: obj })
+      for (const [id, obj] of cur) if (vus[id] !== sig(obj) && vus[id] !== `refus:${sig(obj)}`) changements.push({ col, id, data: obj })
       for (const id of Object.keys(vus)) if (!cur.has(id) && vus[id] !== 'refus') changements.push({ col, id, data: null })
     }
     if (!changements.length) return
@@ -135,9 +135,13 @@ export async function pousser() {
           etat.vus[x.col][x.id] = sig(x.data)
         } else {
           if (x.data) { aPoser.push(x); etat.vus[x.col][x.id] = sig(x.data) }
-          else if (local) etat.vus[x.col][x.id] = sig(local) // refusé (ancien compte d'un autre…) : reste sur ce téléphone
+          else if (local) etat.vus[x.col][x.id] = `refus:${sig(local)}` // refusé : réessayé à la prochaine ouverture du site
           else etat.vus[x.col][x.id] = 'refus'
           refus.push(x)
+          // Gardé pour prévenir l'auteur (publications)
+          if (!etat.migration && ['artisansCustom', 'emploisCustom', 'produits', 'formations', 'paiements', 'entreprises'].includes(x.col)) {
+            etat.refus = [{ col: x.col, id: x.id, raison: x.raison, at: Date.now() }, ...(etat.refus || []).filter((r) => !(r.col === x.col && r.id === x.id))].slice(0, 20)
+          }
         }
       }
       if (aPoser.length) appliquer((db) => { aPoser.forEach((x) => poser(db, x.col, x.id, x.data)) })
@@ -187,6 +191,9 @@ let demarre = false
 export function demarrerSync() {
   if (!SYNC_ACTIF || demarre) return
   demarre = true
+  // À chaque ouverture du site, les publications refusées sont renvoyées une fois
+  for (const col of Object.keys(etat.vus || {})) for (const [id, v] of Object.entries(etat.vus[col])) if (String(v).startsWith('refus:')) delete etat.vus[col][id]
+  sauverEtat()
   surModification(planifier)
   const cycle = async () => { try { await pousser(); await tirer() } catch { /* hors ligne : on réessaie */ } }
   cycle()
@@ -195,6 +202,11 @@ export function demarrerSync() {
   window.addEventListener('online', cycle)
 }
 export const synchroniserMaintenant = async () => { await pousser(); await tirer() }
+// Publications refusées par le serveur (pour prévenir leur auteur)
+export const mesRefus = () => (etat.refus || []).filter((r) => Date.now() - r.at < 7 * 86400000)
+export const oublierRefus = (col, id) => { etat.refus = (etat.refus || []).filter((r) => !(r.col === col && r.id === id)); sauverEtat() }
+export const journalRefus = () => appel('admin_refus')
+export const publierParAdmin = (col, id) => appel('admin_publier', { method: 'POST', body: { col, id } })
 
 // ---------- Fichiers (photos, CV) ----------
 export async function envoyerFichierServeur(cle, blob, genre = 'image', nom = '') {

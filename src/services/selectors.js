@@ -58,7 +58,7 @@ export function enrichirArtisan(a0, db) {
     documentsOk,
     disponible: p.disponible ?? a.disponible,
     banni: Boolean(p.banni || p.supprime || user?.banni),
-    userId: user?.id || null,
+    userId: user?.id || a.proprietaireId || null,
     coords: coordsArtisan(a),
     enAttente: a.statut === 'attente_paiement' || a.statut === 'cassee',
   }

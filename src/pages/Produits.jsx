@@ -11,7 +11,7 @@ import { Vide, Badge, dateCourte, toast } from '../components/ui'
 import SignalerBloquer from '../components/SignalerBloquer'
 import ActionsPublication from '../components/ActionsPublication'
 import PartagerPublication from '../components/PartagerPublication'
-import { Reactions, PartageAuteur } from '../components/Reactions'
+import { Reactions } from '../components/Reactions'
 import NotFound from './NotFound'
 import { QUARTIERS } from '../data/referentiels'
 import { compresserImage } from '../lib/image'
@@ -148,8 +148,7 @@ export function ProduitDetail() {
               {ent?.verifiee !== false && <BadgeCheck className="h-5 w-5 text-brand" />}
             </Link>
             <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><ShieldCheck className="mr-1 inline h-4 w-4" /> Ne payez jamais avant d’avoir vu le produit ou visité le bien. MokeeWork ne prend aucun paiement à la place de l’entreprise.</p>
-            {proprio ? <PartageAuteur type="produit" pubId={p.id} message={`${p.titre} – ${p.entrepriseNom}`} /> : <PartagerPublication type="produit" id={p.id} petit={false} libelle="Partager cette annonce" message={`${p.titre} – ${p.entrepriseNom}`} />}
-            <Reactions type="produit" pubId={p.id} auteurId={p.entrepriseUserId} />
+            <Reactions type="produit" pubId={p.id} auteurId={p.entrepriseUserId} message={`${p.titre} – ${p.entrepriseNom}`} />
             {!proprio && <SignalerBloquer cible="produit" cibleId={p.id} nom={`l’annonce « ${p.titre} »`} />}
           </div>
         </div>

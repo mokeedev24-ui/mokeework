@@ -364,7 +364,7 @@ export function FormationDetail() {
             </div>
           )}
           <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /> L'inscription sur MokeeWork est gratuite. Si quelqu'un te demande de l'argent pour t'inscrire, signale-le à {SITE.email}.</p>
-          <Reactions type="formation" pubId={f.id} auteurId={f.formateurUserId} />
+          <Reactions type="formation" pubId={f.id} auteurId={f.formateurUserId} message={`${f.titre} – formation sur MokeeWork`} />
           {!proprietaire && <SignalerBloquer cible="formation" cibleId={f.id} nom={`la formation « ${f.titre} »`} />}
         </aside>
       </div>

@@ -19,7 +19,7 @@ import { formatCDF, waArtisan, telLink, waLink } from '../lib/utils'
 import { estExemple, indisponible } from '../lib/exemple'
 import { lienPartage } from './LienPartage'
 import PartagerPublication from '../components/PartagerPublication'
-import { Reactions, PartageAuteur } from '../components/Reactions'
+import { Reactions } from '../components/Reactions'
 import NotFound from './NotFound'
 import { useMonnaie } from '../lib/monnaie'
 import { SITE } from '../config'
@@ -145,8 +145,7 @@ export default function ArtisanProfile() {
               {!galerie.length && <p className="text-sm text-slate-600">Pas encore de photos de travaux.</p>}
             </Bloc>
 
-            {monProfil && <PartageAuteur type="artisan" pubId={a.id} message={`Découvre mon travail de ${String(a.metier).toLowerCase()} sur MokeeWork`} />}
-            <Reactions type="artisan" pubId={a.id} auteurId={a.userId} />
+            <Reactions type="artisan" pubId={a.id} auteurId={a.userId} message={monProfil ? `Découvre mon travail de ${String(a.metier).toLowerCase()} sur MokeeWork` : `${a.nom} – ${a.metier} sur MokeeWork`} />
             <Bloc titre="Localisation">
               <MiniMap coords={a.coords} quartier={a.quartier} distance={km != null && db.position ? formatKm(km) : null} />
             </Bloc>

@@ -9,8 +9,8 @@ export const SITE = {
   domaine: 'mokeework.com',
   email: 'contact@mokeework.com',
   // Numéro WhatsApp officiel de MokeeWork (format international, sans + ni espaces)
-  whatsapp: '243XXXXXXXXX',
-  telephoneAffiche: '+243 XX XXX XXXX',
+  whatsapp: '243835503235',
+  telephoneAffiche: '+243 83 550 32 35',
   adresse: 'Avenue du Commerce, Gombe, Kinshasa – RDC',
 }
 

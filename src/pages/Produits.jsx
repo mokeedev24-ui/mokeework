@@ -1,3 +1,4 @@
+import BoutonContacter from '../components/BoutonContacter'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Package, Search, MapPin, Truck, Phone, BadgeCheck, Plus, Camera, X, Loader2, Pause, Play, Trash2, RefreshCw, ShieldCheck, Star, Store, Home as IconeMaison, Wrench, Pencil } from 'lucide-react'
@@ -10,6 +11,7 @@ import { Field, ErrorBox } from '../components/FormBits'
 import { Vide, Badge, dateCourte, toast } from '../components/ui'
 import SignalerBloquer from '../components/SignalerBloquer'
 import ActionsPublication from '../components/ActionsPublication'
+import Visionneuse from '../components/Visionneuse'
 import BoutonDiscuter from '../components/BoutonDiscuter'
 import PartagerPublication from '../components/PartagerPublication'
 import { Reactions, ReactionsCarte } from '../components/Reactions'
@@ -108,6 +110,7 @@ export function ProduitDetail() {
   const db = useDB()
   const moi = useMoi()
   const p = trouverProduit(db, id)
+  const [plein, setPlein] = useState(false)
   const [i, setI] = useState(0)
   const proprio = p && moi?.id === p.entrepriseUserId
   if (!p || (!proprio && p.statut !== 'publiee' && moi?.role !== 'admin')) return <NotFound />
@@ -119,7 +122,10 @@ export function ProduitDetail() {
       <div className="container-x max-w-4xl pt-4">
         <div className="grid gap-5 md:grid-cols-2">
           <div>
-            <ImageStockee cle={p.photos?.[i]} alt={p.titre} className="aspect-square w-full rounded-2xl" fallbackText={p.titre} />
+            <button type="button" onClick={() => p.photos?.length && setPlein(true)} className="block w-full" aria-label="Voir les photos en grand">
+              <ImageStockee cle={p.photos?.[i]} alt={p.titre} className="aspect-square w-full rounded-2xl" fallbackText={p.titre} />
+            </button>
+            {plein && <Visionneuse items={p.photos.map((cle) => ({ cle }))} depart={i} onClose={() => setPlein(false)} nom={String(p.titre).toLowerCase().slice(0, 30)} />}
             {p.photos?.length > 1 && (
               <div className="mt-2 flex gap-2 overflow-x-auto">
                 {p.photos.map((c, k) => <button key={c} onClick={() => setI(k)} className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl ring-2 ${k === i ? 'ring-night' : 'ring-transparent'}`}><ImageStockee cle={c} alt="" className="h-full w-full" /></button>)}
@@ -140,12 +146,7 @@ export function ProduitDetail() {
               </div>
             )}
             <p className="whitespace-pre-line text-[16px] leading-relaxed text-slate-700">{p.description}</p>
-            {!proprio && tel && (
-              <div className="grid gap-2 sm:grid-cols-2">
-                <a href={waLink(tel, `Bonjour, je vous contacte depuis MokeeWork pour : ${p.titre}`)} target="_blank" rel="noreferrer" className="btn-wa"><WhatsAppIcon className="h-5 w-5" /> WhatsApp</a>
-                <a href={telLink(tel)} className="btn-ghost"><Phone className="h-5 w-5" /> {afficherTel(tel)}</a>
-              </div>
-            )}
+            {!proprio && <BoutonContacter type="produit" id={p.id} className="btn-cta w-full !py-3.5 text-base" />}
             {!proprio && <BoutonDiscuter genre="entreprise" cibleId={p.id} proUserId={p.entrepriseUserId} proNom={p.entrepriseNom} sujet={p.titre} lien={`/produit/${p.id}`} telephone={tel} />}
             <Link to={`/entreprise/${p.entrepriseId || p.entrepriseUserId}`} className="card flex items-center gap-3 p-4">
               <Store className="h-8 w-8 text-night" />

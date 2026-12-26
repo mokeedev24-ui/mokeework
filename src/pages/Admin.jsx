@@ -5,6 +5,7 @@ import AdminVerifications from './AdminVerifications'
 import { AdminProduits } from './Produits'
 import AdminSuppressions from './AdminSuppressions'
 import AdminJournal from './AdminJournal'
+import AdminContacts from './AdminContacts'
 import { Badge, Onglets, Modal, Vide, toast, dateHeure, PremiumBadge } from '../components/ui'
 import Img from '../components/Img'
 import { useDB, useMoi, reinitialiser } from '../services/db'
@@ -82,6 +83,7 @@ function Tableau() {
           { id: 'verifications', label: 'Vérifications' },
           { id: 'entreprises', label: 'Suivre les entreprises' },
           { id: 'produits', label: 'Produits et services' },
+          { id: 'contacts', label: 'Contacts clients' },
           { id: 'journal', label: 'Journal serveur' },
           { id: 'suppressions', label: `Suppressions${nbSupp ? ` (${nbSupp})` : ''}` },
           { id: 'artisans', label: 'Suivre les artisans', n: enAttenteVerif.length },
@@ -104,6 +106,7 @@ function Tableau() {
         {onglet === 'produits' && <AdminProduits />}
         {onglet === 'suppressions' && <AdminSuppressions />}
         {onglet === 'journal' && <AdminJournal />}
+        {onglet === 'contacts' && <AdminContacts />}
         {onglet === 'candidats' && <BlocCandidats />}
         {onglet === 'candidatures' && <BlocCandidatures />}
         {onglet === 'formations' && <><LienGeneralFormation /><BlocFormations /></>}

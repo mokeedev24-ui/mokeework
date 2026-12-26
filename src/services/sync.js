@@ -242,6 +242,9 @@ export const mesRefus = () => (etat.refus || []).filter((r) => Date.now() - r.at
 export const oublierRefus = (col, id) => { etat.refus = (etat.refus || []).filter((r) => !(r.col === col && r.id === id)); sauverEtat() }
 export const journalRefus = () => appel('admin_refus')
 export const publicationsServeur = () => appel('admin_publications')
+export const contactsServeur = (traite) => (traite ? appel('admin_contacts', { method: 'POST', body: { traite } }) : appel('admin_contacts'))
+// « Contacter » : la demande du client part à la Direction MokeeWork (aperçu Claude : simulé)
+export const contacterDirection = (body) => (SYNC_ACTIF ? appel('contact_client', { method: 'POST', body }) : new Promise((ok) => setTimeout(() => ok({ ok: true }), 600)))
 export const publierParAdmin = (col, id) => appel('admin_publier', { method: 'POST', body: { col, id } })
 
 // ---------- Fichiers (photos, CV) ----------

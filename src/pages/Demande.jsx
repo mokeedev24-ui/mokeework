@@ -197,9 +197,9 @@ export function DemandeDetail() {
           {jeSuisArtisan && d.statut === 'en_cours' && <button onClick={() => setAction('terminer')} className="btn-cta w-full">Marquer comme terminé</button>}
           {!jeSuisArtisan && ['en_attente', 'acceptee'].includes(d.statut) && <button onClick={() => setAction('annuler')} className="btn-ghost w-full">Annuler la demande</button>}
           {!jeSuisArtisan && d.statut === 'en_attente' && <p className="flex items-center gap-2 text-sm text-slate-600"><Clock className="h-4 w-4" /> En attente de la réponse de {d.artisanNom}.</p>}
-          <div className="grid grid-cols-3 gap-2 pt-1">
-            <a href={waLink(contactTel, `Bonjour ${contactNom.split(' ')[0]}, c'est au sujet de la demande MokeeWork ${d.numero} (${d.service}).`)} target="_blank" rel="noopener noreferrer" className="btn-wa !px-2 text-sm"><WhatsAppIcon className="h-4 w-4" /> WhatsApp</a>
-            <a href={telLink(contactTel)} className="btn-ghost !px-2 text-sm"><Phone className="h-4 w-4" /> Appeler</a>
+          <div className={`grid gap-2 pt-1 ${jeSuisArtisan ? 'grid-cols-3' : 'grid-cols-1'}`}>
+            {jeSuisArtisan && <a href={waLink(contactTel, `Bonjour ${contactNom.split(' ')[0]}, c'est au sujet de la demande MokeeWork ${d.numero} (${d.service}).`)} target="_blank" rel="noopener noreferrer" className="btn-wa !px-2 text-sm"><WhatsAppIcon className="h-4 w-4" /> WhatsApp</a>}
+            {jeSuisArtisan && <a href={telLink(contactTel)} className="btn-ghost !px-2 text-sm"><Phone className="h-4 w-4" /> Appeler</a>}
             <button onClick={discuter} className="btn-ghost !px-2 text-sm"><MessageCircle className="h-4 w-4" /> Chat</button>
           </div>
         </div>

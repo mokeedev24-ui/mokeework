@@ -40,3 +40,9 @@ export function useAvecCompte() {
     exigerCompte(nav, loc.pathname + loc.search)
   }
 }
+
+// Seuls les artisans, entreprises et centres (et l'admin) peuvent écrire au WhatsApp de MokeeWork ; les clients passent par « Contacter »
+export function usePeutContacterMokeeWork() {
+  const moi = useMoi()
+  return Boolean(moi && (moi.admin || ['artisan', 'entreprise', 'formateur'].includes(moi.role) || ['mokeedev24@gmail.com', 'contact@mokeework.com'].includes(String(moi.email || '').toLowerCase())))
+}

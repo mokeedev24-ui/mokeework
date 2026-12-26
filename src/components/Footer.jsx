@@ -1,3 +1,4 @@
+import { usePeutContacterMokeeWork } from '../lib/compte'
 import { Link } from 'react-router-dom'
 import { Mail, MapPin } from 'lucide-react'
 import Logo from './Logo'
@@ -6,6 +7,7 @@ import { SITE } from '../config'
 import { waLink } from '../lib/utils'
 
 export default function Footer() {
+  const peutMW = usePeutContacterMokeeWork()
   return (
     <footer className="bg-night text-slate-300">
       <div className="container-x grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
@@ -39,7 +41,7 @@ export default function Footer() {
           <h3 className="mb-3 text-sm font-bold text-white">Nous joindre</h3>
           <ul className="space-y-3 text-sm">
             <li><a href={`mailto:${SITE.email}`} className="flex items-center gap-2 hover:text-white"><Mail className="h-4 w-4 text-brand" />{SITE.email}</a></li>
-            <li><a href={waLink(SITE.whatsapp, 'Bonjour MokeeWork, ')} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-white"><WhatsAppIcon className="h-4 w-4 text-brand" />WhatsApp MokeeWork</a></li>
+            {peutMW && <li><a href={waLink(SITE.whatsapp, 'Bonjour MokeeWork, ')} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-white"><WhatsAppIcon className="h-4 w-4 text-brand" />WhatsApp MokeeWork</a></li>}
             <li className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand" />{SITE.adresse}</li>
           </ul>
         </div>

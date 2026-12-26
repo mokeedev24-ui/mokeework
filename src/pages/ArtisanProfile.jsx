@@ -1,3 +1,4 @@
+import { lienContact } from '../components/BoutonContacter'
 import { useEffect, useState } from 'react'
 import { useAvecCompte, exigerCompte } from '../lib/compte'
 import { useParams, Link, useNavigate } from 'react-router-dom'
@@ -21,6 +22,7 @@ import { lienPartage } from './LienPartage'
 import PartagerPublication from '../components/PartagerPublication'
 import { Reactions } from '../components/Reactions'
 import NotFound from './NotFound'
+import Visionneuse from '../components/Visionneuse'
 import { useMonnaie } from '../lib/monnaie'
 import { SITE } from '../config'
 
@@ -98,8 +100,7 @@ export default function ArtisanProfile() {
                 {a.disponible ? "Disponible aujourd'hui" : 'Disponible sur rendez-vous'}
               </p>
               <div className="mt-6 hidden gap-3 md:flex">
-                <a href={waArtisan(a)} onClick={(ev) => avecCompte(ev, () => compter('clicsWa', a.id))} target="_blank" rel="noopener noreferrer" className="btn-cta !px-7 !py-4 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
-                <a href={telLink(a.telephone)} onClick={(ev) => avecCompte(ev)} className="btn !bg-white/10 !py-4 text-white ring-1 ring-white/20 hover:!bg-white/15"><Phone className="h-5 w-5" /> Appeler</a>
+                {!monProfil && (estExemple(a) ? <button onClick={() => indisponible('artisan')} className="btn-cta !px-7 !py-4 text-base">Contacter l’artisan</button> : <Link to={lienContact('artisan', a.id)} onClick={() => compter('clicsWa', a.id)} className="btn-cta !px-7 !py-4 text-base">Contacter l’artisan</Link>)}
               </div>
               {!monProfil && (
                 <div className="mt-3 grid grid-cols-2 gap-2 md:flex md:gap-3">
@@ -194,12 +195,12 @@ export default function ArtisanProfile() {
               {!monProfil && <button onClick={demander} className="btn-cta w-full !py-3 text-base"><ClipboardList className="h-5 w-5" /> Voir le devis</button>}
               {monProfil ? (
                 <div className="mt-4 space-y-2">
-                  <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">C’est ton profil : les clients voient ici les boutons WhatsApp et Appeler.</p>
+                  <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">C’est ton profil : les clients voient ici le bouton « Contacter l’artisan ». La Direction MokeeWork te transmet leurs demandes dans tes Messages.</p>
                   <PartagerPublication type="artisan" id={idPartage} petit={false} libelle="Partager mon profil" message={MESSAGES_PARTAGE.artisan} />
                 </div>
               ) : (<>
-              <a href={waArtisan(a)} onClick={(ev) => avecCompte(ev, () => compter('clicsWa', a.id))} target="_blank" rel="noopener noreferrer" className="btn-cta mt-4 w-full !py-4 text-base"><WhatsAppIcon /> Contacter sur WhatsApp</a>
-              <a href={telLink(a.telephone)} onClick={(ev) => avecCompte(ev)} className="btn-ghost mt-2 w-full"><Phone className="h-5 w-5" /> Appeler</a>
+              {estExemple(a) ? <button onClick={() => indisponible('artisan')} className="btn-cta mt-3 w-full !py-4 text-base">Contacter l’artisan</button>
+                : <Link to={lienContact('artisan', a.id)} onClick={() => compter('clicsWa', a.id)} className="btn-cta mt-3 w-full !py-4 text-base">Contacter l’artisan</Link>}
               </>)}
               <a href={partage} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center justify-center gap-1.5 py-2 text-sm font-semibold text-slate-600 hover:text-night"><Share2 className="h-4 w-4" /> Partager ce profil</a>
               {!monProfil && (
@@ -223,18 +224,7 @@ export default function ArtisanProfile() {
 
       </div>
 
-      {zoom != null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" onClick={() => setZoom(null)} role="dialog" aria-modal="true">
-          <button className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white" aria-label="Fermer"><X /></button>
-          <button onClick={(e) => { e.stopPropagation(); setZoom((zoom + galerie.length - 1) % galerie.length) }} className="absolute left-3 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white" aria-label="Précédente"><ChevronLeft /></button>
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-3xl overflow-hidden rounded-2xl">
-            {galerie[zoom].src ? <Img src={galerie[zoom].src} alt="" w={1400} className="max-h-[80vh] w-full" />
-              : <ImageStockee cle={galerie[zoom].cle} unsplash={galerie[zoom].id} url={galerie[zoom].url} alt={galerie[zoom].legende || ''} w={1400} className="max-h-[75vh] w-full !object-contain" />}
-            {galerie[zoom].legende && <p className="bg-black/60 px-4 py-3 text-center text-sm font-semibold text-white">{galerie[zoom].legende}</p>}
-          </div>
-          <button onClick={(e) => { e.stopPropagation(); setZoom((zoom + 1) % galerie.length) }} className="absolute right-3 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white" aria-label="Suivante"><ChevronRight /></button>
-        </div>
-      )}
+      {zoom != null && <Visionneuse items={galerie} depart={zoom} onClose={() => setZoom(null)} nom={`${a.prenom || 'artisan'}-${a.metier || ''}`.toLowerCase()} />}
     </>
   )
 }

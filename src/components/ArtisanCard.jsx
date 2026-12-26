@@ -1,3 +1,4 @@
+import { lienContact } from './BoutonContacter'
 import { ReactionsCarte } from './Reactions'
 import { MESSAGES_PARTAGE } from '../services/selectors'
 import { useAvecCompte } from '../lib/compte'
@@ -69,14 +70,10 @@ export default function ArtisanCard({ a, full = false, distance }) {
         <ReactionsCarte type="artisan" pubId={a.id} auteurId={a.userId} lienId={a.id} message={monProfil ? MESSAGES_PARTAGE.artisan : `Découvre cet artisan et ses réalisations sur MokeeWork : ${a.nom}`} />
         {monProfil ? (
           <div className="mt-auto pt-4"><Link to={`/artisan/${a.id}`} className="btn-cta w-full">Voir mon profil</Link></div>
-        ) : <div className={`mt-4 grid gap-2 ${full ? 'grid-cols-[auto_auto_1fr]' : 'grid-cols-[auto_1fr]'} mt-auto pt-4`}>
-          <a href={waArtisan(a)} onClick={(ev) => avecCompte(ev, () => compter('clicsWa', a.id))} target="_blank" rel="noopener noreferrer" className="btn-wa !px-3.5" aria-label={`Contacter ${a.prenom} sur WhatsApp`}>
-            <WhatsAppIcon />{!full && <span>WhatsApp</span>}
-          </a>
-          {full && (
-            <a href={telLink(a.telephone)} onClick={(ev) => avecCompte(ev)} className="btn-ghost !px-3.5" aria-label={`Appeler ${a.prenom}`}><Phone className="h-5 w-5" /></a>
-          )}
-          <Link to={`/artisan/${a.id}`} className="btn-cta">Voir profil</Link>
+        ) : <div className="mt-4 mt-auto grid grid-cols-2 gap-2 pt-4">
+          {estExemple(a) ? <button onClick={() => indisponible('artisan')} className="btn-ghost !px-2 text-sm">Contacter</button>
+            : <Link to={lienContact('artisan', a.id)} onClick={() => compter('clicsWa', a.id)} className="btn-ghost !px-2 text-sm">Contacter</Link>}
+          <Link to={`/artisan/${a.id}`} className="btn-cta !px-2 text-sm">Voir profil</Link>
         </div>}
       </div>
     </article>

@@ -80,6 +80,7 @@ function base() {
   // 1re publication offerte : trace permanente (même si l'annonce est supprimée)
   // Journal des écritures refusées (pour comprendre et débloquer une publication)
   $pdo->exec('CREATE TABLE IF NOT EXISTS refus (n INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, col TEXT, id TEXT, raison TEXT, data TEXT, at INTEGER)');
+  $pdo->exec('CREATE TABLE IF NOT EXISTS contacts (n INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, pub TEXT, titre TEXT, pro_uid TEXT, pro_nom TEXT, pro_tel TEXT, client_uid TEXT, nom TEXT, tel TEXT, commune TEXT, besoin TEXT, date_souhaitee TEXT, message TEXT, message_pro TEXT, at INTEGER, traite INTEGER DEFAULT 0)');
   $pdo->exec('CREATE TABLE IF NOT EXISTS gratuites (uid TEXT, objet TEXT, refId TEXT, at INTEGER, PRIMARY KEY (uid, objet))');
   // Comptes TEST (mot de passe commun MokeeTest2026)
   $n = (int) $pdo->query('SELECT COUNT(*) FROM comptes WHERE test = 1')->fetchColumn();
@@ -357,6 +358,59 @@ function reponseAuto($msgId) {
   $c['updatedAt'] = $now + 1;
   ecrireEnreg('conversations', $c['id'] ?? $msg['convId'], $c, implode(',', array_filter(proprietaires('conversations', $c['id'] ?? $msg['convId'], $c))), $c['artisanUserId']);
   $db->commit();
+}
+// ---------- « Contacter » : le client écrit à la Direction MokeeWork, qui transmet au professionnel ----------
+const UID_DIRECTION = 'mokeework';
+function proDeLaPublication($type, $id) {
+  if ($type === 'artisan') {
+    if (str_starts_with($id, 'r_')) {
+      $d = dossierExistant('mokeework-verifications') ?: dossierExistant('verifications');
+      $p = $d && is_readable($d . '/publics.json') ? json_decode((string) file_get_contents($d . '/publics.json'), true) : [];
+      foreach (($p['profils'] ?? []) as $x) if (($x['id'] ?? '') === $id) return ['uid' => $x['userId'] ?? '', 'nom' => $x['nom'] ?? '', 'titre' => $x['metier'] ?? 'Artisan', 'tel' => $x['telephone'] ?? ''];
+      return null;
+    }
+    $a = lire('artisansCustom', $id);
+    if (!$a || !empty($a['demo'])) return null;
+    $uid = proprietaires('artisansCustom', $id, $a)[0] ?? '';
+    return ['uid' => $uid, 'nom' => $a['nom'] ?? '', 'titre' => $a['metier'] ?? 'Artisan', 'tel' => $a['telephone'] ?? ''];
+  }
+  if ($type === 'produit') {
+    $p = lire('produits', $id);
+    return $p ? ['uid' => $p['entrepriseUserId'] ?? '', 'nom' => $p['entrepriseNom'] ?? '', 'titre' => $p['titre'] ?? '', 'tel' => $p['whatsapp'] ?? ''] : null;
+  }
+  if ($type === 'offre') {
+    $e = lire('emploisCustom', $id);
+    return $e ? ['uid' => $e['entrepriseUserId'] ?? '', 'nom' => $e['entreprise'] ?? '', 'titre' => $e['titre'] ?? '', 'tel' => $e['telephone'] ?? ''] : null;
+  }
+  if ($type === 'formation') {
+    $f = lire('formations', $id);
+    return $f && empty($f['demo']) ? ['uid' => $f['formateurUserId'] ?? '', 'nom' => $f['organisme'] ?? '', 'titre' => $f['titre'] ?? '', 'tel' => $f['telephone'] ?? ''] : null;
+  }
+  return null;
+}
+function messagePourLePro($pro, $type, $c) {
+  $genre = ['artisan' => 'votre profil', 'produit' => 'votre annonce', 'offre' => 'votre offre', 'formation' => 'votre formation'][$type] ?? 'votre publication';
+  $l = [];
+  $l[] = 'Bonjour ' . ($pro['nom'] ?: '') . ',';
+  $l[] = '';
+  $l[] = 'La Direction MokeeWork vous met en contact avec un client intéressé par ' . $genre . ' « ' . $pro['titre'] . ' ».';
+  $l[] = '';
+  $l[] = 'Client : ' . $c['nom'];
+  $l[] = 'Téléphone : ' . $c['tel'];
+  if ($c['commune']) $l[] = 'Commune / quartier : ' . $c['commune'];
+  $l[] = 'Besoin : ' . $c['besoin'];
+  if ($c['date']) $l[] = 'Date souhaitée : ' . $c['date'];
+  $l[] = '';
+  $l[] = 'Êtes-vous disponible ? Nous vous mettons en contact avec ce client : appelez-le ou écrivez-lui directement pour convenir des détails du travail.';
+  $l[] = '';
+  $l[] = 'En cas de marché conclu, merci de prévoir 5 % du montant pour MokeeWork. En attendant que notre plateforme de paiement soit opérationnelle, nous vous prions de verser ces 5 % après chaque réalisation réussie au +243 83 550 32 35.';
+  $l[] = 'Cette contribution nous permet de mettre en avant, de mettre à jour et de booster votre profil : c’est à l’avantage de tous les utilisateurs.';
+  $l[] = '';
+  $l[] = 'Travaillons dans la franchise et l’honnêteté : les résultats seront meilleurs.';
+  $l[] = 'Merci pour votre collaboration.';
+  $l[] = '';
+  $l[] = 'La Direction MokeeWork';
+  return implode("\n", $l);
 }
 function taux() { $p = lire('parametres', 'global'); return (float) (($p['tauxUSD'] ?? 0) ?: 2300); }
 // Un paiement peut passer à « confirmé » : par l'admin, par MokeePay (SUCCESS, bon montant) ou en compte TEST
@@ -716,6 +770,49 @@ switch ($action) {
     $l = base()->query('SELECT r.n, r.uid, r.col, r.id, r.raison, r.at, c.email, (SELECT json_extract(data, \'$.statut\') FROM enreg e WHERE e.col = r.col AND e.id = r.id) AS statut_serveur, (r.data IS NOT NULL) AS a_donnees FROM refus r LEFT JOIN comptes c ON c.uid = r.uid ORDER BY r.n DESC LIMIT 300')->fetchAll();
     repondre(['refus' => $l]);
   }
+  case 'contact_client': {
+    if ($methode !== 'POST') erreur('Méthode non autorisée.', 405);
+    limiter('contact', 12, 3600);
+    $b = corps();
+    $type = (string) ($b['type'] ?? ''); $id = (string) ($b['id'] ?? '');
+    $txt = fn($k, $max) => mb_substr(trim(strip_tags((string) ($b[$k] ?? ''))), 0, $max);
+    $c = ['nom' => $txt('nom', 80), 'tel' => preg_replace('/[^\d+ ]/', '', $txt('telephone', 30)), 'commune' => $txt('commune', 80), 'besoin' => $txt('besoin', 1500), 'date' => $txt('date', 40), 'message' => $txt('message', 2500)];
+    if (mb_strlen($c['nom']) < 2 || strlen(preg_replace('/\D/', '', $c['tel'])) < 9 || mb_strlen($c['besoin']) < 5) erreur('Remplis ton nom, ton numéro et ton besoin.');
+    $pro = proDeLaPublication($type, $id);
+    if (!$pro || !$pro['uid']) erreur('Cette publication est momentanément indisponible.', 404);
+    $m = moi();
+    $now = (int) (microtime(true) * 1000);
+    $texte = messagePourLePro($pro, $type, $c);
+    $db = base();
+    $db->prepare('INSERT INTO contacts (type, pub, titre, pro_uid, pro_nom, pro_tel, client_uid, nom, tel, commune, besoin, date_souhaitee, message, message_pro, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      ->execute([$type, $id, $pro['titre'], $pro['uid'], $pro['nom'], $pro['tel'], $m['uid'] ?? null, $c['nom'], $c['tel'], $c['commune'], $c['besoin'], $c['date'], $c['message'], $texte, time()]);
+    // Message de la Direction dans la boîte Messages du professionnel (+ notification)
+    $convId = 'c_mw_' . substr(hash('sha256', $pro['uid']), 0, 16);
+    $conv = lire('conversations', $convId) ?: ['id' => $convId, 'genre' => 'direction', 'clientId' => UID_DIRECTION, 'clientNom' => 'Direction MokeeWork', 'artisanId' => null, 'artisanUserId' => $pro['uid'], 'artisanNom' => $pro['nom'], 'sujet' => 'Clients envoyés par MokeeWork'];
+    $conv['updatedAt'] = $now;
+    $mid = 'm_mw_' . bin2hex(random_bytes(6));
+    $msg = ['id' => $mid, 'convId' => $convId, 'from' => UID_DIRECTION, 'texte' => $texte, 'photo' => null, 'at' => $now, 'vu' => false, 'direction' => true];
+    $nid = 'n_mw_' . bin2hex(random_bytes(6));
+    $notif = ['id' => $nid, 'userId' => $pro['uid'], 'type' => 'message', 'titre' => 'Nouveau client envoyé par MokeeWork', 'texte' => $c['nom'] . ' : ' . mb_substr($c['besoin'], 0, 80), 'lien' => '/messages/' . $convId, 'lu' => false, 'at' => $now];
+    $db->beginTransaction();
+    ecrireEnreg('conversations', $convId, $conv, $pro['uid'], UID_DIRECTION);
+    ecrireEnreg('messages', $mid, $msg, $pro['uid'], UID_DIRECTION);
+    ecrireEnreg('notifications', $nid, $notif, $pro['uid'], UID_DIRECTION);
+    $db->commit();
+    // E-mails : au professionnel (s'il a une adresse) et à la Direction
+    $entetes = "From: MokeeWork <no-reply@mokeework.com>\r\nReply-To: contact@mokeework.com\r\nContent-Type: text/plain; charset=UTF-8";
+    $cp = compte($pro['uid']);
+    if ($cp && filter_var($cp['email'] ?? '', FILTER_VALIDATE_EMAIL)) @mail($cp['email'], '=?UTF-8?B?' . base64_encode('Nouveau client envoyé par MokeeWork') . '?=', $texte, $entetes);
+    @mail('contact@mokeework.com', '=?UTF-8?B?' . base64_encode('Contact client – ' . $pro['titre'] . ' (' . $pro['nom'] . ')') . '?=', "Message du client :\n" . $c['message'] . "\n\n---\nMessage envoyé au professionnel :\n" . $texte, $entetes);
+    repondre(['ok' => true]);
+  }
+  case 'admin_contacts': {
+    $m = moi() ?: erreur('Connecte-toi.', 401);
+    if (!$m['admin']) erreur('Réservé à l’administrateur.', 403);
+    $b = corps();
+    if (!empty($b['traite'])) base()->prepare('UPDATE contacts SET traite = 1 WHERE n = ?')->execute([(int) $b['traite']]);
+    repondre(['contacts' => base()->query('SELECT * FROM contacts ORDER BY n DESC LIMIT 300')->fetchAll()]);
+  }
   case 'admin_publications': {
     // Toutes les publications réelles enregistrées sur le serveur, avec leur statut et leur auteur
     $m = moi() ?: erreur('Connecte-toi.', 401);
@@ -838,9 +935,10 @@ switch ($action) {
     if (!preg_match('/^[A-Za-z0-9_\-.:]{3,120}$/', $cle)) erreur('Clé invalide.');
     $f = $_FILES['fichier'] ?? null;
     if (!$f || $f['error'] !== UPLOAD_ERR_OK) erreur('Fichier manquant.');
-    if ($f['size'] > 8 * 1024 * 1024) erreur('Fichier trop lourd (8 Mo maximum).');
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
-    $ok = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'text/plain'];
+    $video = in_array($mime, ['video/mp4', 'video/webm', 'video/quicktime', 'video/3gpp'], true);
+    if ($f['size'] > ($video ? 30 : 8) * 1024 * 1024) erreur($video ? 'Vidéo trop lourde (30 Mo maximum).' : 'Fichier trop lourd (8 Mo maximum).');
+    $ok = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'text/plain', 'video/mp4', 'video/webm', 'video/quicktime', 'video/3gpp'];
     if (!in_array($mime, $ok, true)) erreur('Format non accepté.');
     $st = base()->prepare('SELECT proprio FROM fichiers WHERE cle = ?');
     $st->execute([$cle]);

@@ -30,6 +30,7 @@ import { BarreApercu } from './lib/apercu'
 import { MesEntreprises, SuiviEntreprise, NouvelleEntreprise, MesMetiers, NouveauMetier } from './pages/MesActivites'
 import { Protege, ToastHost, toast } from './components/ui'
 import Verification from './pages/Verification'
+import ContactPro from './pages/ContactPro'
 import LienPartage from './pages/LienPartage'
 import { Produits, ProduitDetail, PublierProduit, MesProduits } from './pages/Produits'
 import { SYNC_ACTIF, demarrerSync, jetonServeur, quandRefus } from './services/sync'
@@ -120,6 +121,7 @@ export default function App() {
   }, [db, moi?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   // Lien partagé : la publication seule, sans menu ni accès au reste du site
   if (matchPath('/v/:type/:id', pathname)) return <><Routes><Route path="/v/:type/:id" element={<LienPartage />} /></Routes><ToastHost /></>
+  if (matchPath('/contact/:type/:id', pathname)) return <><Routes><Route path="/contact/:type/:id" element={<ContactPro />} /></Routes><ToastHost /></>
   // Pré-site : il faut d'abord se connecter (Google ou WhatsApp) puis choisir son espace
   if (!moi && !correspond(PUBLIQUES, pathname)) {
     if (db.connexionEnCours) return <Navigate to="/espace" replace />

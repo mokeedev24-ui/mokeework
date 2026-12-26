@@ -1,3 +1,4 @@
+import { usePeutContacterMokeeWork } from '../lib/compte'
 import { useState } from 'react'
 import { Mail, MapPin, Clock, Loader2, Send } from 'lucide-react'
 import { Field, SuccessBox, ErrorBox } from '../components/FormBits'
@@ -7,6 +8,7 @@ import { waLink } from '../lib/utils'
 import { SITE } from '../config'
 
 export default function Contact() {
+  const peutMW = usePeutContacterMokeeWork()
   const [etat, setEtat] = useState('form')
   const [erreur, setErreur] = useState('')
 
@@ -55,10 +57,12 @@ export default function Contact() {
             )}
           </div>
           <aside className="space-y-3">
+{peutMW && (
             <a href={waLink(SITE.whatsapp, 'Bonjour MokeeWork, ')} target="_blank" rel="noopener noreferrer" className="card flex items-center gap-4 p-5 hover:ring-wa">
               <span className="grid h-12 w-12 place-items-center rounded-xl bg-wa text-white"><WhatsAppIcon className="h-6 w-6" /></span>
               <span><span className="block font-bold">WhatsApp</span><span className="text-sm text-slate-600">Réponse la plus rapide</span></span>
             </a>
+            )}
             <a href={`mailto:${SITE.email}`} className="card flex items-center gap-4 p-5">
               <span className="grid h-12 w-12 place-items-center rounded-xl bg-night text-white"><Mail className="h-6 w-6" /></span>
               <span><span className="block font-bold">E-mail</span><span className="text-sm text-slate-600">{SITE.email}</span></span>

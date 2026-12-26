@@ -14,6 +14,7 @@ import { waLink } from '../lib/utils'
 function infosAutre(db, c, moi) {
   const jeSuisClient = c.clientId === moi.id
   const client = db.users.find((u) => u.id === c.clientId)
+  if (c.genre === 'direction' && !jeSuisClient) return { nom: 'Direction MokeeWork', sous: 'Clients envoyés par MokeeWork' }
   if (!jeSuisClient) return { nom: c.clientNom, sous: c.sujet ? `Client · ${c.sujet}` : 'Client', tel: client?.telephone, photoData: client?.photo }
   if (c.genre && c.genre !== 'artisan') {
     const pro = db.users.find((u) => u.id === c.artisanUserId)
@@ -51,6 +52,11 @@ function suggestions(db, c, moi) {
       'Pouvez-vous m’envoyer des photos de vos réalisations ?',
     ]
   }
+  if (genre === 'direction') return [
+    'Merci MokeeWork, je suis disponible : je contacte le client tout de suite.',
+    'Merci, je ne suis pas disponible pour ce travail pour le moment.',
+    'Bien reçu. Je m’engage à verser les 5 % en cas de marché conclu.',
+  ]
   return [
     `Bonjour ${prenomClient}, merci pour votre message ! Je regarde votre demande et je reviens vers vous.`,
     'Pouvez-vous me donner plus de détails (quantité, commune, date souhaitée) pour préparer le devis ?',
@@ -63,7 +69,7 @@ function suggestions(db, c, moi) {
 export function MessagesListe() {
   const db = useDB()
   const moi = useMoi()
-  const convs = db.conversations.filter((c) => c.clientId === moi.id || c.artisanUserId === moi.id).sort((a, b) => b.updatedAt - a.updatedAt)
+  const convs = db.conversations.filter((c) => c.clientId === moi.id || c.artisanUserId === moi.id || (moi.admin && c.clientId === 'mokeework')).sort((a, b) => b.updatedAt - a.updatedAt)
   return (
     <section className="min-h-[60vh] bg-slate-50 pb-16">
       <div className="bg-night py-8 text-white"><div className="container-x max-w-2xl"><h1 className="text-3xl font-extrabold tracking-tight">Messages</h1><p className="text-slate-300">Discute avec les artisans sans quitter MokeeWork.</p></div></div>
@@ -112,7 +118,7 @@ export function Conversation() {
   useEffect(() => { if (c) marquerVu(id) }, [id, msgs.length]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { bas.current?.scrollIntoView({ block: 'end' }) }, [msgs.length])
 
-  if (!c || (c.clientId !== moi.id && c.artisanUserId !== moi.id)) return <NotFound />
+  if (!c || (c.clientId !== moi.id && c.artisanUserId !== moi.id && !(moi.admin && c.clientId === 'mokeework'))) return <NotFound />
   const o = infosAutre(db, c, moi)
 
   async function envoyer(e) {
@@ -134,7 +140,7 @@ export function Conversation() {
           {o.lien ? <Link to={o.lien} className="block truncate font-bold">{o.nom}</Link> : <p className="truncate font-bold">{o.nom}</p>}
           <p className="text-xs text-slate-300">{o.sous}</p>
         </div>
-        {o.tel && (
+        {o.tel && c.clientId !== moi.id && c.genre !== 'direction' && (
           <a href={waLink(o.tel, `Bonjour ${o.nom.split(' ')[0]}, je continue notre discussion MokeeWork ici.`)} target="_blank" rel="noopener noreferrer" className="btn-wa !px-3 !py-2 text-xs sm:text-sm">
             <WhatsAppIcon className="h-4 w-4" /> <span>Continuer sur WhatsApp</span>
           </a>

@@ -1,3 +1,4 @@
+import BoutonContacter from '../components/BoutonContacter'
 // Page ouverte par un lien partagé (WhatsApp, Facebook…) : /v/:type/:id
 // Le visiteur voit UNIQUEMENT cette publication et ses photos : pas de menu, pas d'accueil, aucun autre lien du site.
 import { useEffect, useState } from 'react'
@@ -7,6 +8,7 @@ import { useDB, useMoi } from '../services/db'
 import { trouverArtisan, trouverEmploi, trouverProduit, trouverFormation, estMasque, entrepriseDeLOffre } from '../services/selectors'
 import { CATEGORIES_PRODUIT, afficherTel } from '../services/api'
 import { ImageStockee } from '../components/Realisations'
+import Visionneuse from '../components/Visionneuse'
 import { WhatsAppIcon } from '../components/Icons'
 import { useMonnaie } from '../lib/monnaie'
 import { waLink, telLink } from '../lib/utils'
@@ -26,11 +28,16 @@ function trouver(db, type, id) {
 
 function Galerie({ photos, titre }) {
   const [i, setI] = useState(0)
+  const [plein, setPlein] = useState(false)
   if (!photos.length) return null
   const p = photos[Math.min(i, photos.length - 1)]
   return (
     <div>
-      <ImageStockee cle={p.cle} unsplash={p.unsplash} url={p.url} alt={titre} className="aspect-[4/3] w-full rounded-2xl" fallbackText={titre} />
+      <button type="button" onClick={() => setPlein(true)} className="block w-full" aria-label="Voir les photos en grand">
+        <ImageStockee cle={p.cle} unsplash={p.unsplash} url={p.url} alt={titre} className="aspect-[4/3] w-full rounded-2xl" fallbackText={titre} />
+      </button>
+      <p className="mt-1 text-center text-xs text-slate-500">Touche la photo pour l’ouvrir en grand et la télécharger</p>
+      {plein && <Visionneuse items={photos} depart={i} onClose={() => setPlein(false)} nom={String(titre).toLowerCase().slice(0, 30)} />}
       {photos.length > 1 && (
         <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
           {photos.map((x, k) => (
@@ -44,16 +51,10 @@ function Galerie({ photos, titre }) {
   )
 }
 
-function Contact({ tel, texte, exemple, genre, proprio }) {
-  if (proprio) return <p className="rounded-xl bg-slate-100 p-3 text-center text-sm text-slate-600">C’est ta publication : les visiteurs voient ici les boutons pour te contacter.</p>
+function Contact({ exemple, genre, proprio, type, id }) {
+  if (proprio) return <p className="rounded-xl bg-slate-100 p-3 text-center text-sm text-slate-600">C’est ta publication : les visiteurs voient ici le bouton pour te contacter.</p>
   if (exemple) return <p className="rounded-xl bg-slate-100 p-3 text-center font-semibold text-slate-700">{MESSAGES_INDISPONIBLE[genre]}</p>
-  if (!tel) return null
-  return (
-    <div className="grid gap-2 sm:grid-cols-2">
-      <a href={waLink(tel, texte)} target="_blank" rel="noreferrer" className="btn-wa"><WhatsAppIcon className="h-5 w-5" /> WhatsApp</a>
-      <a href={telLink(tel)} className="btn-ghost"><Phone className="h-5 w-5" /> {afficherTel(tel)}</a>
-    </div>
-  )
+  return <BoutonContacter type={type} id={id} className="btn-cta w-full !py-3.5 text-base" />
 }
 
 export default function LienPartage() {
@@ -92,7 +93,7 @@ export default function LienPartage() {
             <ul className="mt-2 space-y-1">{x.services.map((s) => <li key={s.nom} className="flex justify-between gap-3 text-[15px]"><span>{s.nom}</span>{s.prix > 0 && <b>{fmt(s.prix, x.devise)}</b>}</li>)}</ul>
           </div>
         )}
-        <Contact tel={x.telephone} texte={`Bonjour ${x.prenom || ''}, j’ai vu votre profil sur MokeeWork (${x.metier}).`} exemple={estExemple(x)} genre="artisan" proprio={moi && x.userId === moi.id} />
+        <Contact type="artisan" id={x.id} exemple={estExemple(x)} genre="artisan" proprio={moi && x.userId === moi.id} />
       </div>
     )
   } else if (type === 'produit') {
@@ -108,7 +109,7 @@ export default function LienPartage() {
         </div>
         {x.pointsForts?.length > 0 && <ul className="card space-y-1 p-4">{x.pointsForts.map((p) => <li key={p} className="flex gap-2 text-[15px]"><Star className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" /> {p}</li>)}</ul>}
         <p className="whitespace-pre-line text-[16px] leading-relaxed text-slate-700">{x.description}</p>
-        <Contact tel={x.whatsapp} texte={`Bonjour, j’ai vu votre annonce sur MokeeWork : ${x.titre}`} genre="offre" proprio={moi && x.entrepriseUserId === moi.id} />
+        <Contact type="produit" id={x.id} genre="produit" proprio={moi && x.entrepriseUserId === moi.id} />
       </div>
     )
   } else if (type === 'offre') {
@@ -149,7 +150,7 @@ export default function LienPartage() {
         <p className="whitespace-pre-line text-[16px] leading-relaxed text-slate-700">{x.description}</p>
         {estExemple(x)
           ? <p className="rounded-xl bg-slate-100 p-3 text-center font-semibold text-slate-700">{MESSAGES_INDISPONIBLE.formation}</p>
-          : <a href={`/bienvenue?suite=${encodeURIComponent(`/formation/${x.id}?inscrire=1`)}`} className="btn-cta w-full"><GraduationCap className="h-5 w-5" /> S’inscrire</a>}
+          : <><a href={`/bienvenue?suite=${encodeURIComponent(`/formation/${x.id}?inscrire=1`)}`} className="btn-cta w-full"><GraduationCap className="h-5 w-5" /> S’inscrire</a><BoutonContacter type="formation" id={x.id} className="btn-ghost w-full" /></>}
       </div>
     )
   }

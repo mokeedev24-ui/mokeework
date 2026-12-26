@@ -32,3 +32,8 @@ export const ilYA = (jours) => {
 
 export const initiales = (nom = '') =>
   nom.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join('').toUpperCase()
+
+// Android : on laisse choisir entre WhatsApp et WhatsApp Business (les deux applis peuvent être installées)
+export const estAndroid = () => typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent || '')
+export const waIntent = (texte, business = false, numero = '') =>
+  `intent://send?${numero ? `phone=${String(numero).replace(/\D/g, '')}&` : ''}text=${encodeURIComponent(texte)}#Intent;scheme=whatsapp;package=${business ? 'com.whatsapp.w4b' : 'com.whatsapp'};S.browser_fallback_url=${encodeURIComponent(waLink(numero, texte))};end`

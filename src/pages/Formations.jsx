@@ -1,3 +1,4 @@
+import BoutonContacter from '../components/BoutonContacter'
 // ============================================================
 //  Bloc FORMATION
 //   /formations            : toutes les formations (inscription gratuite)
@@ -357,8 +358,7 @@ export function FormationDetail() {
             </div>
             {formateur?.description && <p className="text-sm text-slate-700">{formateur.description}</p>}
             <div className="grid grid-cols-2 gap-2">
-              <a href={waLink(f.telephone, `Bonjour ${f.organisme}, j'ai vu votre formation « ${f.titre} » sur MokeeWork. J'aimerais avoir plus d'informations.`)} target="_blank" rel="noopener noreferrer" className="btn-wa !py-2.5 text-sm"><WhatsAppIcon className="h-4 w-4" /> WhatsApp</a>
-              <a href={telLink(f.telephone)} className="btn-ghost !py-2.5 text-sm"><Phone className="h-4 w-4" /> Appeler</a>
+              {!proprietaire && <BoutonContacter type="formation" id={f.id} className="btn-cta col-span-2 !py-2.5 text-sm" />}
             </div>
             {!proprietaire && <BoutonDiscuter genre="formation" cibleId={f.id} proUserId={f.formateurUserId} proNom={f.organisme} sujet={f.titre} lien={`/formation/${f.slug || f.id}`} telephone={f.telephone} className="btn-ghost w-full !py-2.5 text-sm" />}
           </div>
@@ -474,7 +474,6 @@ function ModalRecu({ i, f, onClose }) {
             <li className="flex gap-2"><MapPin className="h-4 w-4 shrink-0 text-cta" /> {f.mode === 'en_ligne' ? 'En ligne' : `${f.adresse}, ${f.commune}, ${f.ville}`}</li>
           </ul>
         </div>
-        <a href={waLink(f.telephone, `Bonjour ${f.organisme}, je viens de m'inscrire sur MokeeWork à la formation « ${f.titre} » (inscription ${i.numero}). Mon nom : ${i.nom}.`)} target="_blank" rel="noopener noreferrer" className="btn-wa w-full"><WhatsAppIcon className="h-5 w-5" /> Prévenir le centre sur WhatsApp</a>
         <Link to="/compte?onglet=mesformations" className="btn-ghost w-full">Mes formations</Link>
       </div>
     </Modal>

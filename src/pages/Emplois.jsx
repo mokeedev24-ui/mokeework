@@ -1,3 +1,4 @@
+import { usePeutContacterMokeeWork } from '../lib/compte'
 import { useMemo, useState, useEffect } from 'react'
 import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { Search, X, SlidersHorizontal, SearchX, Bell, BellPlus } from 'lucide-react'
@@ -19,6 +20,7 @@ import { SITE } from '../config'
 const mensuelBrut = (e) => (e.periode === 'jour' ? e.salaire * 26 : e.salaire)
 
 export default function Emplois() {
+  const peutMW = usePeutContacterMokeeWork()
   const [params, setParams] = useSearchParams()
   const [job, setJob] = useState(null)
   const f = {
@@ -145,7 +147,7 @@ export default function Emplois() {
               <Bell className="h-7 w-7 text-brand" />
               <p className="mt-3 text-lg font-bold">Reçois les nouvelles offres sur WhatsApp</p>
               <p className="mt-1 text-slate-300">Envoie-nous ton domaine et ton quartier, on te prévient dès qu'une offre correspond.</p>
-              <a href={waLink(SITE.whatsapp, "Bonjour MokeeWork, je veux recevoir les offres d'emploi. Mon domaine : ... Mon quartier : ...")} target="_blank" rel="noopener noreferrer" className="btn-wa mt-4"><WhatsAppIcon /> M'abonner aux alertes</a>
+              {peutMW && <a href={waLink(SITE.whatsapp, "Bonjour MokeeWork, je veux recevoir les offres d'emploi. Mon domaine : ... Mon quartier : ...")} target="_blank" rel="noopener noreferrer" className="btn-wa mt-4"><WhatsAppIcon /> M'abonner aux alertes</a>}
             </div>
             <div className="rounded-2xl bg-white p-6 ring-1 ring-slate-200">
               <p className="text-lg font-bold">Tu recrutes ?</p>

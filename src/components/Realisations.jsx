@@ -10,7 +10,7 @@ export const MIN_REALISATIONS = 3
 export const MAX_REALISATIONS = 8
 
 // Image stockée dans le téléphone (IndexedDB) ou photo d'exemple (Unsplash)
-export function ImageStockee({ cle, unsplash, url, alt = '', className = '', w = 800, fallbackText }) {
+export function ImageStockee({ cle, unsplash, url, alt = '', className = '', w = 800, fallbackText, controls = false }) {
   const [src, setSrc] = useState(null)
   useEffect(() => {
     let ok = true
@@ -18,6 +18,7 @@ export function ImageStockee({ cle, unsplash, url, alt = '', className = '', w =
     return () => { ok = false }
   }, [cle])
   if (url) return <Img src={url} alt={alt} fallbackText={fallbackText} className={className} />
+  if (cle && src && String(src).startsWith('data:video')) return <video src={src} controls={controls} muted={!controls} playsInline preload="metadata" className={`bg-black object-cover ${className}`} aria-label={alt} />
   if (cle) return src ? <img src={src} alt={alt} loading="lazy" className={`object-cover ${className}`} /> : <div className={`animate-pulse bg-slate-200 ${className}`} aria-label={alt} />
   return <Img id={unsplash} alt={alt} w={w} fallbackText={fallbackText} className={className} />
 }
@@ -60,6 +61,22 @@ export function EditeurRealisations({ valeur, onChange, metier }) {
     if (refus) setMessage({ type: 'err', texte: `${refus} photo${refus > 1 ? 's' : ''} trop floue${refus > 1 ? 's' : ''}, refusée${refus > 1 ? 's' : ''}. Reprends-la avec plus de lumière, sans bouger.` })
     else if (douteuses) setMessage({ type: 'warn', texte: 'Photo un peu floue : MokeeWork l’a améliorée, mais une photo plus nette serait mieux.' })
     else if (ajoutes.length) setMessage({ type: 'ok', texte: 'Photo améliorée automatiquement par MokeeWork (lumière, contraste, netteté).' })
+    setTraitement(false)
+  }
+
+  async function ajouterVideo(e) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    if (f.size > 30 * 1024 * 1024) return setMessage({ type: 'err', texte: 'Vidéo trop lourde : 30 Mo maximum (environ 1 minute).' })
+    setTraitement(true); setMessage(null)
+    try {
+      const dataUrl = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(new Error('Lecture de la vidéo impossible.')); r.readAsDataURL(f) })
+      const cle = uid('vid')
+      await saveImage(cle, dataUrl)
+      onChange([...liste, { id: cle, cle, legende: '', auTravail: false, video: true }])
+      setMessage({ type: 'ok', texte: 'Vidéo ajoutée. Écris une petite description en dessous.' })
+    } catch (x) { setMessage({ type: 'err', texte: x.message }) }
     setTraitement(false)
   }
 
@@ -111,6 +128,13 @@ export function EditeurRealisations({ valeur, onChange, metier }) {
         <label className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-sm font-bold text-night ${traitement ? 'opacity-60' : ''}`}>
           {traitement ? <><Loader2 className="h-5 w-5 animate-spin" /> MokeeWork analyse et améliore la photo…</> : <><ImagePlus className="h-5 w-5" /> Ajouter des réalisations ({liste.length}/{MAX_REALISATIONS})</>}
           <input type="file" accept="image/*" multiple className="sr-only" disabled={traitement} onChange={(e) => ajouter(e)} />
+        </label>
+      )}
+
+      {liste.length < MAX_REALISATIONS && (
+        <label className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-white p-3 text-sm font-bold text-night ${traitement ? 'opacity-60' : ''}`}>
+          🎬 Ajouter une vidéo (1 minute, 30 Mo maximum)
+          <input type="file" accept="video/*" className="sr-only" disabled={traitement} onChange={ajouterVideo} />
         </label>
       )}
 

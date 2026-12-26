@@ -1,4 +1,5 @@
 // Aide et questions fréquentes + comment ça marche + support
+import { usePeutContacterMokeeWork } from '../lib/compte'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Search, Hammer, Briefcase, Building2, ChevronDown, LifeBuoy, Mail, GraduationCap } from 'lucide-react'
@@ -53,6 +54,7 @@ const FAQ = [
 ]
 
 export default function Aide() {
+  const peutMW = usePeutContacterMokeeWork()
   const [q, setQ] = useState('')
   const filtre = norm(q)
   const sections = FAQ.map(([t, items]) => [t, items.filter(([qq, r]) => !filtre || norm(qq + ' ' + r).includes(filtre))]).filter(([, items]) => items.length)
@@ -100,7 +102,7 @@ export default function Aide() {
             <p className="text-lg font-extrabold">Besoin d'aide ? Contactez le support</p>
             <p className="mt-1 text-slate-200">Du lundi au samedi, de 8 h à 18 h. Réponse rapide sur WhatsApp.</p>
             <div className="mt-4 grid gap-2 sm:grid-cols-3">
-              <a href={waLink(SITE.whatsapp, 'Bonjour MokeeWork, j’ai besoin d’aide : ')} target="_blank" rel="noopener noreferrer" className="btn-wa"><WhatsAppIcon className="h-5 w-5" /> WhatsApp</a>
+              {peutMW && <a href={waLink(SITE.whatsapp, 'Bonjour MokeeWork, j’ai besoin d’aide : ')} target="_blank" rel="noopener noreferrer" className="btn-wa"><WhatsAppIcon className="h-5 w-5" /> WhatsApp</a>}
               <a href={`mailto:${SITE.email}`} className="btn bg-white text-night"><Mail className="h-5 w-5" /> {SITE.email}</a>
               <Link to="/contact" className="btn !bg-white/10 text-white ring-1 ring-white/20">Formulaire de contact</Link>
             </div>

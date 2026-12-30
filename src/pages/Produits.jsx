@@ -325,7 +325,7 @@ export function BlocProduitsAccueil() {
   const liste = produitsPublies(db).slice(0, 8)
   if (!liste.length) return null
   return (
-    <section className="fond-nuit py-10 sm:py-14"><div className="container-x">
+    <section className="fond-clair py-5 sm:py-7"><div className="container-x">
       <div className="entete-section mb-6">
         <div><span className="chip bg-cta-50 text-cta ring-1 ring-cta/20">✦ Achète ou loue auprès des entreprises vérifiées</span><h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">Produits et services des entreprises</h2></div>
         <Link to="/produits" className="btn-nuit shrink-0 !py-3 text-sm">Tout voir</Link>

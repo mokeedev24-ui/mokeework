@@ -7,14 +7,14 @@ export function demarrerAnimations() {
       e.target.classList.add('vu'); io.unobserve(e.target)
       setTimeout(() => e.target.classList.add('fini'), 1400)
     }
-  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 })
+  }, { rootMargin: '0px 0px 12% 0px', threshold: 0 })
   const cibles = '.card, .entete-section, [data-anim]'
   const suivre = (racine) => racine.querySelectorAll?.(cibles).forEach((el) => {
     if (el.dataset.animOk || el.closest('[role="dialog"], .fixed, .overflow-x-auto, .snap-x, .no-scrollbar')) return
     el.dataset.animOk = '1'
     // cascade : chaque carte d'une même grille arrive un peu après la précédente
     const rang = el.parentElement ? [...el.parentElement.children].indexOf(el) : 0
-    el.style.setProperty('--delai', `${(rang % 4) * 0.12}s`)
+    el.style.setProperty('--delai', `${(rang % 4) * 0.07}s`)
     el.classList.add('apparait')
     io.observe(el)
   })

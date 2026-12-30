@@ -19,10 +19,10 @@ export const TYPES_PARTAGE = ['artisan', 'offre', 'produit', 'formation']
 export const lienPartage = (type, id) => `https://${SITE.domaine}/v/${type}/${encodeURIComponent(id)}`
 
 function trouver(db, type, id) {
-  if (type === 'artisan') { const a = trouverArtisan(db, id); return a && !a.banni && !a.enAttente && !estMasque('artisan', a.id) ? a : null }
-  if (type === 'offre') { const e = trouverEmploi(db, id); return e && e.statut === 'publiee' && !estMasque('offre', e.id) ? e : null }
-  if (type === 'produit') { const p = trouverProduit(db, id); return p && p.statut === 'publiee' && !estMasque('produit', p.id) ? p : null }
-  if (type === 'formation') { const f = trouverFormation(db, id); return f && ['publiee', 'pause'].includes(f.statut) && !estMasque('formation', f.id) ? f : null }
+  if (type === 'artisan') { const a = trouverArtisan(db, id); return a && !a.banni && !a.enAttente && !a.masqueParAuteur && !estMasque('artisan', a.id) ? a : null }
+  if (type === 'offre') { const e = trouverEmploi(db, id); return e && e.statut === 'publiee' && !e.masqueParAuteur && !estMasque('offre', e.id) ? e : null }
+  if (type === 'produit') { const p = trouverProduit(db, id); return p && p.statut === 'publiee' && !p.masqueParAuteur && !estMasque('produit', p.id) ? p : null }
+  if (type === 'formation') { const f = trouverFormation(db, id); return f && ['publiee', 'pause'].includes(f.statut) && !f.masqueParAuteur && !estMasque('formation', f.id) ? f : null }
   return null
 }
 

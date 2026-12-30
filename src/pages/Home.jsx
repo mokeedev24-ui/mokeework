@@ -92,10 +92,10 @@ function Hero({ voitArtisans }) {
       <div className="container-x relative pb-28 pt-8 sm:pt-12 lg:pb-32">
         {/* Bandeau titre façon ICDD : étiquette, grand nom espacé, citation */}
         <div className="mb-10 flex flex-col items-center text-center">
-          <span className="eyebrow max-sm:text-[10px] max-sm:tracking-[0.12em]">Artisans · Emplois · Formations · RDC</span>
+          <span className="mot-anime eyebrow max-sm:text-[10px] max-sm:tracking-[0.12em]">Artisans · Emplois · Formations · RDC</span>
           <div className="mt-6 flex w-full items-center justify-center gap-4 sm:gap-8">
             <span className="hidden h-px flex-1 max-w-[220px] bg-gradient-to-r from-transparent to-ciel/60 sm:block" />
-            <p className="titre-brille font-titre text-5xl font-extrabold tracking-[0.18em] max-sm:text-[2.4rem] max-sm:tracking-[0.1em] sm:text-7xl lg:text-8xl">MOKEEWORK</p>
+            <p className="titre-brille titre-zoom font-titre text-5xl font-extrabold tracking-[0.18em] max-sm:text-[2.4rem] max-sm:tracking-[0.1em] sm:text-7xl lg:text-8xl">MOKEEWORK</p>
             <span className="hidden h-px flex-1 max-w-[220px] bg-gradient-to-l from-transparent to-ciel/60 sm:block" />
           </div>
           <p className="mt-5 rounded-full bg-night/80 px-5 py-2.5 text-sm ring-1 ring-white/10 sm:text-base"><span className="text-ciel">“</span> <i className="text-slate-300">Le bon professionnel,</i> <b>vérifié, près de chez vous</b> <span className="text-ciel">”</span></p>
@@ -104,15 +104,15 @@ function Hero({ voitArtisans }) {
         {/* Titre en deux colonnes : à gauche ceux qui cherchent, à droite ceux qui proposent */}
         <h1 className="mt-5 grid grid-cols-2 gap-x-4 text-[1.32rem] font-extrabold leading-[1.15] tracking-tight min-[400px]:text-[1.45rem] sm:gap-x-10 sm:text-4xl lg:text-[3rem]">
           <span className="flex flex-col gap-1.5 sm:gap-2">
-            <span>Besoin d'un artisan ?</span>
-            <span>Besoin d'un emploi ?</span>
+            <span className="mot-anime" style={{ '--d': '0.1s' }}>Besoin d'un artisan ?</span>
+            <span className="mot-anime" style={{ '--d': '0.35s' }}>Besoin d'un emploi ?</span>
           </span>
-          <span className="flex flex-col gap-1.5 border-l border-white/15 pl-4 text-ciel sm:gap-2 sm:pl-10">
-            <span>Des services à proposer ?</span>
-            <span>Vous recrutez ?</span>
+          <span className="flex flex-col gap-1.5 border-l border-white/15 pl-4 sm:gap-2 sm:pl-10">
+            <span className="mot-anime texte-ciel-brille" style={{ '--d': '0.6s' }}>Des services à proposer ?</span>
+            <span className="mot-anime texte-ciel-brille" style={{ '--d': '0.85s' }}>Vous recrutez ?</span>
           </span>
         </h1>
-        <p className="mt-6 font-texte text-[1.05rem] font-semibold leading-relaxed text-white/90 sm:text-lg">
+        <p className="mot-anime mt-6 font-texte text-[1.05rem] font-semibold leading-relaxed text-white/90 sm:text-lg">
           MokeeWork est la plateforme qui met en relation les Congolais avec des professionnels vérifiés et des employeurs sérieux, partout en RDC. Vous cherchez un service, un emploi ou de nouveaux clients ? MokeeWork vous trouve la bonne personne, rapidement et en toute confiance.
         </p>
       </div>

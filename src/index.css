@@ -32,30 +32,45 @@
   .entete-section { @apply flex flex-col gap-4 rounded-3xl bg-slate-100 p-6 text-night ring-1 ring-white/10 sm:flex-row sm:items-center sm:justify-between sm:p-8; }
   .btn-nuit { @apply btn bg-night text-white hover:bg-night-800 ring-1 ring-white/10; }
 }
-/* ===== Design « ICDD » : mouvement ===== */
-/* 1. Apparition au défilement */
-.apparait { opacity: 0; transform: translateY(28px) scale(.985); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1), box-shadow .35s; }
-.apparait.vu { opacity: 1; transform: none; }
-/* 2. Photos vivantes : léger zoom lent permanent (effet « Ken Burns ») */
-@keyframes zoomLent { from { transform: scale(1); } to { transform: scale(1.09); } }
-.card img.object-cover:not(.rounded-full), .card video.object-cover { animation: zoomLent 14s ease-in-out infinite alternate; transition: transform .6s cubic-bezier(.2,.7,.2,1), filter .6s; will-change: transform; }
-.card { transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s; }
+/* ===== Design « ICDD » : mouvement (renforcé) ===== */
+:root { --skew: 0; }
+/* 1. Apparition au défilement : glisse, pivote légèrement, sort du flou, en cascade */
+.apparait { opacity: 0; transform: translateY(70px) rotate(-2.5deg) scale(.94); filter: blur(6px); transition: opacity .9s cubic-bezier(.16,1,.3,1), transform .9s cubic-bezier(.16,1,.3,1), filter .9s, box-shadow .35s; transition-delay: var(--delai, 0s); }
+.apparait.vu { opacity: 1; transform: skewY(calc(var(--skew) * 1deg)); filter: none; transition-delay: var(--delai, 0s), var(--delai, 0s), var(--delai, 0s), 0s; }
+.apparait.vu.fini { transition-delay: 0s; transition-duration: .5s; }
+/* 2. Photos vivantes : zoom + glissement lent permanents */
+@keyframes zoomLent { 0% { transform: scale(1.02) translate(0, 0); } 50% { transform: scale(1.16) translate(-2%, -2%); } 100% { transform: scale(1.1) translate(2%, 1%); } }
+.card img.object-cover:not(.rounded-full), .card video.object-cover { animation: zoomLent 9s ease-in-out infinite alternate; transition: transform .6s cubic-bezier(.2,.7,.2,1), filter .6s; will-change: transform; }
+.card { transition: transform .45s cubic-bezier(.2,.7,.2,1), box-shadow .45s; }
 .card:has(img.object-cover) { overflow: hidden; }
-/* 3. Souris sur ordinateur : la carte se soulève, la photo zoome et s'éclaire */
+/* 3. Souris sur ordinateur : la carte se soulève et penche, la photo zoome fort et s'éclaire */
 @media (hover: hover) {
-  .card:has(img):hover, .card:has(video):hover { transform: translateY(-8px); box-shadow: 0 24px 48px -16px rgba(0, 94, 166, .45), 0 0 0 1px rgba(0, 215, 255, .25); }
-  .card:hover img.object-cover:not(.rounded-full) { animation-play-state: paused; transform: scale(1.14) rotate(.4deg); filter: brightness(1.08) saturate(1.1); }
-  .btn:hover { transform: translateY(-2px); }
+  .card:has(img):hover, .card:has(video):hover { transform: translateY(-14px) rotate(-.6deg) scale(1.02) !important; box-shadow: 0 30px 60px -18px rgba(0, 94, 166, .55), 0 0 0 2px rgba(0, 215, 255, .35); z-index: 2; }
+  .card:hover img.object-cover:not(.rounded-full) { animation-play-state: paused; transform: scale(1.22) rotate(1deg); filter: brightness(1.12) saturate(1.2); }
+  .btn:hover { transform: translateY(-3px) scale(1.03); }
+  .entete-section:hover { transform: translateY(-4px); }
 }
-/* 4. Doigt sur téléphone : la photo réagit au toucher */
-.card:active img.object-cover:not(.rounded-full) { animation-play-state: paused; transform: scale(1.12); filter: brightness(1.08); }
-.card:has(img):active { transform: scale(.98); }
-/* 5. Accueil : point lumineux qui pulse, titre qui brille */
-@keyframes pulse-ciel { 0%,100% { box-shadow: 0 0 6px #00D7FF; } 50% { box-shadow: 0 0 18px 4px #00D7FF; } }
-.eyebrow::before { animation: pulse-ciel 2.2s ease-in-out infinite; }
+/* 4. Doigt sur téléphone : la photo réagit fort au toucher */
+.card:active img.object-cover:not(.rounded-full) { animation-play-state: paused; transform: scale(1.2); filter: brightness(1.12); }
+.card:has(img):active { transform: scale(.96) !important; }
+/* 5. Textes de l'accueil : chaque phrase arrive puis flotte doucement */
+@keyframes entreeMot { from { opacity: 0; transform: translateY(40px) scale(.9); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes flotteMot { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+p.mot-anime { display: block; }
+.eyebrow.mot-anime { display: inline-flex; }
+.mot-anime { display: inline-block; animation: entreeMot 1s cubic-bezier(.16,1,.3,1) both, flotteMot 4s ease-in-out calc(var(--d, 0s) + 1.2s) infinite; animation-delay: var(--d, 0s), calc(var(--d, 0s) + 1.2s); }
+@keyframes brilleCiel { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
+.texte-ciel-brille { background-image: linear-gradient(90deg, #00D7FF, #7dd3fc, #ffffff, #00D7FF, #38bdf8); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: entreeMot 1s cubic-bezier(.16,1,.3,1) both, brilleCiel 4s linear infinite; animation-delay: var(--d, 0s), 0s; }
+@keyframes pulse-ciel { 0%,100% { box-shadow: 0 0 6px #00D7FF; transform: scale(1); } 50% { box-shadow: 0 0 22px 6px #00D7FF; transform: scale(1.3); } }
+.eyebrow::before { animation: pulse-ciel 1.8s ease-in-out infinite; }
 @keyframes brille { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
-.titre-brille { background-image: linear-gradient(90deg, #fff 0%, #bae6fd 25%, #fff 50%, #67e8f9 75%, #fff 100%); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: brille 6s linear infinite; }
-@keyframes flotte { 0%,100% { transform: translate(0,0); } 50% { transform: translate(30px,-20px); } }
+.titre-brille { background-image: linear-gradient(90deg, #fff 0%, #bae6fd 25%, #fff 50%, #67e8f9 75%, #fff 100%); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: brille 5s linear infinite; }
+@keyframes titreZoom { 0% { opacity: 0; letter-spacing: .6em; filter: blur(10px); } 100% { opacity: 1; filter: none; } }
+.titre-zoom { animation: titreZoom 1.4s cubic-bezier(.16,1,.3,1) both, brille 5s linear 1.4s infinite; }
+/* Titres des sections : soulignement lumineux qui glisse */
+.entete-section h2 { position: relative; display: inline-block; }
+.entete-section h2::after { content: ''; position: absolute; left: 0; bottom: -6px; height: 4px; width: 40%; border-radius: 9999px; background: linear-gradient(90deg, #005EA6, #00D7FF); animation: glisseTrait 3s ease-in-out infinite alternate; }
+@keyframes glisseTrait { from { transform: translateX(0); width: 25%; } to { transform: translateX(150%); width: 40%; } }
 .fond-nuit { background-size: 120% 120%; }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }

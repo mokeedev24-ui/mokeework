@@ -1476,6 +1476,16 @@ export async function casserPublication(type, id) {
     x.casseeLe = Date.now()
   })
 }
+// « Visible par moi seulement » : cachée au public, l'auteur la voit toujours ; réversible à tout moment
+export async function basculerVisibilitePublication(type, id) {
+  return modifier((d) => {
+    const moi = moiOuErreur(d)
+    const x = maPublication(d, type, id, moi)
+    x.masqueParAuteur = !x.masqueParAuteur
+    x.masqueLe = x.masqueParAuteur ? Date.now() : null
+    return x.masqueParAuteur
+  })
+}
 export async function demanderSuppressionPublication(type, id, raison = '') {
   return modifier((d) => {
     const moi = moiOuErreur(d)

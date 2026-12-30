@@ -87,7 +87,7 @@ export function tousLesArtisans(db) {
 // Artisans visibles par l'utilisateur (sans les bannis ni ceux qu'il a bloqués)
 export function artisansVisibles(db, moiId) {
   const bloques = (moiId && db.blocages[moiId]) || []
-  return tousLesArtisans(db).filter((a) => !a.banni && !a.enAttente && !a.retireDemo && !estMasque('artisan', a.id) && !bloques.some((b) => meme(b, a.id)))
+  return tousLesArtisans(db).filter((a) => !a.banni && !a.enAttente && !a.retireDemo && !estMasque('artisan', a.id) && !bloques.some((b) => meme(b, a.id)) && !(a.masqueParAuteur && !(moiId && (a.userId === moiId || a.proprietaireId === moiId))))
 }
 
 export const trouverArtisan = (db, id) => {
@@ -130,7 +130,7 @@ function offresReelles(db, now = Date.now()) {
     statut: (o.statut || 'publiee') === 'publiee' && o.expireLe && o.expireLe < now ? 'expiree' : (o.statut || 'publiee'),
   }))
 }
-export const emploisPublies = (db) => tousLesEmplois(db).filter((e) => e.statut === 'publiee' && !e.retireDemo && !estMasque('offre', e.id))
+export const emploisPublies = (db) => tousLesEmplois(db).filter((e) => e.statut === 'publiee' && !e.retireDemo && !e.masqueParAuteur && !estMasque('offre', e.id))
 export const trouverEmploi = (db, id) => tousLesEmplois(db).find((e) => meme(e.id, id))
 
 export const dejaPostule = (db, emploiId, moiId) =>
@@ -283,7 +283,7 @@ export const lienFormation = (f, complet = true) => `${complet ? 'https://' : ''
 // Formations visibles par le public (formateur non suspendu, formation payée et pas retirée)
 export function formationsVisibles(db) {
   const bannis = new Set(db.users.filter((u) => u.banni).map((u) => u.id))
-  return toutesFormations(db).filter((f) => ['publiee', 'pause'].includes(f.statut) && !f.retireDemo && !estMasque('formation', f.id) && !bannis.has(f.formateurUserId) && etatFormation(db, f).cle !== 'terminee')
+  return toutesFormations(db).filter((f) => ['publiee', 'pause'].includes(f.statut) && !f.retireDemo && !f.masqueParAuteur && !estMasque('formation', f.id) && !bannis.has(f.formateurUserId) && etatFormation(db, f).cle !== 'terminee')
 }
 export const formateurDe = (db, f) => db.users.find((u) => u.id === f?.formateurUserId) || null
 export const monInscription = (db, formationId, userId) => userId ? (db.inscriptionsFormation || []).find((i) => i.formationId === formationId && i.userId === userId && i.statut !== 'annule') : null
@@ -330,7 +330,7 @@ export function etatProduit(p, now = Date.now()) {
 export const tousLesProduits = (db) => (db.produits || []).map((p) => ({ ...p, statut: etatProduit(p) }))
 export function produitsPublies(db) {
   const bannis = new Set(db.users.filter((u) => u.banni).map((u) => u.id))
-  return tousLesProduits(db).filter((p) => p.statut === 'publiee' && !bannis.has(p.entrepriseUserId) && !estMasque('produit', p.id))
+  return tousLesProduits(db).filter((p) => p.statut === 'publiee' && !p.masqueParAuteur && !bannis.has(p.entrepriseUserId) && !estMasque('produit', p.id))
     .sort((a, b) => (b.publieLe || 0) - (a.publieLe || 0))
 }
 export const trouverProduit = (db, id) => tousLesProduits(db).find((p) => String(p.id) === String(id)) || null

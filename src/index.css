@@ -35,8 +35,8 @@
 /* ===== Design « ICDD » : mouvement (renforcé) ===== */
 :root { --skew: 0; }
 /* 1. Apparition au défilement : glisse, pivote légèrement, sort du flou, en cascade */
-.apparait { opacity: 0; transform: translateY(70px) rotate(-2.5deg) scale(.94); filter: blur(6px); transition: opacity .9s cubic-bezier(.16,1,.3,1), transform .9s cubic-bezier(.16,1,.3,1), filter .9s, box-shadow .35s; transition-delay: var(--delai, 0s); }
-.apparait.vu { opacity: 1; transform: skewY(calc(var(--skew) * 1deg)); filter: none; transition-delay: var(--delai, 0s), var(--delai, 0s), var(--delai, 0s), 0s; }
+.apparait { opacity: 0; transform: translateY(80px) scale(.92); filter: blur(6px); transition: opacity .9s cubic-bezier(.16,1,.3,1), transform .9s cubic-bezier(.16,1,.3,1), filter .9s, box-shadow .35s; transition-delay: var(--delai, 0s); }
+.apparait.vu { opacity: 1; transform: translateY(calc(var(--skew) * 4px)); filter: none; transition-delay: var(--delai, 0s), var(--delai, 0s), var(--delai, 0s), 0s; }
 .apparait.vu.fini { transition-delay: 0s; transition-duration: .5s; }
 /* 2. Photos vivantes : zoom + glissement lent permanents */
 @keyframes zoomLent { 0% { transform: scale(1.02) translate(0, 0); } 50% { transform: scale(1.16) translate(-2%, -2%); } 100% { transform: scale(1.1) translate(2%, 1%); } }
@@ -45,8 +45,8 @@
 .card:has(img.object-cover) { overflow: hidden; }
 /* 3. Souris sur ordinateur : la carte se soulève et penche, la photo zoome fort et s'éclaire */
 @media (hover: hover) {
-  .card:has(img):hover, .card:has(video):hover { transform: translateY(-14px) rotate(-.6deg) scale(1.02) !important; box-shadow: 0 30px 60px -18px rgba(0, 94, 166, .55), 0 0 0 2px rgba(0, 215, 255, .35); z-index: 2; }
-  .card:hover img.object-cover:not(.rounded-full) { animation-play-state: paused; transform: scale(1.22) rotate(1deg); filter: brightness(1.12) saturate(1.2); }
+  .card:has(img):hover, .card:has(video):hover { transform: translateY(-14px) scale(1.03) !important; box-shadow: 0 30px 60px -18px rgba(0, 94, 166, .55), 0 0 0 2px rgba(0, 215, 255, .35); z-index: 2; }
+  .card:hover img.object-cover:not(.rounded-full) { animation-play-state: paused; transform: scale(1.22); filter: brightness(1.12) saturate(1.2); }
   .btn:hover { transform: translateY(-3px) scale(1.03); }
   .entete-section:hover { transform: translateY(-4px); }
 }

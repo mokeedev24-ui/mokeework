@@ -21,7 +21,7 @@ export function demarrerAnimations() {
   suivre(document)
   new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && (n.matches?.(cibles) ? suivre(n.parentNode || document) : suivre(n))))).observe(document.body, { childList: true, subtree: true })
 
-  // Défilement rapide : les cartes penchent dans le sens du mouvement, puis se redressent
+  // Défilement rapide : les cartes « traînent » un peu en hauteur puis reviennent en place (toujours bien droites)
   let dernierY = window.scrollY, skew = 0, cible = 0, enCours = false
   const racine = document.documentElement
   const boucle = () => {

@@ -9,7 +9,7 @@ import { waLink } from '../lib/utils'
 export default function Footer() {
   const peutMW = usePeutContacterMokeeWork()
   return (
-    <footer className="bg-night text-slate-300">
+    <footer className="fond-nuit border-t border-white/10 text-slate-300">
       <div className="container-x grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2 lg:col-span-1">
           <Logo />

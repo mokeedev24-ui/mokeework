@@ -1,25 +1,36 @@
+/* Design « ICDD » (essai) — pour revenir : git revert jusqu'au tag design-avant-icdd */
 @import '@fontsource-variable/plus-jakarta-sans';
 @import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/dm-sans';
+@import '@fontsource-variable/jetbrains-mono';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
-  body { @apply font-sans text-night antialiased; }
+  body { @apply font-sans text-night antialiased bg-slate-100; }
+  h1, h2, h3, .font-titre { font-family: "Plus Jakarta Sans Variable", "DM Sans Variable", system-ui, sans-serif; letter-spacing: -0.02em; }
   input, select, textarea { font-size: 16px; }
 }
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-[15px] font-bold transition active:scale-[.98] focus:outline-none focus-visible:ring-4 disabled:opacity-60 disabled:cursor-not-allowed; }
-  .btn-cta { @apply btn bg-cta text-white hover:bg-cta-600 focus-visible:ring-cta/30 shadow-sm shadow-cta/30; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-[15px] font-bold transition active:scale-[.98] focus:outline-none focus-visible:ring-4 disabled:opacity-60 disabled:cursor-not-allowed; }
+  .btn-cta { @apply btn bg-cta text-white hover:bg-cta-600 focus-visible:ring-cta/30 shadow-lg shadow-cta/30; }
   .btn-wa { @apply btn bg-wa text-white hover:brightness-95 focus-visible:ring-wa/30; }
   .btn-ghost { @apply btn bg-white text-night ring-1 ring-slate-200 hover:bg-slate-50 focus-visible:ring-night/20; }
-  .card { @apply rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5; }
-  .field { @apply w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-night placeholder:text-slate-400 outline-none transition focus:border-night-600 focus:ring-4 focus:ring-night/10; }
+  .card { @apply rounded-3xl bg-white shadow-card ring-1 ring-slate-900/5; }
+  .field { @apply w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-night placeholder:text-slate-400 outline-none transition focus:border-night-600 focus:ring-4 focus:ring-night/10; }
   .label { @apply mb-1.5 block text-sm font-semibold text-night; }
   /* Pleine largeur sur ordinateur (comme l'en-tête) ; marges qui grandissent avec l'écran */
   .container-x { @apply mx-auto w-full max-w-none px-4 sm:px-6 lg:px-10 2xl:px-16; }
   .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold; }
+  /* Éléments du design ICDD */
+  .fond-nuit { background: radial-gradient(1200px 600px at 80% -10%, rgba(0,94,166,.35), transparent 60%), radial-gradient(900px 500px at -10% 110%, rgba(0,215,255,.12), transparent 60%), #020617; }
+  .verre { @apply bg-white/5 ring-1 ring-white/10 backdrop-blur; }
+  .eyebrow { @apply inline-flex items-center gap-2 rounded-full bg-night/80 px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-ciel ring-1 ring-white/10; }
+  .eyebrow::before { content: ''; @apply h-2 w-2 rounded-full bg-ciel shadow-[0_0_10px_#00D7FF]; }
+  .entete-section { @apply flex flex-col gap-4 rounded-3xl bg-slate-100 p-6 text-night ring-1 ring-white/10 sm:flex-row sm:items-center sm:justify-between sm:p-8; }
+  .btn-nuit { @apply btn bg-night text-white hover:bg-night-800 ring-1 ring-white/10; }
 }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }

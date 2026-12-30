@@ -325,13 +325,13 @@ export function BlocProduitsAccueil() {
   const liste = produitsPublies(db).slice(0, 8)
   if (!liste.length) return null
   return (
-    <section className="container-x py-8">
-      <div className="mb-4 flex items-end justify-between gap-3">
-        <div><h2 className="text-2xl font-extrabold">Produits et services des entreprises</h2><p className="text-slate-600">Achète ou loue directement auprès des entreprises vérifiées.</p></div>
-        <Link to="/produits" className="shrink-0 text-sm font-bold text-cta">Tout voir</Link>
+    <section className="fond-nuit py-10 sm:py-14"><div className="container-x">
+      <div className="entete-section mb-6">
+        <div><span className="chip bg-cta-50 text-cta ring-1 ring-cta/20">✦ Achète ou loue auprès des entreprises vérifiées</span><h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">Produits et services des entreprises</h2></div>
+        <Link to="/produits" className="btn-nuit shrink-0 !py-3 text-sm">Tout voir</Link>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{liste.map((p) => <ProduitCard key={p.id} p={p} />)}</div>
-    </section>
+    </div></section>
   )
 }
 

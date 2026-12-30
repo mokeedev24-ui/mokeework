@@ -88,14 +88,18 @@ function Hero({ voitArtisans }) {
   }
 
   return (
-    <section className="relative bg-night text-white">
-      {/* halos de couleur (dans leur propre calque pour ne pas couper la barre de recherche) */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-cta/20 blur-3xl" />
-        <div className="absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-brand/15 blur-3xl" />
-      </div>
-
+    <section className="fond-nuit relative text-white">
       <div className="container-x relative pb-28 pt-8 sm:pt-12 lg:pb-32">
+        {/* Bandeau titre façon ICDD : étiquette, grand nom espacé, citation */}
+        <div className="mb-10 flex flex-col items-center text-center">
+          <span className="eyebrow max-sm:text-[10px] max-sm:tracking-[0.12em]">Artisans · Emplois · Formations · RDC</span>
+          <div className="mt-6 flex w-full items-center justify-center gap-4 sm:gap-8">
+            <span className="hidden h-px flex-1 max-w-[220px] bg-gradient-to-r from-transparent to-ciel/60 sm:block" />
+            <p className="font-titre bg-gradient-to-b from-white to-sky-200 bg-clip-text text-5xl font-extrabold tracking-[0.18em] text-transparent max-sm:text-[2.4rem] max-sm:tracking-[0.1em] sm:text-7xl lg:text-8xl">MOKEEWORK</p>
+            <span className="hidden h-px flex-1 max-w-[220px] bg-gradient-to-l from-transparent to-ciel/60 sm:block" />
+          </div>
+          <p className="mt-5 rounded-full bg-night/80 px-5 py-2.5 text-sm ring-1 ring-white/10 sm:text-base"><span className="text-ciel">“</span> <i className="text-slate-300">Le bon professionnel,</i> <b>vérifié, près de chez vous</b> <span className="text-ciel">”</span></p>
+        </div>
         <span className="chip bg-white/10 text-brand ring-1 ring-white/10"><BadgeCheck className="h-3.5 w-3.5" /> Professionnels vérifiés partout en RDC</span>
         {/* Titre en deux colonnes : à gauche ceux qui cherchent, à droite ceux qui proposent */}
         <h1 className="mt-5 grid grid-cols-2 gap-x-4 text-[1.32rem] font-extrabold leading-[1.15] tracking-tight min-[400px]:text-[1.45rem] sm:gap-x-10 sm:text-4xl lg:text-[3rem]">
@@ -115,7 +119,7 @@ function Hero({ voitArtisans }) {
 
       {/* Barre de recherche centrale */}
       <div className="container-x relative -mt-20 pb-0">
-        <form onSubmit={chercher} className="relative z-10 -mb-12 grid gap-2 rounded-2xl bg-white p-2.5 shadow-2xl shadow-night/30 sm:grid-cols-[1fr_220px_auto] sm:gap-0 sm:p-2">
+        <form onSubmit={chercher} className="relative z-10 -mb-12 grid gap-2 rounded-3xl bg-white p-2.5 shadow-2xl shadow-night/30 sm:grid-cols-[1fr_220px_auto] sm:gap-0 sm:p-2">
           <label className="flex items-center gap-3 rounded-xl px-3 sm:border-r sm:border-slate-100">
             <Search className="h-5 w-5 shrink-0 text-slate-400" />
             <span className="sr-only">Que cherches-tu ?</span>
@@ -139,17 +143,17 @@ function Hero({ voitArtisans }) {
 
 function Section({ titre, sousTitre, lien, gris, children }) {
   return (
-    <section className={gris ? 'bg-slate-100/70 py-14 sm:py-20' : 'bg-slate-50 pb-14 pt-24 sm:pb-20 sm:pt-28'}>
+    <section className={`fond-nuit ${gris ? 'py-14 sm:py-20' : 'pb-14 pt-24 sm:pb-20 sm:pt-28'}`}>
       <div className="container-x">
-        <div className="mb-7 flex items-end justify-between gap-4">
+        {/* En-tête clair arrondi façon ICDD */}
+        <div className="entete-section mb-7">
           <div>
-            <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{titre}</h2>
-            <p className="mt-1 text-slate-600">{sousTitre}</p>
+            <span className="chip bg-cta-50 text-cta ring-1 ring-cta/20">✦ {sousTitre}</span>
+            <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{titre}</h2>
           </div>
-          <Link to={lien.to} className="hidden shrink-0 items-center gap-1 text-sm font-bold text-night-600 hover:text-cta sm:inline-flex">{lien.label} <ArrowRight className="h-4 w-4" /></Link>
+          <Link to={lien.to} className="btn-nuit shrink-0 !py-3 text-sm">{lien.label} <ArrowRight className="h-4 w-4" /></Link>
         </div>
         {children}
-        <Link to={lien.to} className="btn-ghost mt-6 w-full sm:hidden">{lien.label} <ArrowRight className="h-4 w-4" /></Link>
       </div>
     </section>
   )
@@ -162,7 +166,7 @@ function CommentCaMarche() {
     { n: 3, icon: CheckCircle2, titre: 'Travail fait', texte: 'Le travail est fait au prix convenu. Laisse un avis pour aider les autres Congolais.' },
   ]
   return (
-    <section className="bg-night py-16 text-white sm:py-20">
+    <section className="fond-nuit py-16 text-white sm:py-20">
       <div className="container-x">
         <h2 className="text-center text-2xl font-extrabold tracking-tight sm:text-3xl">Comment ça marche</h2>
         <p className="mt-2 text-center text-slate-400">Trois étapes, quelques minutes.</p>
@@ -188,8 +192,8 @@ function Pourquoi() {
     { icon: ShieldCheck, titre: 'Paiement sécurisé', texte: 'Les abonnements et publications se paient par M-Pesa, Orange Money ou Airtel Money, avec une référence et un reçu.' },
   ]
   return (
-    <section className="bg-white py-16 sm:py-20">
-      <div className="container-x">
+    <section className="fond-nuit py-10 sm:py-14">
+      <div className="container-x"><div className="rounded-3xl bg-slate-100 p-5 ring-1 ring-white/10 sm:p-8">
         <h2 className="text-center text-2xl font-extrabold tracking-tight sm:text-3xl">Pourquoi MokeeWork ?</h2>
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {items.map(({ icon: Icon, titre, texte }) => (
@@ -200,7 +204,7 @@ function Pourquoi() {
             </div>
           ))}
         </div>
-      </div>
+      </div></div>
     </section>
   )
 }
@@ -208,8 +212,8 @@ function Pourquoi() {
 function AppelPublier() {
   const { double } = useMonnaie()
   return (
-    <section className="bg-slate-50 py-14 sm:py-20">
-      <div className="container-x">
+    <section className="fond-nuit py-10 sm:py-14">
+      <div className="container-x"><div className="rounded-3xl bg-slate-100 p-5 ring-1 ring-white/10 sm:p-8">
         <div className="grid gap-6 overflow-hidden rounded-3xl bg-night p-7 text-white sm:p-10 md:grid-cols-2 md:items-center">
           <div>
             <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Tu es artisan ou tu recrutes ?</h2>
@@ -220,7 +224,7 @@ function AppelPublier() {
             <Link to="/publier?onglet=entreprise" className="btn !bg-white/10 !py-4 text-white ring-1 ring-white/20 hover:!bg-white/15">Publier une offre</Link>
           </div>
         </div>
-      </div>
+      </div></div>
     </section>
   )
 }
@@ -232,8 +236,8 @@ function GrilleMetiers({ artisans }) {
   const n = (m) => artisans.filter((a) => a.metier === m).length
   const liste = [...METIERS].sort((a, b) => n(b) - n(a))
   return (
-    <section className="bg-white py-14 sm:py-20">
-      <div className="container-x">
+    <section className="fond-nuit py-10 sm:py-14">
+      <div className="container-x"><div className="rounded-3xl bg-slate-100 p-5 ring-1 ring-white/10 sm:p-8">
         <h2 className="text-2xl font-extrabold tracking-tight text-night sm:text-3xl">Tous les métiers</h2>
         <p className="mt-1 text-slate-600">Choisis un métier pour voir les artisans disponibles près de chez toi.</p>
         <ul className="mt-6 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
@@ -251,7 +255,7 @@ function GrilleMetiers({ artisans }) {
           })}
         </ul>
         {!tout && <button onClick={() => setTout(true)} className="btn-ghost mx-auto mt-5 flex">Voir les {METIERS.length} métiers</button>}
-      </div>
+      </div></div>
     </section>
   )
 }
@@ -263,8 +267,8 @@ function EntreprisesQuiRecrutent({ db, offres }) {
     .sort((a, b) => Number(Boolean(b.reel || b.vrai)) - Number(Boolean(a.reel || a.vrai)) || Number(b.verifiee) - Number(a.verifiee) || b.offresEnLigne.length - a.offresEnLigne.length).slice(0, 8)
   if (!ents.length) return null
   return (
-    <section className="bg-white py-14 sm:py-20">
-      <div className="container-x">
+    <section className="fond-nuit py-10 sm:py-14">
+      <div className="container-x"><div className="rounded-3xl bg-slate-100 p-5 ring-1 ring-white/10 sm:p-8">
         <h2 className="text-2xl font-extrabold tracking-tight text-night sm:text-3xl">Entreprises qui recrutent</h2>
         <p className="mt-1 text-slate-600">Découvre leurs locaux, leur équipe et leurs offres avant de postuler.</p>
         <div className="no-scrollbar -mx-4 mt-6 flex snap-x gap-4 overflow-x-auto px-4 pb-2">
@@ -282,7 +286,7 @@ function EntreprisesQuiRecrutent({ db, offres }) {
             </Link>
           ))}
         </div>
-      </div>
+      </div></div>
     </section>
   )
 }
@@ -297,8 +301,8 @@ function Conseils({ voitArtisans, voitEmplois }) {
     ['Payer en sécurité', 'Mobile Money (M-Pesa, Orange Money, Airtel Money) : garde toujours le reçu de ta transaction.'],
   ].filter(Boolean)
   return (
-    <section className="bg-slate-50 py-14 sm:py-20">
-      <div className="container-x">
+    <section className="fond-nuit py-10 sm:py-14">
+      <div className="container-x"><div className="rounded-3xl bg-slate-100 p-5 ring-1 ring-white/10 sm:p-8">
         <h2 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-night sm:text-3xl"><Lightbulb className="h-7 w-7 text-cta" /> Nos conseils</h2>
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
           {items.map(([t, x]) => (
@@ -306,7 +310,7 @@ function Conseils({ voitArtisans, voitEmplois }) {
           ))}
         </div>
         <Link to="/aide" className="mt-5 inline-flex items-center gap-1 font-bold text-cta">Toutes les questions fréquentes <ArrowRight className="h-4 w-4" /></Link>
-      </div>
+      </div></div>
     </section>
   )
 }
@@ -316,8 +320,8 @@ function SectionFormations({ db }) {
   const liste = formationsVisibles(db).filter((f) => etatFormation(db, f).ouverte).sort((a, b) => Number(Boolean(b.reel || b.vrai)) - Number(Boolean(a.reel || a.vrai)) || a.dateDebut.localeCompare(b.dateDebut)).slice(0, 8)
   if (!liste.length) return null
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-violet-50 to-white py-14 sm:py-20">
-      <div className="container-x">
+    <section className="fond-nuit py-10 sm:py-14">
+      <div className="container-x"><div className="rounded-3xl bg-slate-100 p-5 ring-1 ring-white/10 sm:p-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <span className="chip bg-violet-600 text-white"><GraduationCap className="h-3.5 w-3.5" /> Formation</span>
@@ -338,7 +342,7 @@ function SectionFormations({ db }) {
           <Link to="/formations" className="btn-cta">Voir toutes les formations</Link>
           <Link to="/espace/formation" className="btn-ghost">Je suis formateur : publier une formation</Link>
         </div>
-      </div>
+      </div></div>
     </section>
   )
 }

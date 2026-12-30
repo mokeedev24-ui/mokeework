@@ -33,18 +33,20 @@ export default function Header() {
   )
 
   return (
-    <header className="sticky top-0 z-40 bg-night/95 backdrop-blur supports-[backdrop-filter]:bg-night/85">
-      <div className="container-x flex h-16 items-center justify-between gap-2 sm:gap-4">
-        <Link to="/" aria-label="MokeeWork, accueil"><Logo /></Link>
-        <nav className="hidden items-center gap-1 md:flex">
-          {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} className={({ isActive }) => `rounded-lg px-3 py-2 text-sm font-semibold transition ${isActive ? 'bg-white/10 text-white' : 'text-slate-300 hover:text-white'}`}>
-              {n.label}
-            </NavLink>
-          ))}
+    <header className="fond-nuit sticky top-0 z-40 shadow-lg shadow-black/20">
+      <div className="container-x flex h-[4.5rem] items-center justify-between gap-2 sm:gap-4">
+        <Link to="/" aria-label="MokeeWork, accueil" className="rounded-full bg-night/80 py-1.5 pl-2 pr-4 ring-1 ring-white/10"><Logo /></Link>
+        <nav className="hidden items-center gap-2 md:flex">
+          <div className="flex items-center gap-1 rounded-full bg-night/70 p-1.5 ring-1 ring-white/10 backdrop-blur">
+            {NAV.map((n) => (
+              <NavLink key={n.to} to={n.to} className={({ isActive }) => `rounded-full px-4 py-2 text-sm font-bold transition ${isActive ? 'bg-cta text-white shadow-lg shadow-cta/40' : 'text-slate-200 hover:bg-white/10 hover:text-white'}`}>
+                {n.label}
+              </NavLink>
+            ))}
+          </div>
           <NotificationBell />
           {compte}
-          <Link to="/publier" className="btn-cta ml-3 !py-2.5 text-sm"><Plus className="h-4 w-4" /> Publier</Link>
+          <Link to="/publier" className="btn-cta ml-1 !py-2.5 text-sm"><Plus className="h-4 w-4" /> Publier</Link>
         </nav>
         <div className="flex items-center gap-0.5 md:hidden">
           <NotificationBell />
@@ -57,7 +59,7 @@ export default function Header() {
         </div>
       </div>
       {open && (
-        <nav className="border-t border-white/10 bg-night md:hidden">
+        <nav className="border-t border-white/10 bg-night-950 md:hidden">
           <div className="container-x flex flex-col py-2">
             {NAV.map((n) => (
               <NavLink key={n.to} to={n.to} className={({ isActive }) => `rounded-lg px-3 py-3 text-base font-semibold ${isActive ? 'text-white' : 'text-slate-300'}`}>

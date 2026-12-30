@@ -32,6 +32,32 @@
   .entete-section { @apply flex flex-col gap-4 rounded-3xl bg-slate-100 p-6 text-night ring-1 ring-white/10 sm:flex-row sm:items-center sm:justify-between sm:p-8; }
   .btn-nuit { @apply btn bg-night text-white hover:bg-night-800 ring-1 ring-white/10; }
 }
+/* ===== Design « ICDD » : mouvement ===== */
+/* 1. Apparition au défilement */
+.apparait { opacity: 0; transform: translateY(28px) scale(.985); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1), box-shadow .35s; }
+.apparait.vu { opacity: 1; transform: none; }
+/* 2. Photos vivantes : léger zoom lent permanent (effet « Ken Burns ») */
+@keyframes zoomLent { from { transform: scale(1); } to { transform: scale(1.09); } }
+.card img.object-cover:not(.rounded-full), .card video.object-cover { animation: zoomLent 14s ease-in-out infinite alternate; transition: transform .6s cubic-bezier(.2,.7,.2,1), filter .6s; will-change: transform; }
+.card { transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s; }
+.card:has(img.object-cover) { overflow: hidden; }
+/* 3. Souris sur ordinateur : la carte se soulève, la photo zoome et s'éclaire */
+@media (hover: hover) {
+  .card:has(img):hover, .card:has(video):hover { transform: translateY(-8px); box-shadow: 0 24px 48px -16px rgba(0, 94, 166, .45), 0 0 0 1px rgba(0, 215, 255, .25); }
+  .card:hover img.object-cover:not(.rounded-full) { animation-play-state: paused; transform: scale(1.14) rotate(.4deg); filter: brightness(1.08) saturate(1.1); }
+  .btn:hover { transform: translateY(-2px); }
+}
+/* 4. Doigt sur téléphone : la photo réagit au toucher */
+.card:active img.object-cover:not(.rounded-full) { animation-play-state: paused; transform: scale(1.12); filter: brightness(1.08); }
+.card:has(img):active { transform: scale(.98); }
+/* 5. Accueil : point lumineux qui pulse, titre qui brille */
+@keyframes pulse-ciel { 0%,100% { box-shadow: 0 0 6px #00D7FF; } 50% { box-shadow: 0 0 18px 4px #00D7FF; } }
+.eyebrow::before { animation: pulse-ciel 2.2s ease-in-out infinite; }
+@keyframes brille { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
+.titre-brille { background-image: linear-gradient(90deg, #fff 0%, #bae6fd 25%, #fff 50%, #67e8f9 75%, #fff 100%); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: brille 6s linear infinite; }
+@keyframes flotte { 0%,100% { transform: translate(0,0); } 50% { transform: translate(30px,-20px); } }
+.fond-nuit { background-size: 120% 120%; }
+
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

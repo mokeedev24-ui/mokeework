@@ -95,7 +95,7 @@ function Hero({ voitArtisans }) {
           <span className="eyebrow max-sm:text-[10px] max-sm:tracking-[0.12em]">Artisans · Emplois · Formations · RDC</span>
           <div className="mt-6 flex w-full items-center justify-center gap-4 sm:gap-8">
             <span className="hidden h-px flex-1 max-w-[220px] bg-gradient-to-r from-transparent to-ciel/60 sm:block" />
-            <p className="font-titre bg-gradient-to-b from-white to-sky-200 bg-clip-text text-5xl font-extrabold tracking-[0.18em] text-transparent max-sm:text-[2.4rem] max-sm:tracking-[0.1em] sm:text-7xl lg:text-8xl">MOKEEWORK</p>
+            <p className="titre-brille font-titre text-5xl font-extrabold tracking-[0.18em] max-sm:text-[2.4rem] max-sm:tracking-[0.1em] sm:text-7xl lg:text-8xl">MOKEEWORK</p>
             <span className="hidden h-px flex-1 max-w-[220px] bg-gradient-to-l from-transparent to-ciel/60 sm:block" />
           </div>
           <p className="mt-5 rounded-full bg-night/80 px-5 py-2.5 text-sm ring-1 ring-white/10 sm:text-base"><span className="text-ciel">“</span> <i className="text-slate-300">Le bon professionnel,</i> <b>vérifié, près de chez vous</b> <span className="text-ciel">”</span></p>

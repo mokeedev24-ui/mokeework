@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" fill="none" stroke="#0F2A4A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<!-- Filigrane original MokeeWork : route, taxi-bus, voiture, réverbères et marché -->
+<line x1="0" y1="620" x2="1600" y2="620"/>
+<line x1="0" y1="660" x2="1600" y2="660"/>
+<line x1="0" y1="640" x2="45" y2="640"/>
+<line x1="90" y1="640" x2="135" y2="640"/>
+<line x1="180" y1="640" x2="225" y2="640"/>
+<line x1="270" y1="640" x2="315" y2="640"/>
+<line x1="360" y1="640" x2="405" y2="640"/>
+<line x1="450" y1="640" x2="495" y2="640"/>
+<line x1="540" y1="640" x2="585" y2="640"/>
+<line x1="630" y1="640" x2="675" y2="640"/>
+<line x1="720" y1="640" x2="765" y2="640"/>
+<line x1="810" y1="640" x2="855" y2="640"/>
+<line x1="900" y1="640" x2="945" y2="640"/>
+<line x1="990" y1="640" x2="1035" y2="640"/>
+<line x1="1080" y1="640" x2="1125" y2="640"/>
+<line x1="1170" y1="640" x2="1215" y2="640"/>
+<line x1="1260" y1="640" x2="1305" y2="640"/>
+<line x1="1350" y1="640" x2="1395" y2="640"/>
+<line x1="1440" y1="640" x2="1485" y2="640"/>
+<line x1="1530" y1="640" x2="1575" y2="640"/>
+<rect x="140.0" y="530.0" width="230.0" height="80.0" rx="14"/>
+<rect x="152.0" y="542.0" width="32.0" height="26.0" rx="4"/>
+<rect x="194.0" y="542.0" width="32.0" height="26.0" rx="4"/>
+<rect x="236.0" y="542.0" width="32.0" height="26.0" rx="4"/>
+<rect x="278.0" y="542.0" width="32.0" height="26.0" rx="4"/>
+<rect x="320.0" y="542.0" width="32.0" height="26.0" rx="4"/>
+<circle cx="185" cy="612" r="16"/>
+<circle cx="325" cy="612" r="16"/>
+<path d="M620 596 L620 572 L660 572 L684 546 L756 546 L784 572 L820 576 L820 596 Z"/>
+<circle cx="665" cy="602" r="15"/>
+<circle cx="780" cy="602" r="15"/>
+<rect x="1180.0" y="530.0" width="230.0" height="80.0" rx="14"/>
+<rect x="1192.0" y="542.0" width="32.0" height="26.0" rx="4"/>
+<rect x="1234.0" y="542.0" width="32.0" height="26.0" rx="4"/>
+<rect x="1276.0" y="542.0" width="32.0" height="26.0" rx="4"/>
+<rect x="1318.0" y="542.0" width="32.0" height="26.0" rx="4"/>
+<rect x="1360.0" y="542.0" width="32.0" height="26.0" rx="4"/>
+<circle cx="1225" cy="612" r="16"/>
+<circle cx="1365" cy="612" r="16"/>
+<path d="M40 470 Q110 420 180 470 Z"/>
+<line x1="110" y1="444" x2="110" y2="510"/>
+<rect x="50.0" y="510.0" width="120.0" height="56.0" rx="2"/>
+<circle cx="68" cy="498" r="9"/>
+<circle cx="96" cy="498" r="9"/>
+<circle cx="124" cy="498" r="9"/>
+<circle cx="152" cy="498" r="9"/>
+<path d="M440 470 Q510 420 580 470 Z"/>
+<line x1="510" y1="444" x2="510" y2="510"/>
+<rect x="450.0" y="510.0" width="120.0" height="56.0" rx="2"/>
+<circle cx="468" cy="498" r="9"/>
+<circle cx="496" cy="498" r="9"/>
+<circle cx="524" cy="498" r="9"/>
+<circle cx="552" cy="498" r="9"/>
+<path d="M900 470 Q970 420 1040 470 Z"/>
+<line x1="970" y1="444" x2="970" y2="510"/>
+<rect x="910.0" y="510.0" width="120.0" height="56.0" rx="2"/>
+<circle cx="928" cy="498" r="9"/>
+<circle cx="956" cy="498" r="9"/>
+<circle cx="984" cy="498" r="9"/>
+<circle cx="1012" cy="498" r="9"/>
+<path d="M1440 470 Q1510 420 1580 470 Z"/>
+<line x1="1510" y1="444" x2="1510" y2="510"/>
+<rect x="1450.0" y="510.0" width="120.0" height="56.0" rx="2"/>
+<circle cx="1468" cy="498" r="9"/>
+<circle cx="1496" cy="498" r="9"/>
+<circle cx="1524" cy="498" r="9"/>
+<circle cx="1552" cy="498" r="9"/>
+<line x1="320" y1="620" x2="320" y2="360"/>
+<path d="M320 360 q30 0 40 18"/>
+<circle cx="360" cy="384" r="6"/>
+<line x1="620" y1="620" x2="620" y2="360"/>
+<path d="M620 360 q30 0 40 18"/>
+<circle cx="660" cy="384" r="6"/>
+<line x1="920" y1="620" x2="920" y2="360"/>
+<path d="M920 360 q30 0 40 18"/>
+<circle cx="960" cy="384" r="6"/>
+<line x1="1220" y1="620" x2="1220" y2="360"/>
+<path d="M1220 360 q30 0 40 18"/>
+<circle cx="1260" cy="384" r="6"/>
+<circle cx="1480" cy="80" r="34"/>
+</svg>

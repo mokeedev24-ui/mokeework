@@ -9,10 +9,8 @@
 
 @layer base {
   html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
-  body { @apply font-sans text-night antialiased; background: #EEF3F9; }
+  body { @apply font-sans text-night antialiased; background: #DCE3ED; }
   /* Filigrane : immeubles, villas, palmiers et fleuve (dessin original), fixe pendant le défilement, derrière le contenu */
-  body::before { content: ''; position: fixed; inset: auto 0 0 0; height: 70vh; z-index: -1; pointer-events: none; background: url('./assets/filigrane-kinshasa.svg') center bottom / max(1400px, 100vw) auto repeat-x; opacity: .09; }
-  body::after { content: ''; position: fixed; inset: 0 0 auto 0; height: 45vh; z-index: -1; pointer-events: none; background: url('./assets/filigrane-kinshasa.svg') center top / 1100px auto repeat-x; opacity: .04; transform: scaleY(-1); }
   h1, h2, h3, .font-titre { font-family: "Plus Jakarta Sans Variable", "DM Sans Variable", system-ui, sans-serif; letter-spacing: -0.02em; }
   input, select, textarea { font-size: 16px; }
 }
@@ -88,3 +86,23 @@ p.mot-anime { display: block; }
   #recu, #recu *, .imprimable, .imprimable * { visibility: visible !important; }
   #recu, .imprimable { position: absolute; inset: 0 auto auto 0; width: 100%; }
 }
+
+/* Filigrane animé : 4 scènes (immeubles, villas, fleuve, route) qui défilent lentement et se relaient. */
+#filigrane { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+#filigrane .scene { position: absolute; left: 0; right: 0; bottom: 0; height: 72vh; opacity: 0;
+  background-position: 0 100%; background-repeat: repeat-x; background-size: max(1400px, 100vw) auto;
+  animation: filDefile 90s linear infinite, filRelais 48s ease-in-out infinite; }
+#filigrane .s1 { background-image: url('./assets/filigrane-immeubles.svg'); animation-delay: 0s, 0s; }
+#filigrane .s2 { background-image: url('./assets/filigrane-villas.svg'); animation-delay: -20s, -36s; animation-direction: reverse, normal; }
+#filigrane .s3 { background-image: url('./assets/filigrane-fleuve.svg'); animation-delay: -40s, -24s; }
+#filigrane .s4 { background-image: url('./assets/filigrane-route.svg'); animation-delay: -60s, -12s; animation-direction: reverse, normal; }
+#filigrane .haut { position: absolute; left: 0; right: 0; top: 0; height: 45vh; transform: scaleY(-1); opacity: .05;
+  background: url('./assets/filigrane-immeubles.svg') 0 100% / 1100px auto repeat-x; animation: filDefile 140s linear infinite reverse; }
+@keyframes filDefile { from { background-position-x: 0; } to { background-position-x: -2800px; } }
+@keyframes filRelais {
+  0% { opacity: 0; transform: translateY(30px) scale(1.04); }
+  6%, 22% { opacity: .13; transform: translateY(0) scale(1); }
+  14% { transform: translateY(-10px) scale(1.01); }
+  28%, 100% { opacity: 0; transform: translateY(-30px) scale(.98); }
+}
+@media (prefers-reduced-motion: reduce) { #filigrane .scene, #filigrane .haut { animation: none; } #filigrane .s1 { opacity: .12; } }

@@ -10,6 +10,9 @@
 @layer base {
   html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
   body { @apply font-sans text-night antialiased; background: #EEF3F9; }
+  /* Filigrane : immeubles, villas, palmiers et fleuve (dessin original), fixe pendant le défilement, derrière le contenu */
+  body::before { content: ''; position: fixed; inset: auto 0 0 0; height: 70vh; z-index: -1; pointer-events: none; background: url('./assets/filigrane-kinshasa.svg') center bottom / max(1400px, 100vw) auto repeat-x; opacity: .09; }
+  body::after { content: ''; position: fixed; inset: 0 0 auto 0; height: 45vh; z-index: -1; pointer-events: none; background: url('./assets/filigrane-kinshasa.svg') center top / 1100px auto repeat-x; opacity: .04; transform: scaleY(-1); }
   h1, h2, h3, .font-titre { font-family: "Plus Jakarta Sans Variable", "DM Sans Variable", system-ui, sans-serif; letter-spacing: -0.02em; }
   input, select, textarea { font-size: 16px; }
 }
@@ -27,7 +30,7 @@
   /* Éléments du design ICDD */
   .fond-nuit { background: radial-gradient(1200px 600px at 80% -10%, rgba(0,94,166,.35), transparent 60%), radial-gradient(900px 500px at -10% 110%, rgba(0,215,255,.12), transparent 60%), #020617; }
   /* Fond clair du site (essai) : blanc bleuté, pas tout à fait blanc. Pour revenir au sombre : remplacer fond-clair par fond-nuit */
-  .fond-clair { background: radial-gradient(1000px 500px at 85% 0%, rgba(0,94,166,.10), transparent 60%), radial-gradient(800px 450px at 0% 100%, rgba(0,215,255,.10), transparent 60%), #EEF3F9; }
+  .fond-clair { background: radial-gradient(1000px 500px at 85% 0%, rgba(0,94,166,.08), transparent 60%), radial-gradient(800px 450px at 0% 100%, rgba(0,215,255,.08), transparent 60%); }
   .verre { @apply bg-white/5 ring-1 ring-white/10 backdrop-blur; }
   .eyebrow { @apply inline-flex items-center gap-2 rounded-full bg-night/80 px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-ciel ring-1 ring-white/10; }
   .eyebrow::before { content: ''; @apply h-2 w-2 rounded-full bg-ciel shadow-[0_0_10px_#00D7FF]; }

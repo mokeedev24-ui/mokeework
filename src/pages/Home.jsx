@@ -164,7 +164,7 @@ function Section({ titre, sousTitre, lien, gris, children }) {
 function CommentCaMarche() {
   const etapes = [
     { n: 1, icon: Search, titre: 'Cherche', texte: 'Choisis un métier et ton quartier. Compare les notes, les réalisations et les avis.' },
-    { n: 2, icon: MessageCircle, titre: 'Contacte', texte: "Clique sur « Contacter » ou écris-lui dans le chat MokeeWork. Ta demande arrive chez le professionnel." },
+    { n: 2, icon: WhatsAppIcon,titre: 'Contacte', texte: "Clique sur « Contacter » ou écris-lui dans le chat MokeeWork. Ta demande arrive chez le professionnel." },
     { n: 3, icon: CheckCircle2, titre: 'Travail fait', texte: 'Le travail est fait au prix convenu. Laisse un avis pour aider les autres Congolais.' },
   ]
   return (

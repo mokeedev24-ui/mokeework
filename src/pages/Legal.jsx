@@ -172,7 +172,7 @@ export function Confidentialite() {
       </div>
       <div>
         <h2>Sécurité et cookies</h2>
-        <p>Le site utilise une connexion chiffrée (HTTPS). Il n'utilise pas de cookies publicitaires. Les liens WhatsApp ouvrent l'application WhatsApp, soumise à sa propre politique de confidentialité.</p>
+        <p>Le site utilise une connexion chiffrée (HTTPS). Pour mesurer l'efficacité de ses publicités sur Facebook et Instagram, MokeeWork utilise le pixel de Meta : il enregistre les pages visitées et certaines actions (inscription, demande de contact), sans envoyer votre nom, votre téléphone, votre e-mail ni vos documents. Meta peut utiliser des cookies à cette fin, selon sa propre politique de confidentialité. Les liens WhatsApp ouvrent l'application WhatsApp, soumise à sa propre politique de confidentialité.</p>
       </div>
     </PageTexte>
   )

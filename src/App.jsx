@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Routes, Route, useLocation, Navigate, matchPath } from 'react-router-dom'
+import { pixelPage } from './lib/pixel'
 import { EnteteAccueil, BarreRetour, SuiviNavigation } from './components/Navigation'
 import { Bienvenue, ChoixEspace, EspacePro, FormulaireEspace, HorsEspace } from './pages/Bienvenue'
 import { useDB, useMoi } from './services/db'
@@ -82,6 +83,7 @@ export default function App() {
     if (location.hash) { setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' }), 150); return }
     window.scrollTo(0, 0)
     document.title = TITRES[pathname] || 'MokeeWork'
+    pixelPage()
   }, [pathname])
 
   const moi = useMoi()

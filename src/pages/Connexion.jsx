@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate, useSearchParams, Navigate, Link } from 'react-router-dom'
+import { pixelEvenement } from '../lib/pixel'
 import { Loader2, ArrowLeft, UserRound, Hammer, Building2, ShieldCheck, KeyRound } from 'lucide-react'
 import { Field, ErrorBox } from '../components/FormBits'
 import { WhatsAppIcon } from '../components/Icons'
@@ -140,6 +141,7 @@ export function FormProfil({ role, retour, fin }) {
     setErreur(''); setEnvoi(true)
     try {
       await inscrire({ ...f, role, photo, pieceIdentite: piece })
+      pixelEvenement('CompleteRegistration', { content_category: role })
       fin()
     } catch (e) { setErreur(e.message) }
     setEnvoi(false)

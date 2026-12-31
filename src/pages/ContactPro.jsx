@@ -5,6 +5,7 @@ import { CheckCircle2, Loader2, Send, ShieldCheck } from 'lucide-react'
 import { useDB, useMoi } from '../services/db'
 import { trouverArtisan, trouverProduit, trouverFormation, trouverEmploi } from '../services/selectors'
 import { contacterDirection } from '../services/sync'
+import { pixelEvenement } from '../lib/pixel'
 import { estExemple, MESSAGES_INDISPONIBLE } from '../lib/exemple'
 import Logo from '../components/Logo'
 import { toast } from '../components/ui'
@@ -41,7 +42,7 @@ export default function ContactPro() {
   }
   async function contacter() {
     setEnvoi(true)
-    try { await contacterDirection({ type, id, ...f, message }); setEtape(3) } catch (x) { toast(x.message, 'err') }
+    try { await contacterDirection({ type, id, ...f, message }); pixelEvenement('Contact', { content_category: type }); setEtape(3) } catch (x) { toast(x.message, 'err') }
     setEnvoi(false)
   }
 

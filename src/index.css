@@ -106,3 +106,7 @@ p.mot-anime { display: block; }
   28%, 100% { opacity: 0; transform: translateY(-30px) scale(.98); }
 }
 @media (prefers-reduced-motion: reduce) { #filigrane .scene, #filigrane .haut { animation: none; } #filigrane .s1 { opacity: .12; } }
+
+/* Photo du diaporama de l'accueil : léger zoom pendant qu'elle est affichée */
+.fond-zoom { animation: fondZoom 4s ease-out both; }
+@keyframes fondZoom { from { transform: scale(1.08); } to { transform: scale(1); } }

@@ -6,6 +6,7 @@ import JobCard from '../components/JobCard'
 import ApplyModal from '../components/ApplyModal'
 import { BlocProduitsAccueil } from './Produits'
 import Img from '../components/Img'
+import FondDiaporama from '../components/FondDiaporama'
 import { WhatsAppIcon } from '../components/Icons'
 import { ARTISANS } from '../data/artisans'
 import { QUARTIERS, METIERS } from '../data/referentiels'
@@ -88,7 +89,8 @@ function Hero({ voitArtisans }) {
   }
 
   return (
-    <section className="fond-nuit relative text-white">
+    <section className="fond-nuit relative overflow-hidden text-white">
+      <FondDiaporama />
       <div className="container-x relative pb-28 pt-8 sm:pt-12 lg:pb-32">
         {/* Bandeau titre façon ICDD : étiquette, grand nom espacé, citation */}
         <div className="mb-10 flex flex-col items-center text-center">

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Search, MapPin, ArrowRight, BadgeCheck, Tags, ShieldCheck, Hammer, Briefcase, CheckCircle2, Wrench, Zap, Car, Scissors, Ruler, BrickWall, Smartphone, PaintRoller, Sparkles, Camera, Music, Truck, Flame, Snowflake, Shirt, Grid3x3, KeyRound, Laptop, ChefHat, Baby, Brush, Square, Refrigerator, Trees, PackageOpen, Flower2, Lightbulb, GraduationCap } from 'lucide-react'
+import { MessageCircle, Search, MapPin, ArrowRight, BadgeCheck, Tags, ShieldCheck, Hammer, Briefcase, CheckCircle2, Wrench, Zap, Car, Scissors, Ruler, BrickWall, Smartphone, PaintRoller, Sparkles, Camera, Music, Truck, Flame, Snowflake, Shirt, Grid3x3, KeyRound, Laptop, ChefHat, Baby, Brush, Square, Refrigerator, Trees, PackageOpen, Flower2, Lightbulb, GraduationCap } from 'lucide-react'
 import ArtisanCard from '../components/ArtisanCard'
 import JobCard from '../components/JobCard'
 import ApplyModal from '../components/ApplyModal'
@@ -163,8 +163,8 @@ function Section({ titre, sousTitre, lien, gris, children }) {
 
 function CommentCaMarche() {
   const etapes = [
-    { n: 1, icon: Search, titre: 'Cherche', texte: 'Choisis un métier et ton quartier. Compare les notes, les prix et les avis.' },
-    { n: 2, icon: WhatsAppIcon, titre: 'Contacte sur WhatsApp', texte: "Un clic et tu discutes directement avec l'artisan. Pas d'intermédiaire." },
+    { n: 1, icon: Search, titre: 'Cherche', texte: 'Choisis un métier et ton quartier. Compare les notes, les réalisations et les avis.' },
+    { n: 2, icon: MessageCircle, titre: 'Contacte', texte: "Clique sur « Contacter » ou écris-lui dans le chat MokeeWork. Ta demande arrive chez le professionnel." },
     { n: 3, icon: CheckCircle2, titre: 'Travail fait', texte: 'Le travail est fait au prix convenu. Laisse un avis pour aider les autres Congolais.' },
   ]
   return (
@@ -190,7 +190,7 @@ function CommentCaMarche() {
 function Pourquoi() {
   const items = [
     { icon: BadgeCheck, titre: 'Artisans vérifiés', texte: "Nous vérifions la pièce d'identité, le numéro de téléphone et les références de chaque artisan avant d'afficher le badge vert." },
-    { icon: Tags, titre: 'Prix clairs', texte: 'Chaque profil affiche ses prix en francs congolais. Tu sais combien tu vas payer avant d’appeler.' },
+    { icon: Tags, titre: 'Devis clair', texte: 'Clique sur « Voir le devis » : le professionnel te donne un prix adapté à ton besoin, avant de commencer le travail.' },
     { icon: ShieldCheck, titre: 'Paiement sécurisé', texte: 'Les abonnements et publications se paient par M-Pesa, Orange Money ou Airtel Money, avec une référence et un reçu.' },
   ]
   return (

@@ -45,7 +45,7 @@ export default function Home() {
         sousTitre="Les mieux notés par les Congolais cette semaine"
         lien={{ to: '/artisans', label: 'Tous les artisans' }}
       >
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
           {populaires.map((a) => <ArtisanCard key={a.id} a={a} />)}
         </div>
       </Section>}
@@ -56,7 +56,7 @@ export default function Home() {
         lien={{ to: '/emplois', label: 'Toutes les offres' }}
         gris
       >
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
           {dernieres.map((e) => <JobCard key={e.id} e={e} onApply={setJob} />)}
         </div>
       </Section>}
@@ -145,7 +145,7 @@ function Hero({ voitArtisans }) {
 
 function Section({ titre, sousTitre, lien, gris, children }) {
   return (
-    <section className={`fond-clair ${gris ? 'py-6 sm:py-8' : 'pb-6 pt-20 sm:pb-8 sm:pt-24'}`}>
+    <section className={`fond-clair ${gris ? 'py-3 sm:py-4' : 'pb-3 pt-16 sm:pb-4 sm:pt-20'}`}>
       <div className="container-x">
         {/* En-tête clair arrondi façon ICDD */}
         <div className="entete-section mb-7">
@@ -168,11 +168,11 @@ function CommentCaMarche() {
     { n: 3, icon: CheckCircle2, titre: 'Travail fait', texte: 'Le travail est fait au prix convenu. Laisse un avis pour aider les autres Congolais.' },
   ]
   return (
-    <section className="fond-clair py-5 sm:py-7">
+    <section className="fond-clair py-3 sm:py-4">
       <div className="container-x"><div className="fond-nuit rounded-3xl p-6 text-white shadow-card sm:p-10">
         <h2 className="text-center text-2xl font-extrabold tracking-tight sm:text-3xl">Comment ça marche</h2>
         <p className="mt-2 text-center text-slate-400">Trois étapes, quelques minutes.</p>
-        <ol className="mt-10 grid gap-5 md:grid-cols-3">
+        <ol className="mt-5 grid gap-3 sm:gap-4 md:grid-cols-3">
           {etapes.map(({ n, icon: Icon, titre, texte }) => (
             <li key={n} className="relative rounded-2xl bg-night-800 p-6 ring-1 ring-white/5">
               <span className="absolute right-5 top-4 text-5xl font-extrabold text-white/5">{n}</span>
@@ -194,10 +194,10 @@ function Pourquoi() {
     { icon: ShieldCheck, titre: 'Paiement sécurisé', texte: 'Les abonnements et publications se paient par M-Pesa, Orange Money ou Airtel Money, avec une référence et un reçu.' },
   ]
   return (
-    <section className="fond-clair py-5 sm:py-7">
+    <section className="fond-clair py-3 sm:py-4">
       <div className="container-x"><div className="rounded-3xl bg-white p-5 shadow-card ring-1 ring-slate-900/5 sm:p-8">
         <h2 className="text-center text-2xl font-extrabold tracking-tight sm:text-3xl">Pourquoi MokeeWork ?</h2>
-        <div className="mt-10 grid gap-5 md:grid-cols-3">
+        <div className="mt-5 grid gap-3 sm:gap-4 md:grid-cols-3">
           {items.map(({ icon: Icon, titre, texte }) => (
             <div key={titre} className="rounded-2xl bg-slate-50 p-6 ring-1 ring-slate-100">
               <span className="grid h-12 w-12 place-items-center rounded-xl bg-brand text-white"><Icon className="h-6 w-6" /></span>
@@ -214,7 +214,7 @@ function Pourquoi() {
 function AppelPublier() {
   const { double } = useMonnaie()
   return (
-    <section className="fond-clair py-5 sm:py-7">
+    <section className="fond-clair py-3 sm:py-4">
       <div className="container-x"><div className="rounded-3xl bg-white p-5 shadow-card ring-1 ring-slate-900/5 sm:p-8">
         <div className="grid gap-6 overflow-hidden rounded-3xl bg-night p-7 text-white sm:p-10 md:grid-cols-2 md:items-center">
           <div>
@@ -238,7 +238,7 @@ function GrilleMetiers({ artisans }) {
   const n = (m) => artisans.filter((a) => a.metier === m).length
   const liste = [...METIERS].sort((a, b) => n(b) - n(a))
   return (
-    <section className="fond-clair py-5 sm:py-7">
+    <section className="fond-clair py-3 sm:py-4">
       <div className="container-x"><div className="rounded-3xl bg-white p-5 shadow-card ring-1 ring-slate-900/5 sm:p-8">
         <h2 className="text-2xl font-extrabold tracking-tight text-night sm:text-3xl">Tous les métiers</h2>
         <p className="mt-1 text-slate-600">Choisis un métier pour voir les artisans disponibles près de chez toi.</p>
@@ -269,7 +269,7 @@ function EntreprisesQuiRecrutent({ db, offres }) {
     .sort((a, b) => Number(Boolean(b.reel || b.vrai)) - Number(Boolean(a.reel || a.vrai)) || Number(b.verifiee) - Number(a.verifiee) || b.offresEnLigne.length - a.offresEnLigne.length).slice(0, 8)
   if (!ents.length) return null
   return (
-    <section className="fond-clair py-5 sm:py-7">
+    <section className="fond-clair py-3 sm:py-4">
       <div className="container-x"><div className="rounded-3xl bg-white p-5 shadow-card ring-1 ring-slate-900/5 sm:p-8">
         <h2 className="text-2xl font-extrabold tracking-tight text-night sm:text-3xl">Entreprises qui recrutent</h2>
         <p className="mt-1 text-slate-600">Découvre leurs locaux, leur équipe et leurs offres avant de postuler.</p>
@@ -303,7 +303,7 @@ function Conseils({ voitArtisans, voitEmplois }) {
     ['Payer en sécurité', 'Mobile Money (M-Pesa, Orange Money, Airtel Money) : garde toujours le reçu de ta transaction.'],
   ].filter(Boolean)
   return (
-    <section className="fond-clair py-5 sm:py-7">
+    <section className="fond-clair py-3 sm:py-4">
       <div className="container-x"><div className="rounded-3xl bg-white p-5 shadow-card ring-1 ring-slate-900/5 sm:p-8">
         <h2 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-night sm:text-3xl"><Lightbulb className="h-7 w-7 text-cta" /> Nos conseils</h2>
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
@@ -322,7 +322,7 @@ function SectionFormations({ db }) {
   const liste = formationsVisibles(db).filter((f) => etatFormation(db, f).ouverte).sort((a, b) => Number(Boolean(b.reel || b.vrai)) - Number(Boolean(a.reel || a.vrai)) || a.dateDebut.localeCompare(b.dateDebut)).slice(0, 8)
   if (!liste.length) return null
   return (
-    <section className="fond-clair py-5 sm:py-7">
+    <section className="fond-clair py-3 sm:py-4">
       <div className="container-x"><div className="rounded-3xl bg-white p-5 shadow-card ring-1 ring-slate-900/5 sm:p-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
